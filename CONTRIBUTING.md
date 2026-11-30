@@ -42,7 +42,13 @@ Types: `feat`, `fix`, `test`, `docs`, `refactor`, `chore`. Scope: module name (`
 - One approving review from another member is required. Rotate reviewers so everyone reads every module.
 - Changes to `spec/`, `docs/adr/`, `AGENTS.md`, `CONTRIBUTING.md` and `.github/` also need the code owner's approval (`.github/CODEOWNERS`).
 - Merge with **merge commit or rebase, never squash** (AS-08).
-- Delete the branch after merging. Move the issue to **Done**.
+- Delete the branch after merging. The merge closes the issue and moves it to **Done** automatically.
+
+### Board status rules
+
+- You move only **Todo → In Progress**, when you start.
+- **In Review** and **Done** are set by the project workflows (PR linked, PR merged). Never drag a card to Done yourself.
+- An issue closed or marked Done without a merged PR is reopened. Status changes are recorded in the issue timeline.
 
 ## 5. Review checklist
 
