@@ -1,0 +1,7 @@
+# Changes to these paths need approval from the code owner (ruleset on main).
+/spec/            @SengathitBannavong
+/docs/adr/        @SengathitBannavong
+/AGENTS.md        @SengathitBannavong
+/CLAUDE.md        @SengathitBannavong
+/CONTRIBUTING.md  @SengathitBannavong
+/.github/         @SengathitBannavong

@@ -1,0 +1,16 @@
+name: Bug
+description: Something does not match the spec
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected (cite FR / BR / AC) and actual
+    validations:
+      required: true
