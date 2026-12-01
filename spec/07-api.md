@@ -1,0 +1,211 @@
+# 07 · REST API
+
+The API serves our own React frontend only; there is no public API. Controller and service names match `05-design.md` and the backend packages.
+
+## Conventions
+
+| Item | Rule |
+|---|---|
+| Base URL | `/api/v1` |
+| Format | JSON, UTF-8, `camelCase` fields, ISO 8601 UTC times |
+| Auth | JWT (HS256) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie, 8 h lifetime (NFR-09). Every endpoint needs a session unless marked Guest |
+| Authorization | `AuthMiddleware` checks the role (NFR-05); relation checks (Leader of this Group, Instructor of this Project) happen in the service |
+| Validation | zod schema at the controller for every body and query (NFR-06) |
+| Paging | `?page=1&size=20` (max 100) → `{ items, page, size, total }` |
+| Optimistic lock | Flag decisions send `version`; mismatch → `409 VERSION_CONFLICT` |
+| Long work | Manual sync and analysis return `202 Accepted` with the run id; poll with GET |
+
+**Access words:** Guest · User (any signed-in account) · Admin · Instructor (Instructor *of that Project*) · Student · Member (active member of that Group) · Leader (Group Leader of that Group) · Assignee (of that Task) · System (scheduler, not HTTP).
+
+### Errors
+
+```json
+{ "error": { "code": "INVALID_TRANSITION", "message": "Cannot move Task from DONE to IN_PROGRESS", "details": {} } }
+```
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Bad format or a field rule broken; `details` lists fields |
+| 401 | `UNAUTHENTICATED` | No or expired session, wrong credentials |
+| 403 | `FORBIDDEN` / `ACCOUNT_LOCKED` | Signed in but not allowed; locked account |
+| 404 | `NOT_FOUND` | Missing, or exists but the caller may not know it (no existence leak) |
+| 409 | `INVALID_TRANSITION` | Transition not in the state machine |
+| 409 | `VERSION_CONFLICT` | Another Instructor decided the flag first |
+| 409 | `ALREADY_RUNNING` | A sync / analysis run is in progress (ADR 0005) |
+| 409 | `CONFLICT` | Other business rule: duplicate email, Group full, already in a Group, grouping locked, Project closed… (`details.reason`) |
+| 500 | `INTERNAL` | Unexpected; never return a stack trace |
+
+GitHub and LLM failures never surface as API errors: a failed sync is recorded in `sync_run` (NFR-18); an LLM failure returns `200` with `suggestion: null` (ADR 0006).
+
+## Endpoints
+
+### M1 · Users and notifications
+
+| UC | Method | Path | Controller.method | Service.method | Access |
+|---|---|---|---|---|---|
+| UC21 | POST | `/auth/register` | AuthController.register | AuthService.register | Guest |
+| UC01 | POST | `/auth/login` | AuthController.login | AuthService.login | Guest |
+| UC22 | POST | `/auth/logout` | AuthController.logout | — (clears cookie) | User |
+| UC01 | GET | `/auth/me` | AuthController.me | AuthService.verifyToken | User |
+| UC02 | PATCH | `/me` | UserController.updateProfile | UserService.updateProfile | User |
+| UC02 | PUT | `/me/password` | UserController.changePassword | UserService.changePassword | User |
+| UC03 | GET | `/admin/users?q=&role=` | UserController.listUsers | UserService.listUsers | Admin |
+| UC03 | PATCH | `/admin/users/:userId/role` | UserController.setRole | UserService.setRole | Admin |
+| UC03 | PATCH | `/admin/users/:userId/lock` | UserController.setLocked | UserService.setLocked | Admin |
+| UC20 | GET | `/notifications?unread=` | NotificationController.list | NotificationService.list | User |
+| UC20 | PATCH | `/notifications/:id/read` | NotificationController.markRead | NotificationService.markRead | User (owner) |
+| UC29 | — | (internal) | NotificationListener.handle | NotificationService.notify | System |
+
+### M2 · Projects and Groups
+
+| UC | Method | Path | Controller.method | Service.method | Access |
+|---|---|---|---|---|---|
+| UC04 | POST | `/projects` | ProjectController.create | ProjectService.createProject | Instructor (role) |
+| UC04 | GET | `/projects` | ProjectController.listMine | ProjectService.listForUser | User |
+| UC04 | GET | `/projects/:projectId` | ProjectController.get | ProjectService.getProject | Instructor, Project member |
+| UC04 | PATCH | `/projects/:projectId` | ProjectController.update | ProjectService.updateProject | Instructor |
+| UC04 | POST | `/projects/:projectId/close` | ProjectController.close | ProjectService.closeProject | Instructor |
+| UC04 | DELETE | `/projects/:projectId` | ProjectController.delete | ProjectService.deleteProject | Instructor |
+| UC04 | POST | `/projects/:projectId/join-code` | ProjectController.regenerateJoinCode | ProjectService.regenerateJoinCode | Instructor |
+| UC04 | POST | `/projects/:projectId/instructors` | ProjectController.addInstructor | ProjectService.addInstructor | Instructor |
+| UC04 | DELETE | `/projects/:projectId/instructors/:userId` | ProjectController.removeInstructor | ProjectService.removeInstructor | Instructor |
+| UC05 | POST | `/projects/join` | ProjectController.join | ProjectService.joinProject | Student |
+| UC23 | PUT | `/projects/:projectId/grouping-lock` | ProjectController.setGroupingLock | GroupService.setGroupingLock | Instructor |
+| UC23 | PUT | `/projects/:projectId/students/:userId/group` | ProjectController.assignStudent | GroupService.assignStudent | Instructor |
+| UC06 | GET | `/projects/:projectId/groups` | GroupController.list | IProjectTeamService.listGroups | Instructor, Project member |
+| UC06 | POST | `/projects/:projectId/groups` | GroupController.create | GroupService.createGroup | Student (Project member) |
+| UC06 | GET | `/groups/:groupId` | GroupController.get | GroupService.getGroup | Instructor, Project member |
+| UC06 | PATCH | `/groups/:groupId` | GroupController.rename | GroupService.renameGroup | Leader |
+| UC06 | PUT | `/groups/:groupId/leader` | GroupController.transferLeader | GroupService.transferLeader | Leader |
+| UC06 | DELETE | `/groups/:groupId` | GroupController.delete | GroupService.deleteGroup | Leader (only member left) |
+| UC24 | POST | `/groups/:groupId/join-requests` | GroupController.requestJoin | GroupService.requestJoin | Student |
+| UC24 | DELETE | `/join-requests/:requestId` | GroupController.cancelRequest | GroupService.cancelJoinRequest | Student (requester) |
+| UC25 | GET | `/groups/:groupId/join-requests` | GroupController.listRequests | GroupService.listJoinRequests | Leader |
+| UC25 | POST | `/join-requests/:requestId/approve` | GroupController.approveRequest | GroupService.approveJoinRequest | Leader |
+| UC25 | POST | `/join-requests/:requestId/reject` | GroupController.rejectRequest | GroupService.rejectJoinRequest | Leader |
+| UC26 | POST | `/groups/:groupId/leave` | GroupController.leave | GroupService.leaveGroup | Member (not Leader) |
+
+### M3 · Tasks
+
+| UC | Method | Path | Controller.method | Service.method | Access |
+|---|---|---|---|---|---|
+| UC09 | GET | `/groups/:groupId/tasks` | TaskController.list | TaskService.listTasks | Member, Instructor |
+| UC09 | POST | `/groups/:groupId/tasks` | TaskController.create | TaskService.createTask | Leader |
+| UC09 | GET | `/tasks/:taskId` | TaskController.get | TaskService.getTask | Member, Instructor |
+| UC09 | PATCH | `/tasks/:taskId` | TaskController.update | TaskService.updateTask | Leader (Task not DONE) |
+| UC09 | DELETE | `/tasks/:taskId` | TaskController.delete | TaskService.deleteTask | Leader (Task not DONE) |
+| UC28 | POST | `/groups/:groupId/tasks/suggest-points` | TaskController.suggestPoints | PointSuggestionService.suggest | Leader |
+| UC10 | POST | `/tasks/:taskId/start` | TaskController.start | TaskService.startTask | Assignee |
+| UC10 | POST | `/tasks/:taskId/submit` | TaskController.submit | TaskService.submitForReview | Assignee |
+| UC27 | POST | `/tasks/:taskId/confirm` | TaskController.confirm | TaskService.confirmDone | Leader (≠ assignee) |
+| UC27 | POST | `/tasks/:taskId/return` | TaskController.return | TaskService.returnTask | Leader (≠ assignee) |
+| UC11 | GET | `/tasks/:taskId/comments` | TaskController.listComments | TaskService.listComments | Member, Instructor |
+| UC11 | POST | `/tasks/:taskId/comments` | TaskController.addComment | TaskService.addComment | Member |
+
+### M4 · Git integration
+
+| UC | Method | Path | Controller.method | Service.method | Access |
+|---|---|---|---|---|---|
+| UC07 | GET | `/github/oauth/start` | GitController.startOAuth | GitAccountService.buildAuthorizeUrl | Student |
+| UC07 | GET | `/github/oauth/callback?code=&state=` | GitController.oauthCallback | GitAccountService.linkAccount | Student |
+| UC07 | DELETE | `/me/github` | GitController.unlinkAccount | GitAccountService.unlinkAccount | Student |
+| UC08 | GET | `/groups/:groupId/repository` | GitController.getRepository | GitSyncService.getRepositoryStatus | Member, Instructor |
+| UC08 | GET | `/groups/:groupId/repository/candidates` | GitController.listCandidates | GitAccountService.listInstalledRepos | Leader |
+| UC08 | PUT | `/groups/:groupId/repository` | GitController.linkRepository | GitAccountService.linkRepository | Leader |
+| UC08 | DELETE | `/groups/:groupId/repository` | GitController.unlinkRepository | GitAccountService.unlinkRepository | Leader |
+| UC15 | — | (schedule, every 6 h) | SyncScheduler.start | IGitSyncService.syncAll | System |
+| UC15 | POST | `/groups/:groupId/repository/sync` | GitController.syncNow | IGitSyncService.syncRepository | Leader, Instructor |
+| UC12 | GET | `/groups/:groupId/unattributed-commits` | GitController.listUnattributed | GitClaimService.listUnattributed | Member |
+| UC12 | POST | `/groups/:groupId/email-claims` | GitController.claimEmail | GitClaimService.claimEmail | Member |
+| UC33 | GET | `/groups/:groupId/email-claims?status=` | GitController.listClaims | GitClaimService.listClaims | Leader |
+| UC33 | POST | `/email-claims/:claimId/approve` | GitController.approveClaim | GitClaimService.approveClaim | Leader; Instructor when the claimant is the Leader (BR-12) |
+| UC33 | POST | `/email-claims/:claimId/reject` | GitController.rejectClaim | GitClaimService.rejectClaim | Leader; Instructor when the claimant is the Leader (BR-12) |
+
+### M5 · Peer Review
+
+| UC | Method | Path | Controller.method | Service.method | Access |
+|---|---|---|---|---|---|
+| UC13 | POST | `/projects/:projectId/peer-review-rounds` | PeerReviewController.openRound | PeerReviewService.openRound | Instructor |
+| UC13 | GET | `/projects/:projectId/peer-review-rounds` | PeerReviewController.listRounds | PeerReviewService.listRounds | Instructor, Project member |
+| UC13 | PATCH | `/peer-review-rounds/:roundId` | PeerReviewController.extendRound | PeerReviewService.extendRound | Instructor |
+| UC13 | POST | `/peer-review-rounds/:roundId/close` | PeerReviewController.closeRound | PeerReviewService.closeRound | Instructor |
+| UC13 | GET | `/peer-review-rounds/:roundId/progress` | PeerReviewController.progress | PeerReviewService.getProgress | Instructor |
+| UC14 | GET | `/peer-review-rounds/:roundId/my-submission` | PeerReviewController.getMine | PeerReviewService.getOrCreateDraft | Student |
+| UC14 | PUT | `/peer-review-rounds/:roundId/my-submission` | PeerReviewController.saveDraft | PeerReviewService.saveDraft | Student (round open) |
+| UC14 | POST | `/peer-review-rounds/:roundId/my-submission/submit` | PeerReviewController.submit | PeerReviewService.submit | Student (round open) |
+
+### M6 · Analysis and Contribution Flags
+
+| UC | Method | Path | Controller.method | Service.method | Access |
+|---|---|---|---|---|---|
+| UC16 | — | (after each sync) | AnalysisTriggerListener.handle | IContributionAnalysisService.runAnalysis(SCHEDULED) | System |
+| UC16, FR44 | POST | `/projects/:projectId/analysis-runs` | ReportController.reanalyze | IContributionAnalysisService.runAnalysis(MANUAL) | Instructor |
+| UC16 | GET | `/analysis-runs/:runId` | ReportController.getRun | ContributionAnalysisService.getRun | Instructor |
+| UC31 | — | (internal, in worker) | IsolationForestDetector.detect | IAnomalyDetector.detect | System |
+| UC17 | GET | `/projects/:projectId/report` | ReportController.projectReport | IContributionAnalysisService.getReport | Instructor |
+| UC17 | GET | `/groups/:groupId/report` | ReportController.groupReport | ContributionAnalysisService.getGroupReport | Instructor, Leader (objective Indicators only) |
+| UC17 | GET | `/groups/:groupId/members/:memberId/report` | ReportController.memberReport | ContributionAnalysisService.getMemberReport | Instructor, that Student |
+| UC17 | GET | `/groups/:groupId/activity?from=&to=` | ReportController.activity | ContributionAnalysisService.getActivity | Instructor, Member (per day, NFR-13) |
+| UC34 | POST | `/groups/:groupId/feedback` | ReportController.sendFeedback | FeedbackService.send | Instructor |
+| UC34 | GET | `/groups/:groupId/feedback` | ReportController.listFeedback | FeedbackService.listForViewer | Instructor, Member (only feedback to them or the Group) |
+| UC18 | GET | `/projects/:projectId/flags?status=` | FlagController.list | IFlagReviewService.listFlags | Instructor |
+| UC18 | GET | `/flags/:flagId` | FlagController.get | FlagReviewService.getFlag | Instructor, flagged Student |
+| UC30 | GET | `/flags/:flagId/explanation` | FlagController.explanation | IFlagReviewService.getExplanation | Instructor, flagged Student |
+| UC18 | POST | `/flags/:flagId/confirm` | FlagController.confirm | IFlagReviewService.confirmFlag | Instructor |
+| UC18 | POST | `/flags/:flagId/reject` | FlagController.reject | IFlagReviewService.rejectFlag | Instructor |
+| UC18 | POST | `/flags/:flagId/reopen` | FlagController.reopen | IFlagReviewService.reopenFlag | Instructor |
+| UC32 | POST | `/flags/:flagId/request-explanation` | FlagController.requestExplanation | IFlagReviewService.requestExplanation | Instructor |
+| UC19 | GET | `/me/flags` | FlagController.listMine | FlagReviewService.listForStudent | Student |
+| UC19 | POST | `/flags/:flagId/explanations` | FlagController.submitExplanation | IFlagReviewService.submitExplanation | Flagged Student (flag `AWAITING_EXPLANATION`) |
+Total: 85 HTTP endpoints and 4 internal flows (UC15 schedule, UC16 after sync, UC29, UC31). Every one of the 34 use cases has at least one row.
+
+Endpoints a Group Leader can call never return another member's flag, Contribution Score or Peer Review (ADR 0003, BR-29, NFR-11, NFR-12). Filter in the service, never in the frontend.
+
+## Key endpoints in detail
+
+### POST `/auth/login` (UC01)
+Body `{ "email", "password" }` (valid email, password 8–72 chars) → `200 { user: { id, name, email, role } }` + cookie. Errors: 400; 401 for wrong email or password (same message, no account enumeration); 403 `ACCOUNT_LOCKED`.
+
+### POST `/groups/:groupId/tasks` (UC09)
+Body `{ title, description, deadline, complexityPoints, assigneeMemberId }`. Rules: title 3–200, description ≤ 5000, Complexity Points ∈ {1,2,3,5}, deadline inside the Project period, assignee an active member (BR-09). → `201` Task with `status: "TODO"`, assignee notified. Errors: 400; 403 not Leader; 409 `CONFLICT` (`PROJECT_CLOSED`).
+
+### POST `/tasks/:taskId/start` · `/submit` · `/confirm` · `/return` (UC10, UC27)
+| | start / submit | confirm | return |
+|---|---|---|---|
+| Body | — | — | `{ reason }` 5–500 chars |
+| Transition | TODO → IN_PROGRESS → IN_REVIEW | IN_REVIEW → DONE, sets `doneAt` | IN_REVIEW → IN_PROGRESS |
+| Who | assignee | Leader, or another member if the assignee is the Leader; never the assignee (BR-10) | same as confirm |
+| Side effects | status log; submit publishes `TaskSubmittedEvent` | status log | status log with reason; `TaskReturnedEvent` |
+| Errors | 403; 409 `INVALID_TRANSITION` | 403; 409 | 400; 403; 409 |
+
+### POST `/groups/:groupId/tasks/suggest-points` (UC28, post-MVP)
+Body `{ title, description }` — only these go to the LLM. → `200 { suggestion: { points, overFive, reason, splitParts } }`, or `200 { suggestion: null, message }` on timeout (10 s), quota, 5xx or invalid output. 400 without title; 403 not Leader; 404 when the feature is off. Nothing stored (BR-28). Rate limit 10 requests / minute / user.
+
+### POST `/groups/:groupId/repository/sync` (UC15 manual)
+→ `202 { syncRunId, status: "RUNNING" }`. 404 no linked repository; 409 `ALREADY_RUNNING`. GET `/groups/:groupId/repository` → `{ fullName, linkStatus, lastSyncedAt, lastRun: { status, error }, unattributedRatio }`.
+
+### POST `/projects/:projectId/analysis-runs` (UC16 manual, FR44)
+→ `202 { analysisRunId, status: "RUNNING" }`; 409 `ALREADY_RUNNING`. GET `/analysis-runs/:runId` → `{ status, mode, startedAt, finishedAt, newFlags }`.
+
+### GET `/projects/:projectId/report` (UC17)
+```json
+{
+  "analysisRun": { "id": "…", "finishedAt": "2026-12-08T06:00:00Z", "mode": "HYBRID" },
+  "notice": "A flag is a request for review, not a conclusion",
+  "groups": [{
+    "groupId": "…", "name": "Group 3", "label": "WORK_CONCENTRATED", "excludedIndicators": ["I5"],
+    "members": [{
+      "memberId": "…", "name": "…", "contributionScore": 0.42,
+      "indicators": { "I1": 0.30, "I2": 0.50, "I3": 0.40, "I4": 0.35, "I6": 0.60 },
+      "flag": { "id": "…", "status": "OPEN", "source": "RULE_AND_MODEL" }
+    }]
+  }]
+}
+```
+Reads the latest SUCCEEDED run only; never calls GitHub or the model (NFR-01). The Leader's Group report drops `contributionScore`, `flag` and I6 of others.
+
+### POST `/flags/:flagId/confirm` · `/reject` · `/reopen` (UC18) · `/request-explanation` (UC32)
+Body `{ reason, version }` (`request-explanation` uses `content`); reason 10–2000. Executes `UPDATE … WHERE id = ? AND version = ?`, writes `flag_event` + `flag_event_indicator` snapshot (+ score), `confirm` calls `IProjectTeamService.markFreeRider`, publishes `FlagDecidedEvent`. → `200` flag with new `version`. Errors: 400; 403; 404; 409 `INVALID_TRANSITION`; 409 `VERSION_CONFLICT` (reload).
+
+### POST `/flags/:flagId/explanations` (UC19)
+Body `{ content, evidenceLink }` (content 1–2000, `https` URL) → `201`, Instructors notified. 403 not the flagged Student; 409 flag not `AWAITING_EXPLANATION`.
