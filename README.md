@@ -37,7 +37,7 @@ Setup commands arrive with the toolchain (issue T15). Until then:
 | GitHub | Main modules |
 |---|---|
 | @SengathitBannavong | Git integration (M4), notifications, architecture |
-| @Punleu-Oun | Projects and Groups (M2), Peer Review (M5) |
+| @ounpunleu918-design | Projects and Groups (M2), Peer Review (M5) |
 | @Xanggtp | Tasks (M3), Instructor report UI |
 | @Kimheng99 | Accounts and auth (M1), flag lifecycle and review, seed data |
 | @quangngv | Indicators, rules, anomaly model (M6) |
