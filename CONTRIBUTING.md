@@ -48,7 +48,15 @@ Types: `feat`, `fix`, `test`, `docs`, `refactor`, `chore`. Scope: module name (`
 
 - You move only **Todo → In Progress**, when you start.
 - **In Review** and **Done** are set by the project workflows (PR linked, PR merged). Never drag a card to Done yourself.
-- An issue closed or marked Done without a merged PR is reopened. Status changes are recorded in the issue timeline.
+- An issue closed or marked Done without a merged PR is reopened, except non-code tasks below. Status changes are recorded in the issue timeline.
+
+### Tasks with no code (diagrams, report chapters, Doc edits)
+
+1. Comment on the issue with the evidence: link to the Google Doc section, image, or Drive file, and one line on what was done.
+2. Ask another member to check it. They reply "Reviewed ✅" in the issue.
+3. The reviewer (not the author) closes the issue as **completed**. The board moves it to Done.
+
+If the output is a file the repo should keep (diagram source, exported PNG), commit it under `docs/` through a normal PR instead.
 
 ## 5. Review checklist
 
