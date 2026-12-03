@@ -1,0 +1,24 @@
+# Local development stack. Usage: cp .env.example .env && docker compose up -d
+# backend and web services are added once T15 creates server/ and web/.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-teamtrace}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # runs only when the volume is empty; after a schema change: docker compose down -v
+      - ./db/ddl.sql:/docker-entrypoint-initdb.d/01-ddl.sql:ro,z  # z: SELinux label (Fedora), no-op elsewhere
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:

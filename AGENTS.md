@@ -57,7 +57,13 @@ If the spec and the code disagree, the spec wins; if the spec is wrong, fix the 
 
 ## Commands
 
-Not set up yet (issue T15 creates the toolchain). This section will list install, dev, lint, test and seed commands.
+```bash
+cp .env.example .env
+docker compose up -d     # PostgreSQL 17 with db/ddl.sql applied on first start
+docker compose down -v   # reset the database (needed after editing db/ddl.sql)
+```
+
+Install, dev, lint, test and seed commands come with T15.
 
 ## For AI agents
 
