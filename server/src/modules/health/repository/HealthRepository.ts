@@ -4,7 +4,6 @@ export interface IHealthRepository {
   databaseUp(): Promise<boolean>;
 }
 
-// Only the repository layer touches Prisma (AGENTS.md → Architecture rules).
 export class PrismaHealthRepository implements IHealthRepository {
   constructor(private readonly prisma: PrismaClient) {}
 

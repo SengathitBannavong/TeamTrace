@@ -27,7 +27,6 @@ const STATUS: Record<ErrorCode, number> = {
   INTERNAL: 500,
 };
 
-/** Throw from a service; the error handler turns it into `{ error: { code, message, details } }`. */
 export class AppError extends Error {
   constructor(
     readonly code: ErrorCode,

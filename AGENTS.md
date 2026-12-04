@@ -81,6 +81,14 @@ cd web && npx shadcn@latest add button   # add a shadcn/ui component
 
 New backend module: copy the layout of `server/src/modules/health/` (controller → service → repository → domain, test next to it with a fake repository), then wire it in `server/src/main.ts` and `server/src/app.ts`. Seed command comes with T24.
 
+## Code style
+
+- Comments explain **why**, never **what**. Good names and small functions make the "what" obvious.
+- Write a comment only for: a business rule with its ID (`// BR-21: …`), a non-obvious decision or workaround, or a spec reference the reader needs. Most functions need none.
+- No comments that repeat the code, narrate steps (`// loop over members`), mark sections, describe the change history, or are left over from an AI prompt. No commented-out code; Git keeps history.
+- No JSDoc on obvious functions. Types are the documentation.
+- The `health` module is the model: copy its structure, not more comments.
+
 ## What CI checks (a PR cannot merge until all pass)
 
 | Check | Catches |

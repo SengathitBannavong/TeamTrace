@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
 import { HealthService } from './service/HealthService.js';
 
-// Reference test: build the app with a fake repository, call it over HTTP with Supertest.
 const appWith = (databaseUp: boolean) =>
   createApp({ health: new HealthService({ databaseUp: async () => databaseUp }) });
 

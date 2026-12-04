@@ -1,5 +1,4 @@
-// The only place that calls fetch. Sends the JWT cookie; throws ApiError with the
-// spec/07-api.md error body so pages can show `error.code` / `error.message`.
+// Error body format: spec/07-api.md → Errors
 const BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 export class ApiError extends Error {

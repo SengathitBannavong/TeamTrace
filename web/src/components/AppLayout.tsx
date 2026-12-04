@@ -1,6 +1,5 @@
 import { NavLink, Outlet } from 'react-router';
 
-// App shell: sidebar 248px (design tokens) + content. Add nav items as pages arrive.
 export function AppLayout() {
   return (
     <div className="flex min-h-screen">

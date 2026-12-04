@@ -3,7 +3,6 @@ import { errorHandler, notFound } from './common/http/errors.js';
 import { healthRouter } from './modules/health/controller/HealthController.js';
 import type { IHealthService } from './modules/health/service/HealthService.js';
 
-/** Services the routes need. main.ts builds the real ones; tests pass fakes. */
 export type AppServices = { health: IHealthService };
 
 export function createApp(services: AppServices) {
