@@ -58,12 +58,28 @@ If the spec and the code disagree, the spec wins; if the spec is wrong, fix the 
 ## Commands
 
 ```bash
+# once
 cp .env.example .env
+npm install              # also generates the Prisma client
 docker compose up -d     # PostgreSQL 17 with db/ddl.sql applied on first start
-docker compose down -v   # reset the database (needed after editing db/ddl.sql)
+
+# every day (two terminals)
+npm run dev:server       # API  http://localhost:3000/api/v1  (GET /health)
+npm run dev:web          # web  http://localhost:5173  (proxies /api to the server)
+
+# before every PR (CI runs the same)
+npm run lint             # ESLint + Prettier   ·  npm run format fixes formatting
+npm run typecheck
+npm test                 # Vitest + Supertest
+npm run build
+
+# when needed
+docker compose down -v                   # reset the database (needed after editing db/ddl.sql)
+npm run db:pull -w server                # re-read the schema into Prisma after db/ddl.sql changes
+cd web && npx shadcn@latest add button   # add a shadcn/ui component
 ```
 
-Install, dev, lint, test and seed commands come with T15.
+New backend module: copy the layout of `server/src/modules/health/` (controller → service → repository → domain, test next to it with a fake repository), then wire it in `server/src/main.ts` and `server/src/app.ts`. Seed command comes with T24.
 
 ## For AI agents
 

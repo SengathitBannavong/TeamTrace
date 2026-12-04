@@ -6,7 +6,7 @@ Course project — IT4490 Software Design and Construction, term 20261, Topic 01
 
 ## Status
 
-Design is complete (requirements, analysis, design, database, API). Implementation starts in Sprint 2. Progress: [project board](https://github.com/users/SengathitBannavong/projects) · [milestones](https://github.com/SengathitBannavong/TeamTrace/milestones).
+Design is complete (requirements, analysis, design, database, API). Implementation runs in Sprint 2–4. Progress: [project board](https://github.com/users/SengathitBannavong/projects) · [milestones](https://github.com/SengathitBannavong/TeamTrace/milestones).
 
 ## Repository layout
 
@@ -26,11 +26,17 @@ React + Vite + shadcn/ui · Express + TypeScript · PostgreSQL (Neon) + Prisma �
 
 ## Getting started
 
-Setup commands arrive with the toolchain (issue T15). Until then:
+Needs Node.js 22.12+ and Docker.
 
-1. Read `AGENTS.md` and `spec/README.md`.
-2. Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
-3. Pick an issue assigned to you on the project board and follow `CONTRIBUTING.md`.
+```bash
+cp .env.example .env
+npm install
+docker compose up -d
+npm run dev:server   # http://localhost:3000/api/v1/health
+npm run dev:web      # http://localhost:5173
+```
+
+Then read `AGENTS.md` (all commands, rules) and pick an issue assigned to you on the project board (`CONTRIBUTING.md`).
 
 ## Team
 
