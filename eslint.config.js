@@ -9,7 +9,10 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     rules: {
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
     },
   },
   {
@@ -23,7 +26,8 @@ export default tseslint.config(
           patterns: [
             {
               group: ['../../*/repository/**', '../../*/domain/**'],
-              message: 'Import another module through its service interface, not its repository/domain.',
+              message:
+                'Import another module through its service interface, not its repository/domain.',
             },
           ],
         },

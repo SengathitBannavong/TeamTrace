@@ -12,11 +12,11 @@
   "scripts": {
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
-    "lint": "eslint . && prettier --check .",
-    "format": "prettier --write .",
-    "typecheck": "npm run typecheck -ws",
-    "test": "npm test -ws",
-    "build": "npm run build -ws"
+    "lint": "eslint . && prettier --check server web *.js *.json",
+    "format": "prettier --write server web *.js *.json",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspaces",
+    "build": "npm run build --workspaces"
   },
   "allowScripts": {
     "prisma@7.10.1": true,

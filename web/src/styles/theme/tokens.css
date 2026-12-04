@@ -1,0 +1,85 @@
+/* TeamTrace theme · tokens v0.1.0
+   shadcn/ui variable names, so it drops into any shadcn project.
+   Values are the Tailwind slate / blue / amber / red / green / orange / violet palette.
+   Light only: dark mode was never designed (see README). */
+:root {
+  /* neutral (slate) */
+  --background: #f8fafc; /* slate-50 */
+  --foreground: #0f172a; /* slate-900 */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --secondary: #f1f5f9; /* slate-100 */
+  --secondary-foreground: #475569; /* slate-600 */
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b; /* slate-500 */
+  --accent: #eff6ff;
+  --accent-foreground: #1e3a8a;
+  --border: #e2e8f0; /* slate-200 */
+  --input: #e2e8f0;
+
+  /* primary (blue) */
+  --primary-50: #eff6ff;
+  --primary-200: #bfdbfe;
+  --primary: #2563eb; /* blue-600 */
+  --primary-hover: #1d4ed8; /* blue-700 */
+  --primary-900: #1e3a8a;
+  --primary-foreground: #ffffff;
+  --ring: #2563eb;
+
+  /* semantic: bg / border / fg / solid */
+  --warning-bg: #fef3c7;
+  --warning-border: #fcd34d;
+  --warning-fg: #b45309;
+  --warning: #d97706; /* amber */
+  --danger-bg: #fee2e2;
+  --danger-border: #fca5a5;
+  --danger-fg: #b91c1c;
+  --destructive: #dc2626; /* red */
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
+  --success-fg: #15803d;
+  --success: #16a34a; /* green */
+  --alert-bg: #fff7ed;
+  --alert-border: #fed7aa;
+  --alert-fg: #c2410c;
+  --alert: #ea580c; /* orange */
+  --purple-bg: #ede9fe;
+  --purple-fg: #6d28d9; /* violet */
+  --info-bg: #dbeafe;
+  --info-fg: #1d4ed8;
+  --destructive-foreground: #ffffff;
+
+  /* charts */
+  --chart-1: #3b82f6; /* value at / above threshold */
+  --chart-2: #d97706; /* value below threshold */
+  --chart-3: #8b5cf6;
+  --chart-4: #16a34a;
+  --chart-5: #64748b;
+  --chart-track: #f1f5f9;
+
+  /* type */
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --text-h1: 700 30px/36px var(--font-sans);
+  --text-h2: 600 22px/28px var(--font-sans);
+  --text-h3: 600 16px/24px var(--font-sans);
+  --text-body: 400 14px/20px var(--font-sans);
+  --text-small: 400 12px/16px var(--font-sans);
+  --text-mono: 400 13px/20px var(--font-mono);
+
+  /* shape + elevation (spacing = Tailwind 4 px scale) */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius: 12px; /* lg · cards */
+  --radius-full: 9999px; /* badges */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /* layout */
+  --sidebar-width: 248px;
+  --content-max: 1200px;
+  --gutter: 24px;
+  --touch-min: 44px;
+}

@@ -49,12 +49,18 @@ export const notFound: RequestHandler = (_req, _res, next) => {
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
     res.status(400).json({
-      error: { code: 'VALIDATION_ERROR', message: 'Invalid input', details: { fields: err.issues } },
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid input',
+        details: { fields: err.issues },
+      },
     });
     return;
   }
   if (err instanceof AppError) {
-    res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });
+    res
+      .status(err.status)
+      .json({ error: { code: err.code, message: err.message, details: err.details } });
     return;
   }
   console.error(err);

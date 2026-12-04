@@ -23,6 +23,8 @@ describe('GET /api/v1/health', () => {
   it('unknown routes use the spec error format', async () => {
     const res = await request(appWith(true)).get('/api/v1/nope');
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Route not found', details: {} } });
+    expect(res.body).toEqual({
+      error: { code: 'NOT_FOUND', message: 'Route not found', details: {} },
+    });
   });
 });
