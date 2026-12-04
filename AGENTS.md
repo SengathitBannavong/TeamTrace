@@ -81,6 +81,19 @@ cd web && npx shadcn@latest add button   # add a shadcn/ui component
 
 New backend module: copy the layout of `server/src/modules/health/` (controller → service → repository → domain, test next to it with a fake repository), then wire it in `server/src/main.ts` and `server/src/app.ts`. Seed command comes with T24.
 
+## What CI checks (a PR cannot merge until all pass)
+
+| Check | Catches |
+|---|---|
+| `npm run lint` | Layer rules above: cross-module imports, Prisma outside `repository/`, `express` outside `controller/`, Octokit / `isolation-forest` / LLM SDK outside `subsystem/*/*Boundary.ts`, impure `analysis/engine`, direct calls to the notification service; in `web/`: `fetch` outside `src/api/client.ts`, `localStorage`. `eslint-disable` comments are ignored in `server/`. |
+| `check-deps.mjs` | A package not in the allowed stack (`.github/scripts/check-deps.mjs`) |
+| `check-pr.sh` | Branch name, `Closes #N`, commit message format with `(#N)`, committed `.env` / `.pem` / `dist/` / generated files |
+| `db` job | `db/ddl.sql` fails or breaks `db/ddl-check.sql`; `server/prisma/schema.prisma` not re-pulled after a DDL change |
+| gitleaks | Secrets (NFR-07) |
+| typecheck, test, build | The usual |
+
+If a check blocks something the issue really needs, say so in the PR; do not weaken `eslint.config.js` or the scripts (code-owned).
+
 ## For AI agents
 
 - State which issue you are working on before you change code. If none is given, ask.
