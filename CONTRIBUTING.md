@@ -30,7 +30,7 @@ test(analysis): boundary cases for rule 2 (#31)
 docs(spec): clarify I2 when no task is due (#29)
 ```
 
-Types: `feat`, `fix`, `test`, `docs`, `refactor`, `chore`. Scope: module name (`identity`, `project`, `task`, `git`, `peerreview`, `analysis`, `web`, `db`, `spec`).
+Types: `feat`, `fix`, `test`, `docs`, `refactor`, `chore`, `ci`. Scope: module name (`identity`, `project`, `task`, `git`, `peerreview`, `analysis`, `web`, `db`, `spec`).
 
 - Commit as yourself with your own GitHub account. Never commit someone else's work.
 - Small commits, one idea each. No generated files, no `.env`, no `node_modules`.

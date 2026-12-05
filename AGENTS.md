@@ -58,12 +58,49 @@ If the spec and the code disagree, the spec wins; if the spec is wrong, fix the 
 ## Commands
 
 ```bash
+# once
 cp .env.example .env
+npm install              # also generates the Prisma client
 docker compose up -d     # PostgreSQL 17 with db/ddl.sql applied on first start
-docker compose down -v   # reset the database (needed after editing db/ddl.sql)
+
+# every day (two terminals)
+npm run dev:server       # API  http://localhost:3000/api/v1  (GET /health)
+npm run dev:web          # web  http://localhost:5173  (proxies /api to the server)
+
+# before every PR (CI runs the same)
+npm run lint             # ESLint + Prettier   ·  npm run format fixes formatting
+npm run typecheck
+npm test                 # Vitest + Supertest
+npm run build
+
+# when needed
+docker compose down -v                   # reset the database (needed after editing db/ddl.sql)
+npm run db:pull -w server                # re-read the schema into Prisma after db/ddl.sql changes
+cd web && npx shadcn@latest add button   # add a shadcn/ui component
 ```
 
-Install, dev, lint, test and seed commands come with T15.
+New backend module: copy the layout of `server/src/modules/health/` (controller → service → repository → domain, test next to it with a fake repository), then wire it in `server/src/main.ts` and `server/src/app.ts`. Seed command comes with T24.
+
+## Code style
+
+- Comments explain **why**, never **what**. Good names and small functions make the "what" obvious.
+- Write a comment only for: a business rule with its ID (`// BR-21: …`), a non-obvious decision or workaround, or a spec reference the reader needs. Most functions need none.
+- No comments that repeat the code, narrate steps (`// loop over members`), mark sections, describe the change history, or are left over from an AI prompt. No commented-out code; Git keeps history.
+- No JSDoc on obvious functions. Types are the documentation.
+- The `health` module is the model: copy its structure, not more comments.
+
+## What CI checks (a PR cannot merge until all pass)
+
+| Check | Catches |
+|---|---|
+| `npm run lint` | Layer rules above: cross-module imports, Prisma outside `repository/`, `express` outside `controller/`, Octokit / `isolation-forest` / LLM SDK outside `subsystem/*/*Boundary.ts`, impure `analysis/engine`, direct calls to the notification service; in `web/`: `fetch` outside `src/api/client.ts`, `localStorage`. `eslint-disable` comments are ignored in `server/`. |
+| `check-deps.mjs` | A package not in the allowed stack (`.github/scripts/check-deps.mjs`) |
+| `check-pr.sh` | Branch name, `Closes #N`, commit message format with `(#N)`, committed `.env` / `.pem` / `dist/` / generated files |
+| `db` job | `db/ddl.sql` fails or breaks `db/ddl-check.sql`; `server/prisma/schema.prisma` not re-pulled after a DDL change |
+| gitleaks | Secrets (NFR-07) |
+| typecheck, test, build | The usual |
+
+If a check blocks something the issue really needs, say so in the PR; do not weaken `eslint.config.js` or the scripts (code-owned).
 
 ## For AI agents
 

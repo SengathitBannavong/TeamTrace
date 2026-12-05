@@ -1,0 +1,7 @@
+spec/
+docs/
+db/
+*.md
+package-lock.json
+server/src/generated/
+web/src/components/ui/

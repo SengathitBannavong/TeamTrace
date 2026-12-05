@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: node .github/scripts/check-deps.mjs # AGENTS.md: no dependency the spec does not name
+      - run: npm ci # postinstall runs prisma generate (no database needed)
+      - run: npm run lint # NFR-22 + architecture rules in eslint.config.js
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # CONTRIBUTING.md: branch name, Closes #, Conventional Commits with issue number, no generated/secret files
+  conventions:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: .github/scripts/check-pr.sh
+        env:
+          BRANCH: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+
+  # db/ddl.sql applies and passes its constraint check; Prisma schema is in sync with it
+  db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: teamtrace
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/teamtrace
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/ddl.sql -f db/ddl-check.sql
+      - run: npm ci
+      - run: npm run db:pull -w server
+      - name: schema.prisma must match db/ddl.sql
+        run: |
+          git diff --exit-code server/prisma/schema.prisma || {
+            echo "::error::db/ddl.sql changed but server/prisma/schema.prisma was not re-pulled. Run: docker compose down -v && docker compose up -d && npm run db:pull -w server"
+            exit 1; }
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2 # NFR-07: 0 findings
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

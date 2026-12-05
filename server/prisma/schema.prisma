@@ -1,0 +1,515 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  previewFeatures     = ["partialIndexes", "views"]
+  importFileExtension = "js"
+  moduleFormat        = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model analysis_run {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id        String              @unique(map: "uq_analysis_run_running", where: raw("((status)::text = 'RUNNING'::text)")) @db.Uuid
+  trigger           String              @db.VarChar(10)
+  triggered_by      String?             @db.Uuid
+  mode              String?             @db.VarChar(30)
+  status            String              @default("RUNNING") @db.VarChar(10)
+  started_at        DateTime            @default(now()) @db.Timestamptz(6)
+  finished_at       DateTime?           @db.Timestamptz(6)
+  error             String?
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  project           project             @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  app_user          app_user?           @relation(fields: [triggered_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  contribution_flag contribution_flag[]
+  group_result      group_result[]
+  member_score      member_score[]
+
+  @@index([project_id, finished_at(sort: Desc)], map: "ix_analysis_run_project")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model app_user {
+  id                                                              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                                                            String                 @db.VarChar(100)
+  email                                                           String                 @unique @db.VarChar(255)
+  password_hash                                                   String                 @db.VarChar(255)
+  role                                                            String                 @default("STUDENT") @db.VarChar(20)
+  locked                                                          Boolean                @default(false)
+  created_at                                                      DateTime               @default(now()) @db.Timestamptz(6)
+  analysis_run                                                    analysis_run[]
+  commit_email_claim_commit_email_claim_decided_byToapp_user      commit_email_claim[]   @relation("commit_email_claim_decided_byToapp_user")
+  commit_email_claim_commit_email_claim_user_idToapp_user         commit_email_claim[]   @relation("commit_email_claim_user_idToapp_user")
+  flag_event                                                      flag_event[]
+  group_member                                                    group_member[]
+  instructor_feedback_instructor_feedback_instructor_idToapp_user instructor_feedback[]  @relation("instructor_feedback_instructor_idToapp_user")
+  instructor_feedback_instructor_feedback_student_idToapp_user    instructor_feedback[]  @relation("instructor_feedback_student_idToapp_user")
+  join_request_join_request_decided_byToapp_user                  join_request[]         @relation("join_request_decided_byToapp_user")
+  join_request_join_request_user_idToapp_user                     join_request[]         @relation("join_request_user_idToapp_user")
+  linked_github_account                                           linked_github_account?
+  notification                                                    notification[]
+  project_instructor                                              project_instructor[]
+  project_member                                                  project_member[]
+  task_comment                                                    task_comment[]
+  task_status_log                                                 task_status_log[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model commit_email_claim {
+  id                                               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_id                                         String        @db.Uuid
+  user_id                                          String        @db.Uuid
+  email                                            String        @db.VarChar(255)
+  status                                           String        @default("PENDING") @db.VarChar(10)
+  decided_by                                       String?       @db.Uuid
+  decided_at                                       DateTime?     @db.Timestamptz(6)
+  created_at                                       DateTime      @default(now()) @db.Timestamptz(6)
+  app_user_commit_email_claim_decided_byToapp_user app_user?     @relation("commit_email_claim_decided_byToapp_user", fields: [decided_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  student_group                                    student_group @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  app_user_commit_email_claim_user_idToapp_user    app_user      @relation("commit_email_claim_user_idToapp_user", fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@unique([group_id, email], map: "uq_email_claim_approved", where: raw("((status)::text = 'APPROVED'::text)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model contribution_flag {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_member_id String        @unique(map: "uq_flag_undecided", where: raw("((status)::text = ANY ((ARRAY['OPEN'::character varying, 'AWAITING_EXPLANATION'::character varying])::text[]))")) @db.Uuid
+  last_run_id     String?       @db.Uuid
+  status          String        @default("OPEN") @db.VarChar(22)
+  source          String        @db.VarChar(15)
+  explanation     String
+  version         Int           @default(0)
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  group_member    group_member  @relation(fields: [group_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  analysis_run    analysis_run? @relation(fields: [last_run_id], references: [id], onUpdate: NoAction)
+  explanations    explanation[]
+  flag_event      flag_event[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model explanation {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flag_id           String            @db.Uuid
+  content           String
+  evidence_link     String?           @db.VarChar(500)
+  submitted_at      DateTime          @default(now()) @db.Timestamptz(6)
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  contribution_flag contribution_flag @relation(fields: [flag_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model flag_event {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flag_id              String                 @db.Uuid
+  actor_id             String?                @db.Uuid
+  from_status          String?                @db.VarChar(22)
+  to_status            String                 @db.VarChar(22)
+  reason               String?
+  contribution_score   Decimal?               @db.Decimal(6, 3)
+  occurred_at          DateTime               @default(now()) @db.Timestamptz(6)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  app_user             app_user?              @relation(fields: [actor_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  contribution_flag    contribution_flag      @relation(fields: [flag_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  flag_event_indicator flag_event_indicator[]
+
+  @@index([flag_id, occurred_at], map: "ix_flag_event_flag")
+}
+
+model flag_event_indicator {
+  flag_event_id  String     @db.Uuid
+  indicator_code String     @db.VarChar(2)
+  value          Decimal    @db.Decimal(6, 3)
+  created_at     DateTime   @default(now()) @db.Timestamptz(6)
+  flag_event     flag_event @relation(fields: [flag_event_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  indicator      indicator  @relation(fields: [indicator_code], references: [code], onUpdate: NoAction)
+
+  @@id([flag_event_id, indicator_code])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model git_commit {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  git_repository_id String         @db.Uuid
+  sha               String         @db.Char(40)
+  author_email      String         @db.VarChar(255)
+  author_login      String?        @db.VarChar(39)
+  authored_at       DateTime       @db.Timestamptz(6)
+  lines_changed     Int
+  is_merge          Boolean        @default(false)
+  created_at        DateTime       @default(now()) @db.Timestamptz(6)
+  git_repository    git_repository @relation(fields: [git_repository_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([git_repository_id, sha])
+  @@index([git_repository_id, author_email], map: "ix_git_commit_email")
+  @@index([author_login], map: "ix_git_commit_login")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model git_repository {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_id       String         @unique @db.Uuid
+  github_repo_id BigInt
+  full_name      String         @db.VarChar(200)
+  link_status    String         @default("ACTIVE") @db.VarChar(12)
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  git_commit     git_commit[]
+  student_group  student_group  @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  pull_request   pull_request[]
+  sync_run       sync_run?
+}
+
+model group_excluded_indicator {
+  analysis_run_id String       @db.Uuid
+  group_id        String       @db.Uuid
+  indicator_code  String       @db.VarChar(2)
+  created_at      DateTime     @default(now()) @db.Timestamptz(6)
+  group_result    group_result @relation(fields: [analysis_run_id, group_id], references: [analysis_run_id, group_id], onDelete: Cascade, onUpdate: NoAction)
+  indicator       indicator    @relation(fields: [indicator_code], references: [code], onUpdate: NoAction)
+
+  @@id([analysis_run_id, group_id, indicator_code])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model group_member {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_id               String                   @unique(map: "uq_group_one_leader", where: raw("(is_leader AND ((status)::text = 'ACTIVE'::text))")) @db.Uuid
+  user_id                String                   @db.Uuid
+  is_leader              Boolean                  @default(false)
+  status                 String                   @default("ACTIVE") @db.VarChar(10)
+  joined_at              DateTime                 @default(now()) @db.Timestamptz(6)
+  left_at                DateTime?                @db.Timestamptz(6)
+  is_free_rider          Boolean                  @default(false)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  contribution_flag      contribution_flag?
+  student_group          student_group            @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  app_user               app_user                 @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+  member_score           member_score[]
+  peer_rating            peer_rating[]
+  peer_review_submission peer_review_submission[]
+  task                   task[]
+
+  @@unique([group_id, user_id], map: "uq_group_member_active", where: raw("((status)::text = 'ACTIVE'::text)"))
+  @@index([user_id], map: "ix_group_member_user")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model group_result {
+  analysis_run_id          String                     @db.Uuid
+  group_id                 String                     @db.Uuid
+  label                    String?                    @db.VarChar(20)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  group_excluded_indicator group_excluded_indicator[]
+  analysis_run             analysis_run               @relation(fields: [analysis_run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student_group            student_group              @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([analysis_run_id, group_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model indicator {
+  code                     String                     @id @db.VarChar(2)
+  name                     String                     @db.VarChar(100)
+  source                   String                     @db.VarChar(20)
+  is_objective             Boolean
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  flag_event_indicator     flag_event_indicator[]
+  group_excluded_indicator group_excluded_indicator[]
+  indicator_value          indicator_value[]
+  project_indicator_weight project_indicator_weight[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model indicator_value {
+  analysis_run_id String       @db.Uuid
+  group_member_id String       @db.Uuid
+  indicator_code  String       @db.VarChar(2)
+  value           Decimal      @db.Decimal(6, 3)
+  created_at      DateTime     @default(now()) @db.Timestamptz(6)
+  member_score    member_score @relation(fields: [analysis_run_id, group_member_id], references: [analysis_run_id, group_member_id], onDelete: Cascade, onUpdate: NoAction)
+  indicator       indicator    @relation(fields: [indicator_code], references: [code], onUpdate: NoAction)
+
+  @@id([analysis_run_id, group_member_id, indicator_code])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model instructor_feedback {
+  id                                                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_id                                             String        @db.Uuid
+  student_id                                           String?       @db.Uuid
+  instructor_id                                        String        @db.Uuid
+  content                                              String
+  created_at                                           DateTime      @default(now()) @db.Timestamptz(6)
+  student_group                                        student_group @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  app_user_instructor_feedback_instructor_idToapp_user app_user      @relation("instructor_feedback_instructor_idToapp_user", fields: [instructor_id], references: [id], onUpdate: NoAction)
+  app_user_instructor_feedback_student_idToapp_user    app_user?     @relation("instructor_feedback_student_idToapp_user", fields: [student_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model join_request {
+  id                                         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_id                                   String        @db.Uuid
+  user_id                                    String        @db.Uuid
+  status                                     String        @default("PENDING") @db.VarChar(10)
+  decided_by                                 String?       @db.Uuid
+  decided_at                                 DateTime?     @db.Timestamptz(6)
+  created_at                                 DateTime      @default(now()) @db.Timestamptz(6)
+  app_user_join_request_decided_byToapp_user app_user?     @relation("join_request_decided_byToapp_user", fields: [decided_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  student_group                              student_group @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  app_user_join_request_user_idToapp_user    app_user      @relation("join_request_user_idToapp_user", fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@unique([group_id, user_id], map: "uq_join_request_pending", where: raw("((status)::text = 'PENDING'::text)"))
+}
+
+model linked_github_account {
+  user_id        String   @id @db.Uuid
+  github_user_id BigInt   @unique
+  github_login   String   @unique @db.VarChar(39)
+  linked_at      DateTime @default(now()) @db.Timestamptz(6)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  app_user       app_user @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model member_score {
+  analysis_run_id    String            @db.Uuid
+  group_member_id    String            @db.Uuid
+  contribution_score Decimal           @db.Decimal(6, 3)
+  model_anomaly      Boolean?
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  indicator_value    indicator_value[]
+  analysis_run       analysis_run      @relation(fields: [analysis_run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  group_member       group_member      @relation(fields: [group_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([analysis_run_id, group_member_id])
+}
+
+model notification {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  type       String   @db.VarChar(30)
+  content    String   @db.VarChar(500)
+  link       String?  @db.VarChar(500)
+  is_read    Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  app_user   app_user @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([user_id, created_at(sort: Desc)], map: "ix_notification_unread", where: raw("(NOT is_read)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model peer_rating {
+  submission_id          String                 @db.Uuid
+  ratee_member_id        String                 @db.Uuid
+  score                  Int                    @db.SmallInt
+  comment                String
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  group_member           group_member           @relation(fields: [ratee_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  peer_review_submission peer_review_submission @relation(fields: [submission_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([submission_id, ratee_member_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model peer_review_round {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id             String                   @unique(map: "uq_round_open", where: raw("(closed_at IS NULL)")) @db.Uuid
+  opened_at              DateTime                 @default(now()) @db.Timestamptz(6)
+  closes_at              DateTime                 @db.Timestamptz(6)
+  closed_at              DateTime?                @db.Timestamptz(6)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  project                project                  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  peer_review_submission peer_review_submission[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model peer_review_submission {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  round_id           String            @db.Uuid
+  reviewer_member_id String            @db.Uuid
+  status             String            @default("DRAFT") @db.VarChar(10)
+  submitted_at       DateTime?         @db.Timestamptz(6)
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  peer_rating        peer_rating[]
+  group_member       group_member      @relation(fields: [reviewer_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  peer_review_round  peer_review_round @relation(fields: [round_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([round_id, reviewer_member_id])
+}
+
+model pr_review {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pull_request_id  String       @db.Uuid
+  github_review_id BigInt       @unique
+  reviewer_login   String       @db.VarChar(39)
+  submitted_at     DateTime     @db.Timestamptz(6)
+  created_at       DateTime     @default(now()) @db.Timestamptz(6)
+  pull_request     pull_request @relation(fields: [pull_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([reviewer_login], map: "ix_pr_review_login")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model project {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                     String                     @db.VarChar(200)
+  start_date               DateTime                   @db.Date
+  end_date                 DateTime                   @db.Date
+  min_group_size           Int                        @default(3) @db.SmallInt
+  max_group_size           Int                        @default(5) @db.SmallInt
+  join_code                String                     @unique @db.Char(8)
+  grouping_locked          Boolean                    @default(false)
+  status                   String                     @default("ACTIVE") @db.VarChar(20)
+  flag_threshold_k         Decimal                    @default(0.50) @db.Decimal(3, 2)
+  warm_up_weeks            Int                        @default(2) @db.SmallInt
+  min_task_done            Int                        @default(5) @db.SmallInt
+  unattributed_warn_ratio  Decimal                    @default(0.20) @db.Decimal(3, 2)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  analysis_run             analysis_run?
+  peer_review_round        peer_review_round?
+  project_indicator_weight project_indicator_weight[]
+  project_instructor       project_instructor[]
+  project_member           project_member[]
+  student_group            student_group[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model project_indicator_weight {
+  project_id     String    @db.Uuid
+  indicator_code String    @db.VarChar(2)
+  weight         Int       @db.SmallInt
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  indicator      indicator @relation(fields: [indicator_code], references: [code], onUpdate: NoAction)
+  project        project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([project_id, indicator_code])
+}
+
+model project_instructor {
+  project_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  project    project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  app_user   app_user @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@id([project_id, user_id])
+}
+
+model project_member {
+  project_id               String   @db.Uuid
+  user_id                  String   @db.Uuid
+  data_notice_confirmed_at DateTime @db.Timestamptz(6)
+  created_at               DateTime @default(now()) @db.Timestamptz(6)
+  project                  project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  app_user                 app_user @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@id([project_id, user_id])
+}
+
+model pull_request {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  git_repository_id String         @db.Uuid
+  number            Int
+  author_login      String         @db.VarChar(39)
+  opened_at         DateTime       @db.Timestamptz(6)
+  created_at        DateTime       @default(now()) @db.Timestamptz(6)
+  pr_review         pr_review[]
+  git_repository    git_repository @relation(fields: [git_repository_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([git_repository_id, number])
+}
+
+model student_group {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id          String                @db.Uuid
+  name                String                @db.VarChar(100)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  commit_email_claim  commit_email_claim[]
+  git_repository      git_repository?
+  group_member        group_member?
+  group_result        group_result[]
+  instructor_feedback instructor_feedback[]
+  join_request        join_request[]
+  project             project               @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  task                task[]
+
+  @@unique([project_id, name])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sync_run {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  git_repository_id String         @unique(map: "uq_sync_run_running", where: raw("((status)::text = 'RUNNING'::text)")) @db.Uuid
+  trigger           String         @db.VarChar(10)
+  status            String         @default("RUNNING") @db.VarChar(10)
+  started_at        DateTime       @default(now()) @db.Timestamptz(6)
+  finished_at       DateTime?      @db.Timestamptz(6)
+  error             String?
+  created_at        DateTime       @default(now()) @db.Timestamptz(6)
+  git_repository    git_repository @relation(fields: [git_repository_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([git_repository_id, finished_at(sort: Desc)], map: "ix_sync_run_repo_finished")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model task {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_id           String            @db.Uuid
+  assignee_member_id String?           @db.Uuid
+  title              String            @db.VarChar(200)
+  description        String?
+  deadline           DateTime          @db.Timestamptz(6)
+  complexity_points  Int               @db.SmallInt
+  status             String            @default("TODO") @db.VarChar(12)
+  done_at            DateTime?         @db.Timestamptz(6)
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  group_member       group_member?     @relation(fields: [assignee_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student_group      student_group     @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  task_comment       task_comment[]
+  task_status_log    task_status_log[]
+
+  @@index([assignee_member_id], map: "ix_task_assignee")
+  @@index([group_id, status], map: "ix_task_group_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model task_comment {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  task_id    String   @db.Uuid
+  author_id  String   @db.Uuid
+  content    String
+  link       String?  @db.VarChar(500)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  app_user   app_user @relation(fields: [author_id], references: [id], onUpdate: NoAction)
+  task       task     @relation(fields: [task_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([task_id, created_at], map: "ix_task_comment_task")
+}
+
+model task_status_log {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  task_id     String   @db.Uuid
+  from_status String   @db.VarChar(12)
+  to_status   String   @db.VarChar(12)
+  actor_id    String   @db.Uuid
+  changed_at  DateTime @default(now()) @db.Timestamptz(6)
+  reason      String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  app_user    app_user @relation(fields: [actor_id], references: [id], onUpdate: NoAction)
+  task        task     @relation(fields: [task_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([task_id, changed_at], map: "ix_task_status_log_task")
+}
+
+view v_commit_author {
+  commit_id      String? @db.Uuid
+  author_user_id String? @db.Uuid
+}
+
+view v_repository_last_sync {
+  git_repository_id String?   @db.Uuid
+  last_synced_at    DateTime? @db.Timestamptz(6)
+}

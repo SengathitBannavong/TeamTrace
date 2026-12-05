@@ -1,0 +1,13 @@
+@import './styles/theme/fonts.css';
+@import 'tailwindcss';
+@import './styles/theme/tokens.css';
+@import './styles/theme/tailwind.css';
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
