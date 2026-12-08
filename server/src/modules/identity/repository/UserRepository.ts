@@ -13,6 +13,8 @@ export interface IUserRepository {
   findAccountById(id: string): Promise<UserAccount | null>;
   /** @throws EmailAlreadyRegisteredError when the email is taken */
   create(user: NewUser): Promise<User>;
+  updateName(id: string, name: string): Promise<User>;
+  updatePasswordHash(id: string, passwordHash: string): Promise<void>;
 }
 
 const PUBLIC_FIELDS = { id: true, name: true, email: true, role: true } as const;
@@ -63,5 +65,18 @@ export class PrismaUserRepository implements IUserRepository {
       }
       throw err;
     }
+  }
+
+  async updateName(id: string, name: string): Promise<User> {
+    const row = await this.prisma.app_user.update({
+      where: { id },
+      data: { name },
+      select: PUBLIC_FIELDS,
+    });
+    return { ...row, role: row.role as Role };
+  }
+
+  async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.prisma.app_user.update({ where: { id }, data: { password_hash: passwordHash } });
   }
 }

@@ -4,9 +4,11 @@ import { errorHandler, notFound } from './common/http/errors.js';
 import { healthRouter } from './modules/health/controller/HealthController.js';
 import type { IHealthService } from './modules/health/service/HealthService.js';
 import { authRouter } from './modules/identity/controller/AuthController.js';
+import { userRouter } from './modules/identity/controller/UserController.js';
 import type { IAuthService } from './modules/identity/service/AuthService.js';
+import type { IUserService } from './modules/identity/service/UserService.js';
 
-export type AppServices = { health: IHealthService; auth: IAuthService };
+export type AppServices = { health: IHealthService; auth: IAuthService; users: IUserService };
 
 export function createApp(services: AppServices) {
   const app = express();
@@ -17,6 +19,7 @@ export function createApp(services: AppServices) {
   const api = express.Router();
   api.use(healthRouter(services.health));
   api.use(authRouter(services.auth));
+  api.use(userRouter(services.users, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);

@@ -8,70 +8,11 @@ import { createApp } from '../../app.js';
 import { authenticate, requireRole, sessionUser } from '../../common/http/AuthMiddleware.js';
 import { errorHandler } from '../../common/http/errors.js';
 import { HealthService } from '../health/service/HealthService.js';
-import {
-  EmailAlreadyRegisteredError,
-  type NewUser,
-  type Role,
-  type User,
-  type UserAccount,
-} from './domain/User.js';
-import type { IUserRepository } from './repository/UserRepository.js';
 import { AuthService } from './service/AuthService.js';
-import {
-  BCRYPT_COST,
-  BcryptPasswordHasher,
-  type IPasswordHasher,
-} from './service/PasswordHasher.js';
+import { BCRYPT_COST, BcryptPasswordHasher } from './service/PasswordHasher.js';
 import { JwtTokenService } from './service/TokenService.js';
-
-class InMemoryUserRepository implements IUserRepository {
-  readonly rows: UserAccount[] = [];
-
-  async existsByEmail(email: string): Promise<boolean> {
-    return this.rows.some((r) => r.email === email);
-  }
-
-  async findAccountByEmail(email: string): Promise<UserAccount | null> {
-    return this.rows.find((r) => r.email === email) ?? null;
-  }
-
-  async findAccountById(id: string): Promise<UserAccount | null> {
-    return this.rows.find((r) => r.id === id) ?? null;
-  }
-
-  async create(user: NewUser): Promise<User> {
-    if (this.rows.some((r) => r.email === user.email)) {
-      throw new EmailAlreadyRegisteredError(user.email);
-    }
-    const row = { ...user, id: `user-${this.rows.length + 1}`, locked: false };
-    this.rows.push(row);
-    return { id: row.id, name: row.name, email: row.email, role: row.role };
-  }
-
-  seed(email: string, password: string, role: Role = 'STUDENT', locked = false): UserAccount {
-    const row = {
-      id: `user-${this.rows.length + 1}`,
-      name: email.split('@')[0],
-      email,
-      role,
-      locked,
-      passwordHash: `hashed:${password}`,
-    };
-    this.rows.push(row);
-    return row;
-  }
-}
-
-class FakeHasher implements IPasswordHasher {
-  readonly verified: (string | null)[] = [];
-  async hash(plain: string) {
-    return `hashed:${plain}`;
-  }
-  async verify(plain: string, hash: string | null) {
-    this.verified.push(hash);
-    return hash === `hashed:${plain}`;
-  }
-}
+import { UserService } from './service/UserService.js';
+import { FakeHasher, InMemoryUserRepository } from './testing/fakes.js';
 
 const SECRET = 'test-secret-that-is-at-least-32-characters';
 const HOUR = 3600_000;
@@ -90,7 +31,11 @@ beforeEach(() => {
   clock = Date.UTC(2026, 11, 8, 8, 0, 0);
   tokens = new JwtTokenService(SECRET, 8, () => clock);
   service = new AuthService(repo, hasher, tokens);
-  app = createApp({ health: new HealthService({ databaseUp: async () => true }), auth: service });
+  app = createApp({
+    health: new HealthService({ databaseUp: async () => true }),
+    auth: service,
+    users: new UserService(repo, hasher),
+  });
 });
 
 const register = (body: unknown) =>

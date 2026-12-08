@@ -3,6 +3,9 @@ import { useAuth } from '@/auth/AuthContext';
 import { homeFor, ROLE_LABEL } from '@/auth/roles';
 import { Button } from '@/components/ui/button';
 
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  'rounded-md px-3 py-2 ' + (isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted');
+
 export function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -18,14 +21,11 @@ export function AppLayout() {
       <aside className="flex w-62 shrink-0 flex-col border-r bg-card p-4">
         <div className="mb-6 text-lg font-semibold">TeamTrace</div>
         <nav className="flex flex-col gap-1 text-sm">
-          <NavLink
-            to={homeFor(user.role)}
-            className={({ isActive }) =>
-              'rounded-md px-3 py-2 ' +
-              (isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted')
-            }
-          >
+          <NavLink to={homeFor(user.role)} className={navClass}>
             Tổng quan
+          </NavLink>
+          <NavLink to="/profile" className={navClass}>
+            Hồ sơ
           </NavLink>
         </nav>
         <div className="mt-auto space-y-2 border-t pt-4 text-sm">
