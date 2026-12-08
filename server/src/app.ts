@@ -2,8 +2,10 @@ import express from 'express';
 import { errorHandler, notFound } from './common/http/errors.js';
 import { healthRouter } from './modules/health/controller/HealthController.js';
 import type { IHealthService } from './modules/health/service/HealthService.js';
+import { authRouter } from './modules/identity/controller/AuthController.js';
+import type { IAuthService } from './modules/identity/service/AuthService.js';
 
-export type AppServices = { health: IHealthService };
+export type AppServices = { health: IHealthService; auth: IAuthService };
 
 export function createApp(services: AppServices) {
   const app = express();
@@ -12,6 +14,7 @@ export function createApp(services: AppServices) {
 
   const api = express.Router();
   api.use(healthRouter(services.health));
+  api.use(authRouter(services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);
