@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import { errorHandler, notFound } from './common/http/errors.js';
 import { healthRouter } from './modules/health/controller/HealthController.js';
@@ -11,6 +12,7 @@ export function createApp(services: AppServices) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
   const api = express.Router();
   api.use(healthRouter(services.health));
