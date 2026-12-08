@@ -7,8 +7,18 @@ import { authRouter } from './modules/identity/controller/AuthController.js';
 import { userRouter } from './modules/identity/controller/UserController.js';
 import type { IAuthService } from './modules/identity/service/AuthService.js';
 import type { IUserService } from './modules/identity/service/UserService.js';
+import { groupRouter } from './modules/project/controller/GroupController.js';
+import type { IProjectTeamService } from './modules/project/service/ProjectTeamService.js';
+import { taskRouter } from './modules/task/controller/TaskController.js';
+import type { ITaskService } from './modules/task/service/TaskService.js';
 
-export type AppServices = { health: IHealthService; auth: IAuthService; users: IUserService };
+export type AppServices = {
+  health: IHealthService;
+  auth: IAuthService;
+  users: IUserService;
+  groups?: IProjectTeamService;
+  tasks?: ITaskService;
+};
 
 export function createApp(services: AppServices) {
   const app = express();
@@ -20,6 +30,8 @@ export function createApp(services: AppServices) {
   api.use(healthRouter(services.health));
   api.use(authRouter(services.auth));
   api.use(userRouter(services.users, services.auth));
+  if (services.groups) api.use(groupRouter(services.groups, services.auth));
+  if (services.tasks) api.use(taskRouter(services.tasks, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);

@@ -9,6 +9,7 @@ import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { StudentHomePage } from './pages/student/StudentHomePage';
+import { TaskBoardPage } from './pages/task/TaskBoardPage';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -23,6 +24,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="profile" element={<ProfilePage />} />
               <Route element={<RequireAuth roles={['STUDENT']} />}>
                 <Route path="student" element={<StudentHomePage />} />
+                <Route path="student/groups/:groupId/tasks" element={<TaskBoardPage />} />
               </Route>
               <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
                 <Route path="instructor" element={<InstructorHomePage />} />
