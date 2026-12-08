@@ -7,6 +7,7 @@ import { AppLayout } from './components/AppLayout';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { LoginPage } from './pages/LoginPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { StudentHomePage } from './pages/student/StudentHomePage';
 import './index.css';
 
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
               <Route index element={<RoleHomeRedirect />} />
+              <Route path="profile" element={<ProfilePage />} />
               <Route element={<RequireAuth roles={['STUDENT']} />}>
                 <Route path="student" element={<StudentHomePage />} />
               </Route>

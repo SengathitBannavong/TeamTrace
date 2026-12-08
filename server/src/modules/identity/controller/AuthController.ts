@@ -8,12 +8,9 @@ import {
   sessionUser,
 } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../service/AuthService.js';
+import { displayName, email, password } from './schemas.js';
 
-const email = z.string().trim().toLowerCase().pipe(z.email().max(255));
-// 72 is bcrypt's input limit (spec/07-api.md, POST /auth/login).
-const password = z.string().min(8).max(72);
-
-const registerBody = z.object({ name: z.string().trim().min(1).max(100), email, password });
+const registerBody = z.object({ name: displayName, email, password });
 const loginBody = z.object({ email, password });
 
 export function authRouter(service: IAuthService): Router {

@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { authApi, type User } from '@/api/auth';
+import { userApi } from '@/api/users';
 
 type AuthState = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
+  updateName: (name: string) => Promise<User>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -36,8 +38,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Every screen reads the name from here, so one update shows the new name everywhere.
+  const updateName = useCallback(async (name: string) => {
+    const { user } = await userApi.updateProfile(name);
+    setUser(user);
+    return user;
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateName }}>
+      {children}
+    </AuthContext.Provider>
   );
 }
 
