@@ -1,10 +1,14 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
+import type { IAuthService } from '../identity/service/AuthService.js';
 import { HealthService } from './service/HealthService.js';
 
 const appWith = (databaseUp: boolean) =>
-  createApp({ health: new HealthService({ databaseUp: async () => databaseUp }) });
+  createApp({
+    health: new HealthService({ databaseUp: async () => databaseUp }),
+    auth: {} as IAuthService,
+  });
 
 describe('GET /api/v1/health', () => {
   it('returns 200 when the database is up', async () => {
