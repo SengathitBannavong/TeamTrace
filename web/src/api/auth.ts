@@ -1,0 +1,14 @@
+import { api } from './client';
+
+export type Role = 'STUDENT' | 'INSTRUCTOR' | 'ADMIN';
+export type User = { id: string; name: string; email: string; role: Role };
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    api<{ user: User }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () => api<void>('/auth/logout', { method: 'POST' }),
+  me: () => api<{ user: User }>('/auth/me'),
+};

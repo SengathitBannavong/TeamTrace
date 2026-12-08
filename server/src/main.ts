@@ -3,13 +3,27 @@ import { loadConfig } from './config.js';
 import { createPrisma } from './common/persistence/prisma.js';
 import { PrismaHealthRepository } from './modules/health/repository/HealthRepository.js';
 import { HealthService } from './modules/health/service/HealthService.js';
+import { PrismaUserRepository } from './modules/identity/repository/UserRepository.js';
+import { AuthService } from './modules/identity/service/AuthService.js';
+import { BcryptPasswordHasher } from './modules/identity/service/PasswordHasher.js';
+import { JwtTokenService } from './modules/identity/service/TokenService.js';
+import { UserService } from './modules/identity/service/UserService.js';
 
 // Composition root: the only place that wires concrete classes together.
 const config = loadConfig();
 const prisma = createPrisma(config.DATABASE_URL);
 
+const users = new PrismaUserRepository(prisma);
+const hasher = new BcryptPasswordHasher();
+
 const app = createApp({
   health: new HealthService(new PrismaHealthRepository(prisma)),
+  auth: new AuthService(
+    users,
+    hasher,
+    new JwtTokenService(config.JWT_SECRET, config.JWT_EXPIRES_IN_HOURS),
+  ),
+  users: new UserService(users, hasher),
 });
 
 app.listen(config.PORT, () => {
