@@ -1,18 +1,38 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { AuthProvider } from './auth/AuthContext';
+import { RequireAuth, RoleHomeRedirect } from './auth/RequireAuth';
 import { AppLayout } from './components/AppLayout';
-import { HomePage } from './pages/HomePage';
+import { AdminHomePage } from './pages/admin/AdminHomePage';
+import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
+import { LoginPage } from './pages/LoginPage';
+import { StudentHomePage } from './pages/student/StudentHomePage';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<HomePage />} />
-        </Route>
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireAuth />}>
+            <Route element={<AppLayout />}>
+              <Route index element={<RoleHomeRedirect />} />
+              <Route element={<RequireAuth roles={['STUDENT']} />}>
+                <Route path="student" element={<StudentHomePage />} />
+              </Route>
+              <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
+                <Route path="instructor" element={<InstructorHomePage />} />
+              </Route>
+              <Route element={<RequireAuth roles={['ADMIN']} />}>
+                <Route path="admin" element={<AdminHomePage />} />
+              </Route>
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
 );
