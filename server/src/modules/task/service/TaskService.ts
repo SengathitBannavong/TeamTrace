@@ -60,7 +60,10 @@ export class TaskService implements ITaskService {
     if (!assignee || assignee.status !== 'ACTIVE') {
       throw new AppError('VALIDATION_ERROR', 'Assignee must be an active member of this group', {
         fields: [
-          { path: ['assigneeMemberId'], message: 'Assignee must be an active member of this group' },
+          {
+            path: ['assigneeMemberId'],
+            message: 'Assignee must be an active member of this group',
+          },
         ],
       });
     }

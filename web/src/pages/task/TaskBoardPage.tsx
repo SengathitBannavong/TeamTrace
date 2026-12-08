@@ -19,12 +19,7 @@ type TaskBoardViewProps = {
   successMessage: string | null;
 };
 
-export function TaskBoardView({
-  group,
-  tasks,
-  onTaskCreated,
-  successMessage,
-}: TaskBoardViewProps) {
+export function TaskBoardView({ group, tasks, onTaskCreated, successMessage }: TaskBoardViewProps) {
   const [formOpen, setFormOpen] = useState(false);
   const canCreate = group.currentUserIsLeader && group.project.status === 'ACTIVE';
 

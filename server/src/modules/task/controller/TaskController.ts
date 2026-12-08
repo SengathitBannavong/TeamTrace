@@ -24,10 +24,7 @@ const createTaskBody = z.object({
   assigneeMemberId: z.string().uuid(),
 });
 
-export function taskRouter(
-  service: ITaskService,
-  auth: Pick<IAuthService, 'verifyToken'>,
-): Router {
+export function taskRouter(service: ITaskService, auth: Pick<IAuthService, 'verifyToken'>): Router {
   const router = Router();
   const signedIn = authenticate(auth);
 

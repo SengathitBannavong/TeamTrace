@@ -171,7 +171,9 @@ describe('Task form validation & error formatting', () => {
   });
 
   it('formats backend ApiError codes into clear messages', () => {
-    expect(formatTaskCreateError(new ApiError(403, 'FORBIDDEN', 'Denied'))).toContain('Nhóm trưởng');
+    expect(formatTaskCreateError(new ApiError(403, 'FORBIDDEN', 'Denied'))).toContain(
+      'Nhóm trưởng',
+    );
     expect(
       formatTaskCreateError(
         new ApiError(400, 'VALIDATION_ERROR', 'Bad', {
@@ -180,9 +182,7 @@ describe('Task form validation & error formatting', () => {
       ),
     ).toContain('Hạn hoàn thành');
     expect(
-      formatTaskCreateError(
-        new ApiError(409, 'CONFLICT', 'Closed', { reason: 'PROJECT_CLOSED' }),
-      ),
+      formatTaskCreateError(new ApiError(409, 'CONFLICT', 'Closed', { reason: 'PROJECT_CLOSED' })),
     ).toContain('đã đóng');
   });
 });
