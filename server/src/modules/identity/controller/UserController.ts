@@ -11,6 +11,7 @@ const passwordBody = z.object({
   newPassword: password,
 });
 const roleBody = z.object({ role: z.enum(['STUDENT', 'INSTRUCTOR']) });
+const lockBody = z.object({ locked: z.boolean() });
 const userIdParam = z.object({ userId: z.uuid() });
 
 export function userRouter(service: IUserService, auth: Pick<IAuthService, 'verifyToken'>): Router {
@@ -32,6 +33,13 @@ export function userRouter(service: IUserService, auth: Pick<IAuthService, 'veri
     const { userId } = userIdParam.parse(req.params);
     const { role } = roleBody.parse(req.body);
     const user = await service.setRole(sessionUser(res).id, userId, role);
+    res.json({ user });
+  });
+
+  router.patch('/admin/users/:userId/lock', signedIn, requireRole('ADMIN'), async (req, res) => {
+    const { userId } = userIdParam.parse(req.params);
+    const { locked } = lockBody.parse(req.body);
+    const user = await service.setLocked(sessionUser(res).id, userId, locked);
     res.json({ user });
   });
 
