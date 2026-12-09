@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:pull": "prisma db pull && prisma generate",
+    "seed": "tsx --env-file-if-exists=../.env src/seed.ts",
     "postinstall": "prisma generate"
   },
   "devDependencies": {

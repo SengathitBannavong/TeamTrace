@@ -79,7 +79,7 @@ npm run db:pull -w server                # re-read the schema into Prisma after 
 cd web && npx shadcn@latest add button   # add a shadcn/ui component
 ```
 
-New backend module: copy the layout of `server/src/modules/health/` (controller → service → repository → domain, test next to it with a fake repository), then wire it in `server/src/main.ts` and `server/src/app.ts`. Seed command comes with T24.
+New backend module: copy the layout of `server/src/modules/health/` (controller → service → repository → domain, test next to it with a fake repository), then wire it in `server/src/main.ts` and `server/src/app.ts`. Demo data: `npm run seed` (README → Sample data).
 
 ## Code style
 

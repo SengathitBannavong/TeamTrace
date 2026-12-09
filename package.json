@@ -16,7 +16,8 @@
     "format": "prettier --write server web *.js *.json",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces",
-    "build": "npm run build --workspaces"
+    "build": "npm run build --workspaces",
+    "seed": "npm run seed -w server --"
   },
   "allowScripts": {
     "prisma@7.10.1": true,

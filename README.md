@@ -38,6 +38,38 @@ npm run dev:web      # http://localhost:5173
 
 Then read `AGENTS.md` (all commands, rules) and pick an issue assigned to you on the project board (`CONTRIBUTING.md`).
 
+## Sample data
+
+One command fills the local database with two demo Projects whose Students follow the behaviour types of ADR 0002, including Free-riders, to demonstrate and evaluate Contribution Flags.
+
+```bash
+docker compose up -d     # or any PostgreSQL with db/ddl.sql applied; DATABASE_URL in .env
+npm run seed             # same data every time; another dataset: npm run seed -- --seed=42
+```
+
+| Project | Students | Groups | Analysis mode expected |
+|---|---|---|---|
+| IT4490 Demo — Software Design (hybrid) | 30 | 7: code-centric ×2, with a non-code role ×2, frontend/backend split, small topic, large topic | `HYBRID` (≥ 20 Students, BR-18) |
+| IT4490 Demo — Small class (rules only) | 8 | 2: code-centric, with a non-code role | `RULES_ONLY_FEW_STUDENTS` |
+
+What it writes: accounts, Projects (10 and 8 weeks in, so past warm-up), Groups with a Group Leader, Tasks with their status history, Linked GitHub Accounts, commits, pull requests and reviews as the sync would store them, and two closed Peer Review rounds. It writes **no** Indicators, Contribution Scores, analysis runs or flags: those come only from the analysis (UC16) reading these events. Running it again replaces the earlier seed data (accounts on `@seed.teamtrace.test` and their Projects); other data is not touched. It refuses to run with `NODE_ENV=production`.
+
+Sign in with password `teamtrace-demo` as `instructor@seed.teamtrace.test` (Instructor of both Projects) or `student01@seed.teamtrace.test` … `student38@seed.teamtrace.test`.
+
+**Labels.** Each Student's behaviour is written to `server/seed-labels.json` (git-ignored), never to the database, so an Instructor reviewing flags in a demo is not biased by them. The command also prints, per Student, the Indicators and Contribution Score computed by `analysis/engine` from the generated events, as a preview; nothing of it is stored.
+
+| Behaviour | Free-rider | Signal it should give |
+|---|---|---|
+| `NORMAL` | no | about 1.0 × Fair Share everywhere |
+| `FRONTEND` / `BACKEND` | no | full work; I4 differs a lot between the two |
+| `DOC_ROLE` | no | low I3, I4; good I2 and I6 (known bias, spec/08) |
+| `CARRIES_GROUP` | no | far above Fair Share (work concentration) |
+| `INACTIVE` | yes | Contribution Score < 0.5 |
+| `TINY_COMMITS` | yes | many commit days (I3) but very few lines (I4): the case for the model |
+| `LAST_MINUTE_RUSH` | yes | small share, all late (I2 ≈ 0) |
+
+The behaviours, their parameters and these labels are assumptions to review after the first evaluation round (ADR 0002). Change them in `server/src/modules/seed/domain/Behaviour.ts`.
+
 ## Team
 
 | GitHub | Main modules |
