@@ -44,6 +44,12 @@ export class InMemoryUserRepository implements IUserRepository {
     this.get(id).passwordHash = passwordHash;
   }
 
+  async updateRole(id: string, role: Role): Promise<User> {
+    const row = this.get(id);
+    row.role = role;
+    return toUser(row);
+  }
+
   seed(email: string, password: string, role: Role = 'STUDENT', locked = false): UserAccount {
     const row = {
       id: `user-${this.rows.length + 1}`,

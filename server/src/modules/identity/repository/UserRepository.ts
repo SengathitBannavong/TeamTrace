@@ -15,6 +15,7 @@ export interface IUserRepository {
   create(user: NewUser): Promise<User>;
   updateName(id: string, name: string): Promise<User>;
   updatePasswordHash(id: string, passwordHash: string): Promise<void>;
+  updateRole(id: string, role: Role): Promise<User>;
 }
 
 const PUBLIC_FIELDS = { id: true, name: true, email: true, role: true } as const;
@@ -78,5 +79,14 @@ export class PrismaUserRepository implements IUserRepository {
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     await this.prisma.app_user.update({ where: { id }, data: { password_hash: passwordHash } });
+  }
+
+  async updateRole(id: string, role: Role): Promise<User> {
+    const row = await this.prisma.app_user.update({
+      where: { id },
+      data: { role },
+      select: PUBLIC_FIELDS,
+    });
+    return { ...row, role: row.role as Role };
   }
 }

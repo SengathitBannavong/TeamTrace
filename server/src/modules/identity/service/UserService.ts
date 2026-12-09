@@ -1,12 +1,16 @@
 import { AppError } from '../../../common/http/errors.js';
-import type { User } from '../domain/User.js';
+import type { Role, User } from '../domain/User.js';
 import type { IUserRepository } from '../repository/UserRepository.js';
 import type { IPasswordHasher } from './PasswordHasher.js';
 
 export interface IUserService {
   updateProfile(userId: string, changes: { name: string }): Promise<User>;
   changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void>;
+  setRole(adminId: string, userId: string, role: GrantableRole): Promise<User>;
 }
+
+// FR03, AS-04: an Admin grants or revokes the Instructor role; Admin accounts are not managed here.
+export type GrantableRole = Extract<Role, 'STUDENT' | 'INSTRUCTOR'>;
 
 export class UserService implements IUserService {
   constructor(
@@ -29,5 +33,20 @@ export class UserService implements IUserService {
       });
     }
     await this.users.updatePasswordHash(userId, await this.hasher.hash(newPassword));
+  }
+
+  async setRole(adminId: string, userId: string, role: GrantableRole): Promise<User> {
+    // A self-demotion could leave no Admin to manage accounts.
+    if (adminId === userId) {
+      throw new AppError('FORBIDDEN', 'You cannot change your own role');
+    }
+    const account = await this.users.findAccountById(userId);
+    if (!account) throw new AppError('NOT_FOUND', 'User not found');
+    if (account.role === 'ADMIN') {
+      throw new AppError('CONFLICT', 'The role of an Admin account cannot be changed', {
+        reason: 'ADMIN_ACCOUNT',
+      });
+    }
+    return this.users.updateRole(userId, role);
   }
 }
