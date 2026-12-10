@@ -36,6 +36,19 @@ export type ProjectDetail = ProjectSettings & {
   groupingLocked: boolean;
 };
 
+export type AnalysisSettingsChange = {
+  weights?: IndicatorWeights;
+  flagThresholdK?: number;
+};
+
+// spec/05-design.md → IProjectTeamService.getConfig: what the next analysis run reads.
+export type ProjectConfig = {
+  weights: IndicatorWeights;
+  flagThresholdK: number;
+  warmUpWeeks: number;
+  minTaskDone: number;
+};
+
 export class JoinCodeTakenError extends Error {
   constructor(readonly joinCode: string) {
     super(`Join Code ${joinCode} is already in use`);

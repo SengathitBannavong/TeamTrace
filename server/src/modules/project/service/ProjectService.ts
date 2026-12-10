@@ -1,13 +1,16 @@
+import { AppError } from '../../../common/http/errors.js';
 import {
   DEFAULT_SETTINGS,
   JoinCodeTakenError,
+  type AnalysisSettingsChange,
   type IndicatorWeights,
+  type ProjectConfig,
   type ProjectDetail,
 } from '../domain/ProjectConfig.js';
 import type { IProjectRepository } from '../repository/ProjectRepository.js';
 import type { IJoinCodeGenerator } from './JoinCodeGenerator.js';
 
-export type { IndicatorWeights, ProjectDetail };
+export type { AnalysisSettingsChange, IndicatorWeights, ProjectConfig, ProjectDetail };
 
 export type CreateProjectInput = {
   name: string;
@@ -22,7 +25,16 @@ export type CreateProjectInput = {
 
 export interface IProjectService {
   createProject(instructorId: string, input: CreateProjectInput): Promise<ProjectDetail>;
+  updateProject(
+    instructorId: string,
+    projectId: string,
+    change: AnalysisSettingsChange,
+  ): Promise<ProjectDetail>;
+  getConfig(projectId: string): Promise<ProjectConfig>;
 }
+
+// spec/07-api.md → Errors: a Project the caller may not know about is reported as missing.
+const projectNotFound = () => new AppError('NOT_FOUND', 'Project not found');
 
 // A collision among 36^8 codes is rare; a few retries make a failure practically impossible.
 const JOIN_CODE_ATTEMPTS = 5;
@@ -56,5 +68,27 @@ export class ProjectService implements IProjectService {
         if (!(err instanceof JoinCodeTakenError) || attempt >= JOIN_CODE_ATTEMPTS) throw err;
       }
     }
+  }
+
+  async updateProject(
+    instructorId: string,
+    projectId: string,
+    change: AnalysisSettingsChange,
+  ): Promise<ProjectDetail> {
+    const project = await this.projects.findById(projectId);
+    if (!project || !(await this.projects.isInstructor(projectId, instructorId))) {
+      throw projectNotFound();
+    }
+    // BR-27: a closed Project is read-only.
+    if (project.status === 'CLOSED') {
+      throw new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
+    }
+    return this.projects.updateAnalysisSettings(projectId, change);
+  }
+
+  async getConfig(projectId: string): Promise<ProjectConfig> {
+    const config = await this.projects.findConfig(projectId);
+    if (!config) throw projectNotFound();
+    return config;
   }
 }
