@@ -11,6 +11,7 @@ import { UserService } from '../identity/service/UserService.js';
 import { FakeHasher, InMemoryUserRepository } from '../identity/testing/fakes.js';
 import { RandomJoinCodeGenerator } from './service/JoinCodeGenerator.js';
 import { ProjectService } from './service/ProjectService.js';
+import { CoInstructorService } from './service/co-instructor.service.js';
 import { InMemoryProjectRepository, SequenceJoinCodes } from './testing/fakes.js';
 
 let users: InMemoryUserRepository;
@@ -19,17 +20,29 @@ let projects: InMemoryProjectRepository;
 let joinCodes: SequenceJoinCodes;
 let app: express.Express;
 
+const createProjectService = (joinCodeGenerator: SequenceJoinCodes) =>
+  new ProjectService(
+    projects,
+    joinCodeGenerator,
+    new CoInstructorService(projects, projects, new UserService(users, new FakeHasher())),
+  );
+
 beforeEach(() => {
   users = new InMemoryUserRepository();
   tokens = new JwtTokenService('test-secret-that-is-at-least-32-characters', 8);
   projects = new InMemoryProjectRepository();
   joinCodes = new SequenceJoinCodes(['AAAA1111', 'BBBB2222', 'CCCC3333']);
   const hasher = new FakeHasher();
+  const userService = new UserService(users, hasher);
   app = createApp({
     health: new HealthService({ databaseUp: async () => true }),
     auth: new AuthService(users, hasher, tokens),
-    users: new UserService(users, hasher),
-    projects: new ProjectService(projects, joinCodes),
+    users: userService,
+    projects: new ProjectService(
+      projects,
+      joinCodes,
+      new CoInstructorService(projects, projects, userService),
+    ),
   });
 });
 
@@ -64,7 +77,7 @@ describe('POST /api/v1/projects (US-06)', () => {
   it('gives every Project a different Join Code, retrying when one is taken', async () => {
     const instructor = signedIn('INSTRUCTOR');
     const repeating = new SequenceJoinCodes(['AAAA1111', 'AAAA1111', 'BBBB2222']);
-    const service = new ProjectService(projects, repeating);
+    const service = createProjectService(repeating);
     const input = { ...valid, startDate: new Date('2026-09-07'), endDate: new Date('2026-12-20') };
 
     const first = await service.createProject(instructor.id, input);
