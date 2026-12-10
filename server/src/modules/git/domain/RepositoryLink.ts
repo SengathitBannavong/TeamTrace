@@ -14,5 +14,5 @@ export type RepositoryStatus = {
   lastSyncedAt: Date | null;
   lastRun: { status: string; error: string | null } | null;
   // Computed by GitDataQuery (PR #103); not available yet.
-  unattributedRatio: number | null;
+  unattributedRatio: number;
 };

@@ -3,6 +3,8 @@ import { loadConfig } from './config.js';
 import { createPrisma } from './common/persistence/prisma.js';
 import { EventBus } from './common/event/EventBus.js';
 import { PrismaRepositoryLinkRepository } from './modules/git/repository/RepositoryLinkRepository.js';
+import { GitDataQuery } from './modules/git/service/GitDataQuery.js';
+import { PrismaGitDataRepository } from './modules/git/repository/GitDataRepository.js';
 import { GitRepositoryService } from './modules/git/service/GitRepositoryService.js';
 import { GitSyncService } from './modules/git/service/GitSyncService.js';
 import { PrismaGitSyncRepository } from './modules/git/repository/GitSyncRepository.js';
@@ -65,6 +67,7 @@ const app = createApp({
     groupService,
     github,
     gitSyncService,
+    new GitDataQuery(new PrismaGitDataRepository(prisma)),
   ),
 });
 

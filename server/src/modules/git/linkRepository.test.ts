@@ -64,7 +64,9 @@ function build(gitSource: FakeGitSource | UnconfiguredGitSource) {
     health: new HealthService({ databaseUp: async () => true }),
     auth: new AuthService(users, hasher, tokens),
     users: new UserService(users, hasher),
-    git: new GitRepositoryService(links, groupService, gitSource, sync),
+    git: new GitRepositoryService(links, groupService, gitSource, sync, {
+      getUnattributedRatio: async () => 0.25,
+    }),
   });
 }
 
@@ -274,7 +276,7 @@ describe('GET /groups/:groupId/repository', () => {
         linkStatus: 'ACTIVE',
         lastSyncedAt: '2026-12-01T00:00:00.000Z',
         lastRun: { status: 'SUCCEEDED', error: null },
-        unattributedRatio: null,
+        unattributedRatio: 0.25,
       });
     }
   });

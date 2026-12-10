@@ -3,6 +3,7 @@ import type { InstalledRepository, IGitSource } from '../../../subsystem/github/
 import type { GroupAccess, GroupRole, IGroupService } from '../../project/service/GroupService.js';
 import type { RepositoryLink, RepositoryStatus } from '../domain/RepositoryLink.js';
 import type { IRepositoryLinkRepository } from '../repository/RepositoryLinkRepository.js';
+import type { IGitDataQuery } from './GitDataQuery.js';
 import type { IGitSyncService } from './GitSyncService.js';
 
 export interface IGitRepositoryService {
@@ -28,6 +29,7 @@ export class GitRepositoryService implements IGitRepositoryService {
     private readonly groups: Pick<IGroupService, 'getGroupAccess'>,
     private readonly source: IGitSource,
     private readonly sync: Pick<IGitSyncService, 'startSync'>,
+    private readonly data: Pick<IGitDataQuery, 'getUnattributedRatio'>,
   ) {}
 
   async getRepositoryStatus(groupId: string, userId: string): Promise<RepositoryStatus> {
@@ -38,7 +40,8 @@ export class GitRepositoryService implements IGitRepositoryService {
       linkStatus: link.linkStatus,
       lastSyncedAt: await this.links.lastSyncedAt(link.id),
       lastRun: await this.links.lastRun(link.id),
-      unattributedRatio: null,
+      // BR-26: the report warns when this passes the Project's threshold.
+      unattributedRatio: await this.data.getUnattributedRatio(groupId),
     };
   }
 
