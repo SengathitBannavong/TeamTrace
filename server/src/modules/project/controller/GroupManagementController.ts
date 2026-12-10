@@ -1,0 +1,28 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
+import type { IAuthService } from '../../identity/service/AuthService.js';
+import type { IGroupService } from '../service/GroupService.js';
+
+const projectIdParam = z.object({ projectId: z.uuid() });
+
+// The use cases set no Group name limit; 100 is the student_group.name column.
+const createGroupBody = z.strictObject({ name: z.string().trim().min(1).max(100) });
+
+// spec/07-api.md names this GroupController.create; it lives here until US-15's GroupController lands.
+export function groupManagementRouter(
+  service: IGroupService,
+  auth: Pick<IAuthService, 'verifyToken'>,
+): Router {
+  const router = Router();
+  const signedIn = authenticate(auth);
+
+  router.post('/projects/:projectId/groups', signedIn, requireRole('STUDENT'), async (req, res) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    const { name } = createGroupBody.parse(req.body);
+    const group = await service.createGroup(sessionUser(res).id, projectId, name);
+    res.status(201).json({ group });
+  });
+
+  return router;
+}
