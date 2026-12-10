@@ -160,12 +160,14 @@ CREATE TABLE linked_github_account (
 
 CREATE TABLE git_repository (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  group_id       UUID NOT NULL UNIQUE REFERENCES student_group(id) ON DELETE CASCADE,
+  group_id       UUID NOT NULL REFERENCES student_group(id) ON DELETE CASCADE,
   github_repo_id BIGINT NOT NULL,
   full_name      VARCHAR(200) NOT NULL,                                 -- owner/name
-  link_status    VARCHAR(12) NOT NULL DEFAULT 'ACTIVE' CHECK (link_status IN ('ACTIVE', 'ACCESS_LOST')),
+  link_status    VARCHAR(12) NOT NULL DEFAULT 'ACTIVE' CHECK (link_status IN ('ACTIVE', 'ACCESS_LOST', 'UNLINKED')),
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- One linked Repository per Group; an unlinked one stays so its synced data still counts (spec/05-design.md).
+CREATE UNIQUE INDEX uq_git_repository_group_linked ON git_repository (group_id) WHERE link_status <> 'UNLINKED';
 
 CREATE TABLE sync_run (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),

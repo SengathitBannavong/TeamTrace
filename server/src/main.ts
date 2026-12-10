@@ -1,6 +1,16 @@
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPrisma } from './common/persistence/prisma.js';
+import { EventBus } from './common/event/EventBus.js';
+import { PrismaGitAccountRepository } from './modules/git/repository/GitAccountRepository.js';
+import { GitAccountService } from './modules/git/service/GitAccountService.js';
+import { GitHubOAuthState } from './modules/git/service/GitHubOAuthState.js';
+import { PrismaRepositoryLinkRepository } from './modules/git/repository/RepositoryLinkRepository.js';
+import { GitDataQuery } from './modules/git/service/GitDataQuery.js';
+import { PrismaGitDataRepository } from './modules/git/repository/GitDataRepository.js';
+import { GitRepositoryService } from './modules/git/service/GitRepositoryService.js';
+import { GitSyncService } from './modules/git/service/GitSyncService.js';
+import { PrismaGitSyncRepository } from './modules/git/repository/GitSyncRepository.js';
 import { PrismaHealthRepository } from './modules/health/repository/HealthRepository.js';
 import { HealthService } from './modules/health/service/HealthService.js';
 import { PrismaUserRepository } from './modules/identity/repository/UserRepository.js';
@@ -10,13 +20,61 @@ import { JwtTokenService } from './modules/identity/service/TokenService.js';
 import { UserService } from './modules/identity/service/UserService.js';
 import { PrismaJoinRequestRepository } from './modules/project/repository/JoinRequestRepository.js';
 import { GroupJoinService } from './modules/project/service/GroupJoinService.js';
+import { PrismaGroupRepository } from './modules/project/repository/GroupRepository.js';
+import { GroupService } from './modules/project/service/GroupService.js';
+import { PrismaProjectRepository } from './modules/project/repository/ProjectRepository.js';
+import { RandomJoinCodeGenerator } from './modules/project/service/JoinCodeGenerator.js';
+import { ProjectService } from './modules/project/service/ProjectService.js';
+import {
+  SyncScheduler,
+  startSyncSchedulerAfterRecovery,
+} from './infrastructure/scheduler/SyncScheduler.js';
+import { GitHubBoundary } from './subsystem/github/GitHubBoundary.js';
+import { GitHubSubsystemController } from './subsystem/github/GitHubSubsystemController.js';
+import type { IGitSource } from './subsystem/github/IGitSource.js';
+import { UnconfiguredGitSource } from './subsystem/github/UnconfiguredGitSource.js';
+import { GitHubOAuthBoundary } from './subsystem/github/GitHubOAuthBoundary.js';
+import { GitHubOAuthController } from './subsystem/github/GitHubOAuthController.js';
+import { GitHubOAuthSubsystem } from './subsystem/github/GitHubOAuthSubsystem.js';
+import type { IGitHubOAuth } from './subsystem/github/IGitHubOAuth.js';
+import { UnconfiguredGitHubOAuth } from './subsystem/github/UnconfiguredGitHubOAuth.js';
+import { GitHubSubsystem } from './subsystem/github/GitHubSubsystem.js';
 
 // Composition root: the only place that wires concrete classes together.
 const config = loadConfig();
 const prisma = createPrisma(config.DATABASE_URL);
+const events = new EventBus();
 
 const users = new PrismaUserRepository(prisma);
 const hasher = new BcryptPasswordHasher();
+
+const groupService = new GroupService(new PrismaGroupRepository(prisma));
+const githubConfigured = Boolean(config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH);
+// Without GitHub credentials the git endpoints still start; GitHub-backed ones answer 503.
+const github: IGitSource =
+  config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH
+    ? new GitHubSubsystem(
+        new GitHubSubsystemController(
+          new GitHubBoundary(config.GITHUB_APP_ID, config.GITHUB_APP_PRIVATE_KEY_PATH),
+        ),
+      )
+    : new UnconfiguredGitSource();
+const oauthSettings =
+  config.GITHUB_OAUTH_CLIENT_ID &&
+  config.GITHUB_OAUTH_CLIENT_SECRET &&
+  config.GITHUB_OAUTH_CALLBACK_URL
+    ? { clientId: config.GITHUB_OAUTH_CLIENT_ID, callbackUrl: config.GITHUB_OAUTH_CALLBACK_URL }
+    : null;
+const githubOAuth: IGitHubOAuth =
+  oauthSettings && config.GITHUB_OAUTH_CLIENT_SECRET
+    ? new GitHubOAuthSubsystem(
+        new GitHubOAuthController(
+          new GitHubOAuthBoundary(oauthSettings.clientId, config.GITHUB_OAUTH_CLIENT_SECRET),
+        ),
+      )
+    : new UnconfiguredGitHubOAuth();
+const gitSyncRepository = new PrismaGitSyncRepository(prisma);
+const gitSyncService = new GitSyncService(gitSyncRepository, github, events);
 
 const app = createApp({
   health: new HealthService(new PrismaHealthRepository(prisma)),
@@ -27,7 +85,29 @@ const app = createApp({
   ),
   users: new UserService(users, hasher),
   groupJoin: new GroupJoinService(new PrismaJoinRequestRepository(prisma)),
+  groupManagement: groupService,
+  projects: new ProjectService(new PrismaProjectRepository(prisma), new RandomJoinCodeGenerator()),
+  git: new GitRepositoryService(
+    new PrismaRepositoryLinkRepository(prisma),
+    groupService,
+    github,
+    gitSyncService,
+    new GitDataQuery(new PrismaGitDataRepository(prisma)),
+  ),
+  gitAccount: new GitAccountService(
+    new PrismaGitAccountRepository(prisma),
+    githubOAuth,
+    new GitHubOAuthState(config.JWT_SECRET),
+    oauthSettings,
+  ),
 });
+
+if (githubConfigured) {
+  const scheduler = new SyncScheduler(config.SYNC_CRON, gitSyncService);
+  await startSyncSchedulerAfterRecovery(gitSyncRepository, scheduler);
+} else {
+  console.log('GitHub sync disabled');
+}
 
 app.listen(config.PORT, () => {
   console.log(`TeamTrace API on http://localhost:${config.PORT}/api/v1`);

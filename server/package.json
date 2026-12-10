@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:pull": "prisma db pull && prisma generate",
+    "seed": "tsx --env-file-if-exists=../.env src/seed.ts",
     "postinstall": "prisma generate"
   },
   "devDependencies": {
@@ -30,6 +31,8 @@
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
+    "node-cron": "^4.6.0",
+    "octokit": "^5.0.7",
     "zod": "^4.6.7"
   }
 }

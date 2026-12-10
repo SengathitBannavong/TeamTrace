@@ -1,5 +1,6 @@
 import {
   EmailAlreadyRegisteredError,
+  type ManagedUser,
   type NewUser,
   type Role,
   type User,
@@ -42,6 +43,18 @@ export class InMemoryUserRepository implements IUserRepository {
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     this.get(id).passwordHash = passwordHash;
+  }
+
+  async updateRole(id: string, role: Role): Promise<User> {
+    const row = this.get(id);
+    row.role = role;
+    return toUser(row);
+  }
+
+  async updateLocked(id: string, locked: boolean): Promise<ManagedUser> {
+    const row = this.get(id);
+    row.locked = locked;
+    return { ...toUser(row), locked };
   }
 
   seed(email: string, password: string, role: Role = 'STUDENT', locked = false): UserAccount {

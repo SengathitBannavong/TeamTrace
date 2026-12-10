@@ -8,6 +8,13 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32),
   // NFR-09: a session lasts at most 24 h; spec/07-api.md sets 8 h.
   JWT_EXPIRES_IN_HOURS: z.coerce.number().positive().max(24).default(8),
+  SYNC_CRON: z.string().default('0 */6 * * *'),
+  GITHUB_APP_ID: z.string().optional(),
+  GITHUB_APP_PRIVATE_KEY_PATH: z.string().optional(),
+  // US-22: GitHub OAuth App used only to prove which GitHub account a Student owns.
+  GITHUB_OAUTH_CLIENT_ID: z.string().optional(),
+  GITHUB_OAUTH_CLIENT_SECRET: z.string().optional(),
+  GITHUB_OAUTH_CALLBACK_URL: z.url().optional(),
 });
 
 export type Config = z.infer<typeof schema>;

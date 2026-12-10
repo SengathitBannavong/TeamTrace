@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
 import {
   EmailAlreadyRegisteredError,
+  type ManagedUser,
   type NewUser,
   type Role,
   type User,
@@ -15,6 +16,8 @@ export interface IUserRepository {
   create(user: NewUser): Promise<User>;
   updateName(id: string, name: string): Promise<User>;
   updatePasswordHash(id: string, passwordHash: string): Promise<void>;
+  updateRole(id: string, role: Role): Promise<User>;
+  updateLocked(id: string, locked: boolean): Promise<ManagedUser>;
 }
 
 const PUBLIC_FIELDS = { id: true, name: true, email: true, role: true } as const;
@@ -78,5 +81,23 @@ export class PrismaUserRepository implements IUserRepository {
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     await this.prisma.app_user.update({ where: { id }, data: { password_hash: passwordHash } });
+  }
+
+  async updateRole(id: string, role: Role): Promise<User> {
+    const row = await this.prisma.app_user.update({
+      where: { id },
+      data: { role },
+      select: PUBLIC_FIELDS,
+    });
+    return { ...row, role: row.role as Role };
+  }
+
+  async updateLocked(id: string, locked: boolean): Promise<ManagedUser> {
+    const row = await this.prisma.app_user.update({
+      where: { id },
+      data: { locked },
+      select: { ...PUBLIC_FIELDS, locked: true },
+    });
+    return { ...row, role: row.role as Role };
   }
 }

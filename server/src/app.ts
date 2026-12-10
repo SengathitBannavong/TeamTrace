@@ -1,6 +1,10 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { errorHandler, notFound } from './common/http/errors.js';
+import { gitAccountRouter } from './modules/git/controller/GitAccountController.js';
+import type { IGitAccountService } from './modules/git/service/GitAccountService.js';
+import { gitRouter } from './modules/git/controller/GitController.js';
+import type { IGitRepositoryService } from './modules/git/service/GitRepositoryService.js';
 import { healthRouter } from './modules/health/controller/HealthController.js';
 import type { IHealthService } from './modules/health/service/HealthService.js';
 import { authRouter } from './modules/identity/controller/AuthController.js';
@@ -9,12 +13,20 @@ import type { IAuthService } from './modules/identity/service/AuthService.js';
 import type { IUserService } from './modules/identity/service/UserService.js';
 import { groupJoinRouter } from './modules/project/controller/GroupJoinController.js';
 import type { IGroupJoinService } from './modules/project/service/GroupJoinService.js';
+import { groupManagementRouter } from './modules/project/controller/GroupManagementController.js';
+import type { IGroupService } from './modules/project/service/GroupService.js';
+import { projectRouter } from './modules/project/controller/ProjectController.js';
+import type { IProjectService } from './modules/project/service/ProjectService.js';
 
 export type AppServices = {
   health: IHealthService;
   auth: IAuthService;
   users: IUserService;
-  groupJoin: IGroupJoinService;
+  groupJoin?: IGroupJoinService;
+  groupManagement?: IGroupService;
+  projects?: IProjectService;
+  git?: IGitRepositoryService;
+  gitAccount?: IGitAccountService;
 };
 
 export function createApp(services: AppServices) {
@@ -27,7 +39,13 @@ export function createApp(services: AppServices) {
   api.use(healthRouter(services.health));
   api.use(authRouter(services.auth));
   api.use(userRouter(services.users, services.auth));
-  api.use(groupJoinRouter(services.groupJoin, services.auth));
+  if (services.groupJoin) api.use(groupJoinRouter(services.groupJoin, services.auth));
+  if (services.groupManagement) {
+    api.use(groupManagementRouter(services.groupManagement, services.auth));
+  }
+  if (services.git) api.use(gitRouter(services.git, services.auth));
+  if (services.gitAccount) api.use(gitAccountRouter(services.gitAccount, services.auth));
+  if (services.projects) api.use(projectRouter(services.projects, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);

@@ -11,3 +11,4 @@ coverage/
 .idea/
 secrets/
 *.pem
+server/seed-labels.json
