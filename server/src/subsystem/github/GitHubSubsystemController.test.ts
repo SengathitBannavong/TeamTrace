@@ -25,6 +25,12 @@ class FakeGitHubBoundary implements IGitHubBoundary {
   commitFailure?: Error;
   repositoryFailure?: Error;
 
+  installed = [{ githubRepoId: 7, fullName: 'owner/repo' }];
+
+  async listInstalledRepositories() {
+    return this.installed;
+  }
+
   async getRepository() {
     if (this.repositoryFailure) throw this.repositoryFailure;
     return { defaultBranch: 'trunk' };
@@ -70,6 +76,14 @@ function summary(sha: string, authoredAt = '2026-06-01T00:00:00Z'): GitHubCommit
 }
 
 describe('GitHubSubsystemController', () => {
+  it('lists the repositories the GitHub App is installed on', async () => {
+    const controller = new GitHubSubsystemController(new FakeGitHubBoundary());
+
+    expect(await controller.listInstalledRepositories()).toEqual([
+      { githubRepoId: 7, fullName: 'owner/repo' },
+    ]);
+  });
+
   it('uses the default branch, pages commits, and skips known SHAs', async () => {
     const boundary = new FakeGitHubBoundary();
     boundary.commitPages = [

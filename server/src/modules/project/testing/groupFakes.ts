@@ -2,11 +2,16 @@ import {
   AlreadyInGroupError,
   GroupNameTakenError,
   type CreatedGroup,
+  type GroupAccess,
   type GroupingState,
 } from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
-type StoredProject = GroupingState & { id: string; memberIds: string[] };
+type StoredProject = GroupingState & {
+  id: string;
+  memberIds: string[];
+  instructorIds?: string[];
+};
 type StoredMember = { groupId: string; userId: string; isLeader: boolean; active: boolean };
 
 export class InMemoryGroupRepository implements IGroupRepository {
@@ -20,6 +25,18 @@ export class InMemoryGroupRepository implements IGroupRepository {
   ): Promise<GroupingState | null> {
     const project = this.projects.find((p) => p.id === projectId && p.memberIds.includes(userId));
     return project ? { status: project.status, groupingLocked: project.groupingLocked } : null;
+  }
+
+  async findGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null> {
+    const group = this.groups.find((g) => g.id === groupId);
+    const project = this.projects.find((p) => p.id === group?.projectId);
+    if (!group || !project) return null;
+    const base = { groupId, projectId: project.id, projectStatus: project.status };
+    const member = this.members.find(
+      (m) => m.groupId === groupId && m.userId === userId && m.active,
+    );
+    if (member) return { ...base, role: member.isLeader ? 'LEADER' : 'MEMBER' };
+    return project.instructorIds?.includes(userId) ? { ...base, role: 'INSTRUCTOR' } : null;
   }
 
   async createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup> {
@@ -38,7 +55,11 @@ export class InMemoryGroupRepository implements IGroupRepository {
     return { ...group, leaderId };
   }
 
-  addProject(id: string, memberIds: string[], state: Partial<GroupingState> = {}): StoredProject {
+  addProject(
+    id: string,
+    memberIds: string[],
+    state: Partial<GroupingState> & { instructorIds?: string[] } = {},
+  ): StoredProject {
     const project = { id, memberIds, status: 'ACTIVE' as const, groupingLocked: false, ...state };
     this.projects.push(project);
     return project;

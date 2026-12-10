@@ -12,6 +12,7 @@ describe('SyncScheduler', () => {
     let resolveSync: () => void = () => undefined;
     const service: IGitSyncService = {
       syncRepository: vi.fn(),
+      startSync: vi.fn(),
       syncAll: vi.fn(
         () =>
           new Promise<void>((resolve) => {

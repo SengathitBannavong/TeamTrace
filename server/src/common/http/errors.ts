@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'VERSION_CONFLICT'
   | 'ALREADY_RUNNING'
   | 'CONFLICT'
+  | 'SERVICE_UNAVAILABLE'
   | 'INTERNAL';
 
 const STATUS: Record<ErrorCode, number> = {
@@ -24,6 +25,7 @@ const STATUS: Record<ErrorCode, number> = {
   VERSION_CONFLICT: 409,
   ALREADY_RUNNING: 409,
   CONFLICT: 409,
+  SERVICE_UNAVAILABLE: 503,
   INTERNAL: 500,
 };
 

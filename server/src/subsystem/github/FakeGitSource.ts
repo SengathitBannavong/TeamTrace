@@ -3,6 +3,7 @@ import {
   RateLimitException,
   RepoAccessLostException,
   type GitChanges,
+  type InstalledRepository,
   type IGitSource,
   type RepoRef,
   type SyncWindow,
@@ -11,6 +12,7 @@ import {
 const EMPTY_CHANGES: GitChanges = { commits: [], pullRequests: [], reviews: [] };
 
 export class FakeGitSource implements IGitSource {
+  installed: InstalledRepository[] = [];
   readonly fetchRequests: Array<{
     repo: RepoRef;
     window: SyncWindow;
@@ -44,6 +46,10 @@ export class FakeGitSource implements IGitSource {
     this.fetchRequests.push({ repo, window, knownShas });
     this.throwIfFailed(repo);
     return this.changes;
+  }
+
+  async listInstalledRepositories(): Promise<InstalledRepository[]> {
+    return this.installed;
   }
 
   async hasAccess(repo: RepoRef): Promise<boolean> {

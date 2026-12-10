@@ -19,6 +19,8 @@ const HO_CHI_MINH_OFFSET_MS = 7 * 60 * 60 * 1000;
 export interface IGitSyncService {
   syncAll(): Promise<void>;
   syncRepository(gitRepositoryId: string, trigger: SyncTrigger): Promise<SyncRun>;
+  /** Records the RUNNING run and returns it; the fetch continues in the background (202 in spec/07-api.md). */
+  startSync(gitRepositoryId: string, trigger: SyncTrigger): Promise<SyncRun>;
 }
 
 export class GitSyncService implements IGitSyncService {
@@ -42,15 +44,30 @@ export class GitSyncService implements IGitSyncService {
   }
 
   async syncRepository(gitRepositoryId: string, trigger: SyncTrigger): Promise<SyncRun> {
+    return this.syncTarget(await this.findTarget(gitRepositoryId), trigger);
+  }
+
+  async startSync(gitRepositoryId: string, trigger: SyncTrigger): Promise<SyncRun> {
+    const target = await this.findTarget(gitRepositoryId);
+    const run = await this.repository.startRun(gitRepositoryId, trigger);
+    void this.execute(target, run).catch((error: unknown) => console.error(error));
+    return run;
+  }
+
+  private async findTarget(gitRepositoryId: string): Promise<SyncTarget> {
     const target = (await this.repository.listSyncTargets()).find(
       (candidate) => candidate.repo.gitRepositoryId === gitRepositoryId,
     );
     if (!target) throw new AppError('NOT_FOUND', 'Active GitHub repository was not found');
-    return this.syncTarget(target, trigger);
+    return target;
   }
 
   private async syncTarget(target: SyncTarget, trigger: SyncTrigger): Promise<SyncRun> {
     const run = await this.repository.startRun(target.repo.gitRepositoryId, trigger);
+    return this.execute(target, run);
+  }
+
+  private async execute(target: SyncTarget, run: SyncRun): Promise<SyncRun> {
     try {
       const lastSuccessfulSync = await this.repository.lastSuccessfulSync(
         target.repo.gitRepositoryId,

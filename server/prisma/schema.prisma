@@ -151,7 +151,7 @@ model git_commit {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model git_repository {
   id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  group_id       String         @unique @db.Uuid
+  group_id       String         @unique(map: "uq_git_repository_group_linked", where: raw("((link_status)::text <> 'UNLINKED'::text)")) @db.Uuid
   github_repo_id BigInt
   full_name      String         @db.VarChar(200)
   link_status    String         @default("ACTIVE") @db.VarChar(12)

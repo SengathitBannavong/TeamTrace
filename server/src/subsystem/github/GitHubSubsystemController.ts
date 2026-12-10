@@ -3,6 +3,7 @@ import {
   RateLimitException,
   RepoAccessLostException,
   type GitChanges,
+  type InstalledRepository,
   type RepoRef,
   type SyncWindow,
 } from './IGitSource.js';
@@ -39,6 +40,7 @@ export type GitHubReview = {
 };
 
 export interface IGitHubBoundary {
+  listInstalledRepositories(): Promise<InstalledRepository[]>;
   getRepository(repo: RepoRef): Promise<{ defaultBranch: string }>;
   listCommits(
     repo: RepoRef,
@@ -71,6 +73,10 @@ export class GitHubSubsystemController {
     const pullRequests = await this.fetchPullRequests(repo, window.since);
     const reviews = await this.fetchReviews(repo, pullRequests);
     return { commits, pullRequests, reviews };
+  }
+
+  listInstalledRepositories(): Promise<InstalledRepository[]> {
+    return this.call(() => this.boundary.listInstalledRepositories());
   }
 
   async hasAccess(repo: RepoRef): Promise<boolean> {

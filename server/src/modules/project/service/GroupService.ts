@@ -1,10 +1,18 @@
 import { AppError } from '../../../common/http/errors.js';
-import { AlreadyInGroupError, GroupNameTakenError, type CreatedGroup } from '../domain/Group.js';
+import {
+  AlreadyInGroupError,
+  GroupNameTakenError,
+  type CreatedGroup,
+  type GroupAccess,
+} from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
-export type { CreatedGroup };
+export type { CreatedGroup, GroupAccess };
+export type { GroupRole } from '../domain/Group.js';
 
 export interface IGroupService {
+  /** Other modules ask here who the user is to a Group; null means the caller may not know the Group exists. */
+  getGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null>;
   createGroup(studentId: string, projectId: string, name: string): Promise<CreatedGroup>;
 }
 
@@ -12,6 +20,10 @@ const conflict = (message: string, reason: string) => new AppError('CONFLICT', m
 
 export class GroupService implements IGroupService {
   constructor(private readonly groups: IGroupRepository) {}
+
+  getGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null> {
+    return this.groups.findGroupAccess(groupId, userId);
+  }
 
   async createGroup(studentId: string, projectId: string, name: string): Promise<CreatedGroup> {
     const state = await this.groups.findGroupingStateForMember(projectId, studentId);

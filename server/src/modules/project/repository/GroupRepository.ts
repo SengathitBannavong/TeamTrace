@@ -3,12 +3,15 @@ import {
   AlreadyInGroupError,
   GroupNameTakenError,
   type CreatedGroup,
+  type GroupAccess,
   type GroupingState,
 } from '../domain/Group.js';
 
 export interface IGroupRepository {
   /** @returns null when the Project does not exist or the user has not joined it */
   findGroupingStateForMember(projectId: string, userId: string): Promise<GroupingState | null>;
+  /** @returns null when the Group does not exist or the user is neither an active member nor an Instructor of its Project */
+  findGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null>;
   /**
    * @throws AlreadyInGroupError when the user is an active member of a Group in this Project
    * @throws GroupNameTakenError when the Project already has a Group with this name
@@ -33,6 +36,29 @@ export class PrismaGroupRepository implements IGroupRepository {
         groupingLocked: row.project.grouping_locked,
       }
     );
+  }
+
+  async findGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null> {
+    const group = await this.prisma.student_group.findUnique({
+      where: { id: groupId },
+      select: { project_id: true, project: { select: { status: true } } },
+    });
+    if (!group) return null;
+    const base = {
+      groupId,
+      projectId: group.project_id,
+      projectStatus: group.project.status as GroupAccess['projectStatus'],
+    };
+    const member = await this.prisma.group_member.findFirst({
+      where: { group_id: groupId, user_id: userId, status: 'ACTIVE' },
+      select: { is_leader: true },
+    });
+    if (member) return { ...base, role: member.is_leader ? 'LEADER' : 'MEMBER' };
+    const instructor = await this.prisma.project_instructor.findUnique({
+      where: { project_id_user_id: { project_id: group.project_id, user_id: userId } },
+      select: { user_id: true },
+    });
+    return instructor ? { ...base, role: 'INSTRUCTOR' } : null;
   }
 
   async createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup> {

@@ -1,4 +1,10 @@
-import type { IGitSource, GitChanges, RepoRef, SyncWindow } from './IGitSource.js';
+import type {
+  IGitSource,
+  GitChanges,
+  InstalledRepository,
+  RepoRef,
+  SyncWindow,
+} from './IGitSource.js';
 import { GitHubSubsystemController } from './GitHubSubsystemController.js';
 
 export class GitHubSubsystem implements IGitSource {
@@ -6,6 +12,10 @@ export class GitHubSubsystem implements IGitSource {
 
   fetchChanges(repo: RepoRef, window: SyncWindow, knownShas: Set<string>): Promise<GitChanges> {
     return this.controller.fetchChanges(repo, window, knownShas);
+  }
+
+  listInstalledRepositories(): Promise<InstalledRepository[]> {
+    return this.controller.listInstalledRepositories();
   }
 
   hasAccess(repo: RepoRef): Promise<boolean> {
