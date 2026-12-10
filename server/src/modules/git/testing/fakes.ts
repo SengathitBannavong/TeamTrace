@@ -1,3 +1,8 @@
+import type { LinkedGithubAccount } from '../domain/LinkedGithubAccount.js';
+import {
+  githubAccountTaken,
+  type IGitAccountRepository,
+} from '../repository/GitAccountRepository.js';
 import type { RepositoryLink } from '../domain/RepositoryLink.js';
 import type { IRepositoryLinkRepository } from '../repository/RepositoryLinkRepository.js';
 
@@ -54,5 +59,35 @@ export class InMemoryRepositoryLinkRepository implements IRepositoryLinkReposito
 
   async lastSyncedAt() {
     return this.syncedAt;
+  }
+}
+
+export class InMemoryGitAccountRepository implements IGitAccountRepository {
+  readonly rows: LinkedGithubAccount[] = [];
+
+  async findByUser(userId: string) {
+    return this.rows.find((r) => r.userId === userId) ?? null;
+  }
+
+  async save(userId: string, githubUserId: number, githubLogin: string) {
+    // Same guard as the DB UNIQUE constraints.
+    if (
+      this.rows.some(
+        (r) =>
+          r.userId !== userId && (r.githubUserId === githubUserId || r.githubLogin === githubLogin),
+      )
+    ) {
+      throw githubAccountTaken();
+    }
+    await this.remove(userId);
+    const account = { userId, githubUserId, githubLogin, linkedAt: new Date() };
+    this.rows.push(account);
+    return { ...account };
+  }
+
+  async remove(userId: string) {
+    const i = this.rows.findIndex((r) => r.userId === userId);
+    if (i >= 0) this.rows.splice(i, 1);
+    return i >= 0;
   }
 }

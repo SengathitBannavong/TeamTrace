@@ -1,9 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
+import { githubAccountApi, type LinkedGithub } from '@/api/git';
 import { userApi } from '@/api/users';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { ROLE_LABEL } from '@/auth/roles';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatDate } from '@/lib/date';
 
 const inputClass =
   'w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring';
@@ -141,6 +147,120 @@ function PasswordForm() {
   );
 }
 
+// UI-R7: each message says what happened and what to do next.
+const GITHUB_MESSAGE: Record<string, { error: boolean; title: string; text: string }> = {
+  linked: {
+    error: false,
+    title: 'Đã liên kết GitHub',
+    text: 'Hoạt động Git của bạn sẽ được tính vào lần đồng bộ tiếp theo.',
+  },
+  denied: {
+    error: true,
+    title: 'Bạn chưa cấp quyền trên GitHub',
+    text: 'Tài khoản chưa được liên kết. Bấm "Liên kết GitHub" và chọn Authorize để thử lại.',
+  },
+  taken: {
+    error: true,
+    title: 'Tài khoản GitHub này đã được liên kết với sinh viên khác',
+    text: 'Hãy dùng tài khoản GitHub của chính bạn, hoặc nhờ Giảng viên kiểm tra nếu bạn cho rằng đây là nhầm lẫn.',
+  },
+  error: {
+    error: true,
+    title: 'Không thể liên kết GitHub',
+    text: 'Phiên liên kết đã hết hạn hoặc GitHub gặp sự cố. Vui lòng thử lại.',
+  },
+};
+
+function GithubCard() {
+  const [params, setParams] = useSearchParams();
+  const [account, setAccount] = useState<LinkedGithub | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const flag = params.get('github');
+  // Keep the message in state: the flag is removed from the URL right after the first render.
+  const [shown, setShown] = useState(() => (flag ? GITHUB_MESSAGE[flag] : undefined));
+
+  useEffect(() => {
+    githubAccountApi
+      .get()
+      .then(setAccount)
+      .catch((err) => {
+        if (!(err instanceof ApiError && err.status === 404)) setFailed(true);
+      })
+      .finally(() => setLoaded(true));
+  }, []);
+
+  // Drop the flag so a refresh does not repeat the message.
+  useEffect(() => {
+    if (flag) setParams({}, { replace: true });
+  }, [flag, setParams]);
+
+  async function unlink() {
+    try {
+      await githubAccountApi.unlink();
+      setAccount(null);
+      setShown({
+        error: false,
+        title: 'Đã huỷ liên kết GitHub',
+        text: 'Bạn có thể liên kết lại bất cứ lúc nào.',
+      });
+    } catch {
+      setShown(GITHUB_MESSAGE.error);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Tài khoản GitHub</CardTitle>
+        <CardDescription>
+          Dùng để nhận diện commit, pull request và review của bạn trong repository của nhóm.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {shown && (
+          <Alert variant={shown.error ? 'destructive' : 'default'}>
+            <AlertTitle>{shown.title}</AlertTitle>
+            <AlertDescription>{shown.text}</AlertDescription>
+          </Alert>
+        )}
+        {failed && (
+          <p className="text-sm">Không tải được trạng thái liên kết. Vui lòng tải lại trang.</p>
+        )}
+        {loaded && !failed && account && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm">
+              <span className="font-medium">{account.githubLogin}</span>
+              <span className="text-muted-foreground">
+                {' '}
+                · liên kết ngày {formatDate(account.linkedAt)}
+              </span>
+            </p>
+            <Button variant="outline" onClick={() => setConfirmOpen(true)}>
+              Huỷ liên kết
+            </Button>
+          </div>
+        )}
+        {loaded && !failed && !account && (
+          <Button onClick={() => window.location.assign(githubAccountApi.startUrl('/profile'))}>
+            Liên kết GitHub
+          </Button>
+        )}
+      </CardContent>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Huỷ liên kết GitHub?"
+        description="Hoạt động Git của bạn sẽ không còn được gán cho bạn cho đến khi bạn liên kết lại."
+        confirmLabel="Huỷ liên kết"
+        destructive
+        onConfirm={unlink}
+      />
+    </Card>
+  );
+}
+
 export function ProfilePage() {
   const { user } = useAuth();
   if (!user) return null;
@@ -154,6 +274,7 @@ export function ProfilePage() {
       </div>
       <NameForm />
       <PasswordForm />
+      {user.role === 'STUDENT' && <GithubCard />}
     </div>
   );
 }
