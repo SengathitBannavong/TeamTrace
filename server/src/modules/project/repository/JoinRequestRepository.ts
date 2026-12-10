@@ -23,13 +23,11 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
   async getGroupContext(groupId: string, actorUserId: string): Promise<GroupContextForJoin | null> {
     const group = await this.prisma.student_group.findUnique({
       where: { id: groupId },
-      include: {
-        project: true,
-      },
+      include: { project: true },
     });
     if (!group) return null;
 
-    const [projectMember, activeMembers] = await Promise.all([
+    const [projectMember, activeMembers, activeProjectGroupMember] = await Promise.all([
       this.prisma.project_member.findUnique({
         where: {
           project_id_user_id: {
@@ -39,24 +37,29 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
         },
       }),
       this.prisma.group_member.findMany({
+        where: { group_id: groupId, status: 'ACTIVE' },
+      }),
+      this.prisma.group_member.findFirst({
         where: {
-          group_id: groupId,
+          user_id: actorUserId,
           status: 'ACTIVE',
+          student_group: { project_id: group.project_id },
         },
       }),
     ]);
 
-    const activeActorMember = activeMembers.find((m) => m.user_id === actorUserId);
+    const activeActorMember = activeMembers.find((member) => member.user_id === actorUserId);
 
     return {
       groupId: group.id,
       projectId: group.project_id,
-      projectStatus: group.project.status as 'ACTIVE' | 'CLOSED',
+      projectStatus: group.project.status === 'ACTIVE' ? 'ACTIVE' : 'CLOSED',
       groupingLocked: group.project.grouping_locked,
       maxGroupSize: group.project.max_group_size,
       activeMemberCount: activeMembers.length,
       isActiveProjectMember: Boolean(projectMember),
       isActiveGroupMember: Boolean(activeActorMember),
+      isActiveInProjectGroup: Boolean(activeProjectGroupMember),
       isGroupLeader: Boolean(activeActorMember?.is_leader),
     };
   }
@@ -73,11 +76,7 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
 
   async createPending(groupId: string, userId: string): Promise<JoinRequestRecord> {
     const row = await this.prisma.join_request.create({
-      data: {
-        group_id: groupId,
-        user_id: userId,
-        status: 'PENDING',
-      },
+      data: { group_id: groupId, user_id: userId, status: 'PENDING' },
     });
     return this.toRecord(row);
   }
@@ -87,13 +86,11 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
       where: { group_id: groupId },
       orderBy: { created_at: 'desc' },
     });
-    return rows.map((r) => this.toRecord(r));
+    return rows.map((row) => this.toRecord(row));
   }
 
   async findById(requestId: string): Promise<JoinRequestRecord | null> {
-    const row = await this.prisma.join_request.findUnique({
-      where: { id: requestId },
-    });
+    const row = await this.prisma.join_request.findUnique({ where: { id: requestId } });
     return row ? this.toRecord(row) : null;
   }
 
@@ -124,11 +121,7 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
       });
       return tx.join_request.update({
         where: { id: requestId },
-        data: {
-          status: 'APPROVED',
-          decided_by: decidedBy,
-          decided_at: now,
-        },
+        data: { status: 'APPROVED', decided_by: decidedBy, decided_at: now },
       });
     });
     return this.toRecord(updated);
@@ -137,11 +130,7 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
   async rejectRequest(requestId: string, decidedBy: string): Promise<JoinRequestRecord> {
     const row = await this.prisma.join_request.update({
       where: { id: requestId },
-      data: {
-        status: 'REJECTED',
-        decided_by: decidedBy,
-        decided_at: new Date(),
-      },
+      data: { status: 'REJECTED', decided_by: decidedBy, decided_at: new Date() },
     });
     return this.toRecord(row);
   }

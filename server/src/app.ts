@@ -7,8 +7,15 @@ import { authRouter } from './modules/identity/controller/AuthController.js';
 import { userRouter } from './modules/identity/controller/UserController.js';
 import type { IAuthService } from './modules/identity/service/AuthService.js';
 import type { IUserService } from './modules/identity/service/UserService.js';
+import { groupJoinRouter } from './modules/project/controller/GroupJoinController.js';
+import type { IGroupJoinService } from './modules/project/service/GroupJoinService.js';
 
-export type AppServices = { health: IHealthService; auth: IAuthService; users: IUserService };
+export type AppServices = {
+  health: IHealthService;
+  auth: IAuthService;
+  users: IUserService;
+  groupJoin: IGroupJoinService;
+};
 
 export function createApp(services: AppServices) {
   const app = express();
@@ -20,6 +27,7 @@ export function createApp(services: AppServices) {
   api.use(healthRouter(services.health));
   api.use(authRouter(services.auth));
   api.use(userRouter(services.users, services.auth));
+  api.use(groupJoinRouter(services.groupJoin, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);
