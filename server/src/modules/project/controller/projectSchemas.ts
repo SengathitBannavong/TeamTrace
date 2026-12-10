@@ -44,4 +44,11 @@ export const createProjectBody = z
     }
   });
 
+// US-07: only the analysis settings are editable here; the AC names weights and k.
+export const updateProjectBody = z
+  .strictObject({ weights: weights.optional(), flagThresholdK: flagThresholdK.optional() })
+  .refine((b) => b.weights !== undefined || b.flagThresholdK !== undefined, {
+    message: 'Nothing to update',
+  });
+
 export const projectIdParam = z.object({ projectId: z.uuid() });

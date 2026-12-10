@@ -1,6 +1,8 @@
 import {
   JoinCodeTakenError,
+  type AnalysisSettingsChange,
   type NewProject,
+  type ProjectConfig,
   type ProjectDetail,
 } from '../domain/ProjectConfig.js';
 import type { IProjectRepository } from '../repository/ProjectRepository.js';
@@ -25,6 +27,43 @@ export class InMemoryProjectRepository implements IProjectRepository {
     };
     this.rows.push(row);
     return toDetail(row);
+  }
+
+  async findById(projectId: string): Promise<ProjectDetail | null> {
+    const row = this.rows.find((r) => r.id === projectId);
+    return row ? toDetail(row) : null;
+  }
+
+  async isInstructor(projectId: string, userId: string): Promise<boolean> {
+    return this.rows.some((r) => r.id === projectId && r.instructorIds.includes(userId));
+  }
+
+  async updateAnalysisSettings(
+    projectId: string,
+    change: AnalysisSettingsChange,
+  ): Promise<ProjectDetail> {
+    const row = this.get(projectId);
+    if (change.weights) row.weights = { ...change.weights };
+    if (change.flagThresholdK !== undefined) row.flagThresholdK = change.flagThresholdK;
+    return toDetail(row);
+  }
+
+  async findConfig(projectId: string): Promise<ProjectConfig | null> {
+    const row = this.rows.find((r) => r.id === projectId);
+    return row
+      ? {
+          weights: { ...row.weights },
+          flagThresholdK: row.flagThresholdK,
+          warmUpWeeks: row.warmUpWeeks,
+          minTaskDone: 5,
+        }
+      : null;
+  }
+
+  get(projectId: string): StoredProject {
+    const row = this.rows.find((r) => r.id === projectId);
+    if (!row) throw new Error(`no project ${projectId}`);
+    return row;
   }
 }
 

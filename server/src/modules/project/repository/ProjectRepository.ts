@@ -2,8 +2,10 @@ import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
 import {
   INDICATOR_CODES,
   JoinCodeTakenError,
+  type AnalysisSettingsChange,
   type IndicatorWeights,
   type NewProject,
+  type ProjectConfig,
   type ProjectDetail,
   type ProjectStatus,
 } from '../domain/ProjectConfig.js';
@@ -11,10 +13,17 @@ import {
 export interface IProjectRepository {
   /** @throws JoinCodeTakenError when the Join Code is already used by another Project */
   create(project: NewProject): Promise<ProjectDetail>;
+  findById(projectId: string): Promise<ProjectDetail | null>;
+  isInstructor(projectId: string, userId: string): Promise<boolean>;
+  updateAnalysisSettings(projectId: string, change: AnalysisSettingsChange): Promise<ProjectDetail>;
+  findConfig(projectId: string): Promise<ProjectConfig | null>;
 }
 
 const WITH_WEIGHTS = { project_indicator_weight: true } as const;
 type ProjectRow = Prisma.projectGetPayload<{ include: typeof WITH_WEIGHTS }>;
+
+const toWeights = (rows: ProjectRow['project_indicator_weight']) =>
+  Object.fromEntries(rows.map((w) => [w.indicator_code, w.weight])) as IndicatorWeights;
 
 const toDetail = (row: ProjectRow): ProjectDetail => ({
   id: row.id,
@@ -28,9 +37,7 @@ const toDetail = (row: ProjectRow): ProjectDetail => ({
   joinCode: row.join_code,
   status: row.status as ProjectStatus,
   groupingLocked: row.grouping_locked,
-  weights: Object.fromEntries(
-    row.project_indicator_weight.map((w) => [w.indicator_code, w.weight]),
-  ) as IndicatorWeights,
+  weights: toWeights(row.project_indicator_weight),
 });
 
 export class PrismaProjectRepository implements IProjectRepository {
@@ -68,5 +75,59 @@ export class PrismaProjectRepository implements IProjectRepository {
       }
       throw err;
     }
+  }
+
+  async findById(projectId: string): Promise<ProjectDetail | null> {
+    const row = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: WITH_WEIGHTS,
+    });
+    return row && toDetail(row);
+  }
+
+  async isInstructor(projectId: string, userId: string): Promise<boolean> {
+    const row = await this.prisma.project_instructor.findUnique({
+      where: { project_id_user_id: { project_id: projectId, user_id: userId } },
+      select: { user_id: true },
+    });
+    return row !== null;
+  }
+
+  async updateAnalysisSettings(
+    projectId: string,
+    { weights, flagThresholdK }: AnalysisSettingsChange,
+  ): Promise<ProjectDetail> {
+    const row = await this.prisma.$transaction(async (tx) => {
+      if (weights) {
+        for (const code of INDICATOR_CODES) {
+          await tx.project_indicator_weight.upsert({
+            where: { project_id_indicator_code: { project_id: projectId, indicator_code: code } },
+            create: { project_id: projectId, indicator_code: code, weight: weights[code] },
+            update: { weight: weights[code] },
+          });
+        }
+      }
+      return tx.project.update({
+        where: { id: projectId },
+        data: { flag_threshold_k: flagThresholdK },
+        include: WITH_WEIGHTS,
+      });
+    });
+    return toDetail(row);
+  }
+
+  async findConfig(projectId: string): Promise<ProjectConfig | null> {
+    const row = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: WITH_WEIGHTS,
+    });
+    return (
+      row && {
+        weights: toWeights(row.project_indicator_weight),
+        flagThresholdK: Number(row.flag_threshold_k),
+        warmUpWeeks: row.warm_up_weeks,
+        minTaskDone: row.min_task_done,
+      }
+    );
   }
 }
