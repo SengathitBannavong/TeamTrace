@@ -1,5 +1,5 @@
 import { AppError } from '../../../common/http/errors.js';
-import type { Role, User } from '../domain/User.js';
+import type { ManagedUser, Role, User } from '../domain/User.js';
 import type { IUserRepository } from '../repository/UserRepository.js';
 import type { IPasswordHasher } from './PasswordHasher.js';
 
@@ -7,6 +7,7 @@ export interface IUserService {
   updateProfile(userId: string, changes: { name: string }): Promise<User>;
   changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void>;
   setRole(adminId: string, userId: string, role: GrantableRole): Promise<User>;
+  setLocked(adminId: string, userId: string, locked: boolean): Promise<ManagedUser>;
 }
 
 // FR03, AS-04: an Admin grants or revokes the Instructor role; Admin accounts are not managed here.
@@ -48,5 +49,16 @@ export class UserService implements IUserService {
       });
     }
     return this.users.updateRole(userId, role);
+  }
+
+  // Applies to open sessions too: AuthService.verifyToken reads `locked` on every request.
+  async setLocked(adminId: string, userId: string, locked: boolean): Promise<ManagedUser> {
+    if (adminId === userId) {
+      throw new AppError('FORBIDDEN', 'You cannot lock or unlock your own account');
+    }
+    if (!(await this.users.findAccountById(userId))) {
+      throw new AppError('NOT_FOUND', 'User not found');
+    }
+    return this.users.updateLocked(userId, locked);
   }
 }

@@ -20,7 +20,8 @@ const emailTaken = () =>
 // One message for unknown email and wrong password: no account enumeration (spec/07-api.md).
 const badCredentials = () => new AppError('UNAUTHENTICATED', 'Email or password is incorrect');
 const noSession = () => new AppError('UNAUTHENTICATED', 'Not signed in or session expired');
-const locked = () => new AppError('ACCOUNT_LOCKED', 'This account is locked');
+const locked = () =>
+  new AppError('ACCOUNT_LOCKED', 'This account is locked. Contact an administrator.');
 
 export class AuthService implements IAuthService {
   constructor(
