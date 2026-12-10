@@ -9,12 +9,15 @@ import type { IAuthService } from './modules/identity/service/AuthService.js';
 import type { IUserService } from './modules/identity/service/UserService.js';
 import { groupManagementRouter } from './modules/project/controller/GroupManagementController.js';
 import type { IGroupService } from './modules/project/service/GroupService.js';
+import { projectRouter } from './modules/project/controller/ProjectController.js';
+import type { IProjectService } from './modules/project/service/ProjectService.js';
 
 export type AppServices = {
   health: IHealthService;
   auth: IAuthService;
   users: IUserService;
   groupManagement?: IGroupService;
+  projects?: IProjectService;
 };
 
 export function createApp(services: AppServices) {
@@ -30,6 +33,7 @@ export function createApp(services: AppServices) {
   if (services.groupManagement) {
     api.use(groupManagementRouter(services.groupManagement, services.auth));
   }
+  if (services.projects) api.use(projectRouter(services.projects, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);

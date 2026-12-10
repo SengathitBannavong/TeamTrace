@@ -10,6 +10,9 @@ import { JwtTokenService } from './modules/identity/service/TokenService.js';
 import { UserService } from './modules/identity/service/UserService.js';
 import { PrismaGroupRepository } from './modules/project/repository/GroupRepository.js';
 import { GroupService } from './modules/project/service/GroupService.js';
+import { PrismaProjectRepository } from './modules/project/repository/ProjectRepository.js';
+import { RandomJoinCodeGenerator } from './modules/project/service/JoinCodeGenerator.js';
+import { ProjectService } from './modules/project/service/ProjectService.js';
 
 // Composition root: the only place that wires concrete classes together.
 const config = loadConfig();
@@ -27,6 +30,7 @@ const app = createApp({
   ),
   users: new UserService(users, hasher),
   groupManagement: new GroupService(new PrismaGroupRepository(prisma)),
+  projects: new ProjectService(new PrismaProjectRepository(prisma), new RandomJoinCodeGenerator()),
 });
 
 app.listen(config.PORT, () => {
