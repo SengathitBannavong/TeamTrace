@@ -2,6 +2,9 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPrisma } from './common/persistence/prisma.js';
 import { EventBus } from './common/event/EventBus.js';
+import { PrismaGitAccountRepository } from './modules/git/repository/GitAccountRepository.js';
+import { GitAccountService } from './modules/git/service/GitAccountService.js';
+import { GitHubOAuthState } from './modules/git/service/GitHubOAuthState.js';
 import { PrismaRepositoryLinkRepository } from './modules/git/repository/RepositoryLinkRepository.js';
 import { GitDataQuery } from './modules/git/service/GitDataQuery.js';
 import { PrismaGitDataRepository } from './modules/git/repository/GitDataRepository.js';
@@ -28,6 +31,11 @@ import { GitHubBoundary } from './subsystem/github/GitHubBoundary.js';
 import { GitHubSubsystemController } from './subsystem/github/GitHubSubsystemController.js';
 import type { IGitSource } from './subsystem/github/IGitSource.js';
 import { UnconfiguredGitSource } from './subsystem/github/UnconfiguredGitSource.js';
+import { GitHubOAuthBoundary } from './subsystem/github/GitHubOAuthBoundary.js';
+import { GitHubOAuthController } from './subsystem/github/GitHubOAuthController.js';
+import { GitHubOAuthSubsystem } from './subsystem/github/GitHubOAuthSubsystem.js';
+import type { IGitHubOAuth } from './subsystem/github/IGitHubOAuth.js';
+import { UnconfiguredGitHubOAuth } from './subsystem/github/UnconfiguredGitHubOAuth.js';
 import { GitHubSubsystem } from './subsystem/github/GitHubSubsystem.js';
 
 // Composition root: the only place that wires concrete classes together.
@@ -49,6 +57,20 @@ const github: IGitSource =
         ),
       )
     : new UnconfiguredGitSource();
+const oauthSettings =
+  config.GITHUB_OAUTH_CLIENT_ID &&
+  config.GITHUB_OAUTH_CLIENT_SECRET &&
+  config.GITHUB_OAUTH_CALLBACK_URL
+    ? { clientId: config.GITHUB_OAUTH_CLIENT_ID, callbackUrl: config.GITHUB_OAUTH_CALLBACK_URL }
+    : null;
+const githubOAuth: IGitHubOAuth =
+  oauthSettings && config.GITHUB_OAUTH_CLIENT_SECRET
+    ? new GitHubOAuthSubsystem(
+        new GitHubOAuthController(
+          new GitHubOAuthBoundary(oauthSettings.clientId, config.GITHUB_OAUTH_CLIENT_SECRET),
+        ),
+      )
+    : new UnconfiguredGitHubOAuth();
 const gitSyncRepository = new PrismaGitSyncRepository(prisma);
 const gitSyncService = new GitSyncService(gitSyncRepository, github, events);
 
@@ -68,6 +90,12 @@ const app = createApp({
     github,
     gitSyncService,
     new GitDataQuery(new PrismaGitDataRepository(prisma)),
+  ),
+  gitAccount: new GitAccountService(
+    new PrismaGitAccountRepository(prisma),
+    githubOAuth,
+    new GitHubOAuthState(config.JWT_SECRET),
+    oauthSettings,
   ),
 });
 

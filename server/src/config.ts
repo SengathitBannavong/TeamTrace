@@ -11,6 +11,10 @@ const schema = z.object({
   SYNC_CRON: z.string().default('0 */6 * * *'),
   GITHUB_APP_ID: z.string().optional(),
   GITHUB_APP_PRIVATE_KEY_PATH: z.string().optional(),
+  // US-22: GitHub OAuth App used only to prove which GitHub account a Student owns.
+  GITHUB_OAUTH_CLIENT_ID: z.string().optional(),
+  GITHUB_OAUTH_CLIENT_SECRET: z.string().optional(),
+  GITHUB_OAUTH_CALLBACK_URL: z.url().optional(),
 });
 
 export type Config = z.infer<typeof schema>;

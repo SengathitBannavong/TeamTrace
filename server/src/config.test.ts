@@ -11,5 +11,6 @@ describe('loadConfig', () => {
     expect(config.SYNC_CRON).toBe('0 */6 * * *');
     expect(config.GITHUB_APP_ID).toBeUndefined();
     expect(config.GITHUB_APP_PRIVATE_KEY_PATH).toBeUndefined();
+    expect(config.GITHUB_OAUTH_CLIENT_ID).toBeUndefined();
   });
 });

@@ -25,3 +25,13 @@ export const gitApi = {
   syncNow: (groupId: string) =>
     api<{ syncRunId: string; status: 'RUNNING' }>(`${base(groupId)}/sync`, { method: 'POST' }),
 };
+
+export type LinkedGithub = { githubLogin: string; linkedAt: string };
+
+// The browser must leave the SPA for GitHub, so start is a URL to navigate to, not a fetch.
+export const githubAccountApi = {
+  startUrl: (returnTo: string) =>
+    `${import.meta.env.VITE_API_BASE_URL ?? '/api/v1'}/github/oauth/start?returnTo=${encodeURIComponent(returnTo)}`,
+  get: () => api<LinkedGithub>('/me/github'),
+  unlink: () => api<void>('/me/github', { method: 'DELETE' }),
+};
