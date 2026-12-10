@@ -41,6 +41,7 @@ Views: `v_commit_author` resolves each commit's author (linked GitHub login firs
 | Exactly one active Group Leader per Group (BR-02) | `UNIQUE (group_id) WHERE is_leader AND status = 'ACTIVE'` |
 | At most one undecided flag per member (FR35) | `UNIQUE (group_member_id) WHERE status IN ('OPEN','AWAITING_EXPLANATION')` |
 | No overlapping sync / analysis runs (ADR 0005) | `UNIQUE (git_repository_id)` / `(project_id) WHERE status = 'RUNNING'` |
+| One linked Repository per Group; an unlinked one keeps its synced data (UC08) | `UNIQUE (group_id) WHERE link_status <> 'UNLINKED'` |
 | An email approved for one Student per Group (BR-12) | `UNIQUE (group_id, email) WHERE status = 'APPROVED'` |
 | One open Peer Review round per Project (BR-13) | `UNIQUE (project_id) WHERE closed_at IS NULL` |
 | No duplicate pending join request | `UNIQUE (group_id, user_id) WHERE status = 'PENDING'` |

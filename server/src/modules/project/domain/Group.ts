@@ -3,6 +3,15 @@ export type GroupingState = {
   groupingLocked: boolean;
 };
 
+export type GroupRole = 'LEADER' | 'MEMBER' | 'INSTRUCTOR';
+
+export type GroupAccess = {
+  groupId: string;
+  projectId: string;
+  projectStatus: GroupingState['status'];
+  role: GroupRole;
+};
+
 export type CreatedGroup = {
   id: string;
   projectId: string;

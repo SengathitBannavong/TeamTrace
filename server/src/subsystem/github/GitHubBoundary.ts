@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { App, Octokit } from 'octokit';
 import type { Octokit as InstallationOctokit } from 'octokit';
-import type { RepoRef } from './IGitSource.js';
+import type { InstalledRepository, RepoRef } from './IGitSource.js';
 import type {
   GitHubCommitDetails,
   GitHubCommitSummary,
@@ -25,6 +25,14 @@ export class GitHubBoundary implements IGitHubBoundary {
         },
       }),
     });
+  }
+
+  async listInstalledRepositories(): Promise<InstalledRepository[]> {
+    const repositories: InstalledRepository[] = [];
+    for await (const { repository } of this.app.eachRepository.iterator()) {
+      repositories.push({ githubRepoId: Number(repository.id), fullName: repository.full_name });
+    }
+    return repositories;
   }
 
   async getRepository(repo: RepoRef): Promise<{ defaultBranch: string }> {

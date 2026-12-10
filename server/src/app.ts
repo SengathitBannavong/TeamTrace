@@ -1,6 +1,8 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { errorHandler, notFound } from './common/http/errors.js';
+import { gitRouter } from './modules/git/controller/GitController.js';
+import type { IGitRepositoryService } from './modules/git/service/GitRepositoryService.js';
 import { healthRouter } from './modules/health/controller/HealthController.js';
 import type { IHealthService } from './modules/health/service/HealthService.js';
 import { authRouter } from './modules/identity/controller/AuthController.js';
@@ -18,6 +20,7 @@ export type AppServices = {
   users: IUserService;
   groupManagement?: IGroupService;
   projects?: IProjectService;
+  git?: IGitRepositoryService;
 };
 
 export function createApp(services: AppServices) {
@@ -33,6 +36,7 @@ export function createApp(services: AppServices) {
   if (services.groupManagement) {
     api.use(groupManagementRouter(services.groupManagement, services.auth));
   }
+  if (services.git) api.use(gitRouter(services.git, services.auth));
   if (services.projects) api.use(projectRouter(services.projects, services.auth));
   app.use('/api/v1', api);
 

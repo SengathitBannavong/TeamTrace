@@ -15,6 +15,7 @@ export type ReviewData = {
   reviewerLogin: string;
   submittedAt: Date;
 };
+export type InstalledRepository = { githubRepoId: number; fullName: string };
 export type GitChanges = {
   commits: CommitData[];
   pullRequests: PullRequestData[];
@@ -24,6 +25,8 @@ export type GitChanges = {
 export interface IGitSource {
   fetchChanges(repo: RepoRef, window: SyncWindow, knownShas: Set<string>): Promise<GitChanges>;
   hasAccess(repo: RepoRef): Promise<boolean>;
+  // FR10: only repositories where the system's GitHub App is installed can be linked.
+  listInstalledRepositories(): Promise<InstalledRepository[]>;
 }
 
 export class RateLimitException extends Error {

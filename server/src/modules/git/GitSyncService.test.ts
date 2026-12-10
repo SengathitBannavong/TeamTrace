@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EventBus } from '../../common/event/EventBus.js';
 import { FakeGitSource } from '../../subsystem/github/FakeGitSource.js';
 import type { GitChanges } from '../../subsystem/github/IGitSource.js';
@@ -121,6 +121,17 @@ function makeService(
 }
 
 describe('GitSyncService', () => {
+  it('startSync returns the RUNNING run at once and finishes in the background', async () => {
+    const repository = new FakeGitSyncRepository();
+    const { service } = makeService(repository, new FakeGitSource(changes));
+
+    const run = await service.startSync('repository-id', 'MANUAL');
+
+    expect(run.status).toBe('RUNNING');
+    expect(repository.finishedRuns).toHaveLength(0);
+    await vi.waitFor(() => expect(repository.finishedRuns[0]?.status).toBe('SUCCEEDED'));
+  });
+
   it('saves new data and publishes GitSyncCompletedEvent on success', async () => {
     const repository = new FakeGitSyncRepository();
     const source = new FakeGitSource(changes);

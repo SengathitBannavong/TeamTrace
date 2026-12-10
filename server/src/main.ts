@@ -2,6 +2,10 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPrisma } from './common/persistence/prisma.js';
 import { EventBus } from './common/event/EventBus.js';
+import { PrismaRepositoryLinkRepository } from './modules/git/repository/RepositoryLinkRepository.js';
+import { GitDataQuery } from './modules/git/service/GitDataQuery.js';
+import { PrismaGitDataRepository } from './modules/git/repository/GitDataRepository.js';
+import { GitRepositoryService } from './modules/git/service/GitRepositoryService.js';
 import { GitSyncService } from './modules/git/service/GitSyncService.js';
 import { PrismaGitSyncRepository } from './modules/git/repository/GitSyncRepository.js';
 import { PrismaHealthRepository } from './modules/health/repository/HealthRepository.js';
@@ -22,6 +26,8 @@ import {
 } from './infrastructure/scheduler/SyncScheduler.js';
 import { GitHubBoundary } from './subsystem/github/GitHubBoundary.js';
 import { GitHubSubsystemController } from './subsystem/github/GitHubSubsystemController.js';
+import type { IGitSource } from './subsystem/github/IGitSource.js';
+import { UnconfiguredGitSource } from './subsystem/github/UnconfiguredGitSource.js';
 import { GitHubSubsystem } from './subsystem/github/GitHubSubsystem.js';
 
 // Composition root: the only place that wires concrete classes together.
@@ -32,6 +38,20 @@ const events = new EventBus();
 const users = new PrismaUserRepository(prisma);
 const hasher = new BcryptPasswordHasher();
 
+const groupService = new GroupService(new PrismaGroupRepository(prisma));
+const githubConfigured = Boolean(config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH);
+// Without GitHub credentials the git endpoints still start; GitHub-backed ones answer 503.
+const github: IGitSource =
+  config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH
+    ? new GitHubSubsystem(
+        new GitHubSubsystemController(
+          new GitHubBoundary(config.GITHUB_APP_ID, config.GITHUB_APP_PRIVATE_KEY_PATH),
+        ),
+      )
+    : new UnconfiguredGitSource();
+const gitSyncRepository = new PrismaGitSyncRepository(prisma);
+const gitSyncService = new GitSyncService(gitSyncRepository, github, events);
+
 const app = createApp({
   health: new HealthService(new PrismaHealthRepository(prisma)),
   auth: new AuthService(
@@ -40,18 +60,18 @@ const app = createApp({
     new JwtTokenService(config.JWT_SECRET, config.JWT_EXPIRES_IN_HOURS),
   ),
   users: new UserService(users, hasher),
-  groupManagement: new GroupService(new PrismaGroupRepository(prisma)),
+  groupManagement: groupService,
   projects: new ProjectService(new PrismaProjectRepository(prisma), new RandomJoinCodeGenerator()),
+  git: new GitRepositoryService(
+    new PrismaRepositoryLinkRepository(prisma),
+    groupService,
+    github,
+    gitSyncService,
+    new GitDataQuery(new PrismaGitDataRepository(prisma)),
+  ),
 });
 
-if (config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH) {
-  const github = new GitHubSubsystem(
-    new GitHubSubsystemController(
-      new GitHubBoundary(config.GITHUB_APP_ID, config.GITHUB_APP_PRIVATE_KEY_PATH),
-    ),
-  );
-  const gitSyncRepository = new PrismaGitSyncRepository(prisma);
-  const gitSyncService = new GitSyncService(gitSyncRepository, github, events);
+if (githubConfigured) {
   const scheduler = new SyncScheduler(config.SYNC_CRON, gitSyncService);
   await startSyncSchedulerAfterRecovery(gitSyncRepository, scheduler);
 } else {
