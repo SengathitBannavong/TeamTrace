@@ -38,6 +38,14 @@ npm run dev:web      # http://localhost:5173
 
 Then read `AGENTS.md` (all commands, rules) and pick an issue assigned to you on the project board (`CONTRIBUTING.md`).
 
+## UI components
+
+- Use the ready-made components from `web/src/components` (TeamTrace: `FlagBadge`, `TaskCard`, `IndicatorBar`, `AiNotice`, `ConfirmDialog`…) and `web/src/components/ui` (shadcn/ui). Do not re-create them.
+- Run `npm run dev:web` and open `/dev/ui` (dev only) to see every component in every state.
+- UI-R1: show Git activity by day only (`formatDate`, dd/MM/yyyy), never a time.
+- UI-R2: every screen that shows a flag keeps the `AiNotice` callout, and it cannot be dismissed.
+- UI-R5: red and the word "Free-rider" only for a flag an Instructor confirmed; Students get `FlagBadge viewer="student"`.
+
 ## Sample data
 
 One command fills the local database with two demo Projects whose Students follow the behaviour types of ADR 0002, including Free-riders, to demonstrate and evaluate Contribution Flags.
