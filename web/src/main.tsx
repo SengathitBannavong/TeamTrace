@@ -8,6 +8,7 @@ import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { UiKitPage } from './pages/dev/UiKitPage';
 import { StudentHomePage } from './pages/student/StudentHomePage';
 import './index.css';
 
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
             <Route element={<AppLayout />}>
               <Route index element={<RoleHomeRedirect />} />
               <Route path="profile" element={<ProfilePage />} />
+              {import.meta.env.DEV && <Route path="dev/ui" element={<UiKitPage />} />}
               <Route element={<RequireAuth roles={['STUDENT']} />}>
                 <Route path="student" element={<StudentHomePage />} />
               </Route>
