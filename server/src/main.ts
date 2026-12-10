@@ -1,6 +1,9 @@
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPrisma } from './common/persistence/prisma.js';
+import { EventBus } from './common/event/EventBus.js';
+import { GitSyncService } from './modules/git/service/GitSyncService.js';
+import { PrismaGitSyncRepository } from './modules/git/repository/GitSyncRepository.js';
 import { PrismaHealthRepository } from './modules/health/repository/HealthRepository.js';
 import { HealthService } from './modules/health/service/HealthService.js';
 import { PrismaUserRepository } from './modules/identity/repository/UserRepository.js';
@@ -13,10 +16,18 @@ import { GroupService } from './modules/project/service/GroupService.js';
 import { PrismaProjectRepository } from './modules/project/repository/ProjectRepository.js';
 import { RandomJoinCodeGenerator } from './modules/project/service/JoinCodeGenerator.js';
 import { ProjectService } from './modules/project/service/ProjectService.js';
+import {
+  SyncScheduler,
+  startSyncSchedulerAfterRecovery,
+} from './infrastructure/scheduler/SyncScheduler.js';
+import { GitHubBoundary } from './subsystem/github/GitHubBoundary.js';
+import { GitHubSubsystemController } from './subsystem/github/GitHubSubsystemController.js';
+import { GitHubSubsystem } from './subsystem/github/GitHubSubsystem.js';
 
 // Composition root: the only place that wires concrete classes together.
 const config = loadConfig();
 const prisma = createPrisma(config.DATABASE_URL);
+const events = new EventBus();
 
 const users = new PrismaUserRepository(prisma);
 const hasher = new BcryptPasswordHasher();
@@ -32,6 +43,20 @@ const app = createApp({
   groupManagement: new GroupService(new PrismaGroupRepository(prisma)),
   projects: new ProjectService(new PrismaProjectRepository(prisma), new RandomJoinCodeGenerator()),
 });
+
+if (config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH) {
+  const github = new GitHubSubsystem(
+    new GitHubSubsystemController(
+      new GitHubBoundary(config.GITHUB_APP_ID, config.GITHUB_APP_PRIVATE_KEY_PATH),
+    ),
+  );
+  const gitSyncRepository = new PrismaGitSyncRepository(prisma);
+  const gitSyncService = new GitSyncService(gitSyncRepository, github, events);
+  const scheduler = new SyncScheduler(config.SYNC_CRON, gitSyncService);
+  await startSyncSchedulerAfterRecovery(gitSyncRepository, scheduler);
+} else {
+  console.log('GitHub sync disabled');
+}
 
 app.listen(config.PORT, () => {
   console.log(`TeamTrace API on http://localhost:${config.PORT}/api/v1`);
