@@ -8,6 +8,8 @@ import { AuthService } from './modules/identity/service/AuthService.js';
 import { BcryptPasswordHasher } from './modules/identity/service/PasswordHasher.js';
 import { JwtTokenService } from './modules/identity/service/TokenService.js';
 import { UserService } from './modules/identity/service/UserService.js';
+import { PrismaGroupRepository } from './modules/project/repository/GroupRepository.js';
+import { GroupService } from './modules/project/service/GroupService.js';
 import { PrismaProjectRepository } from './modules/project/repository/ProjectRepository.js';
 import { RandomJoinCodeGenerator } from './modules/project/service/JoinCodeGenerator.js';
 import { ProjectService } from './modules/project/service/ProjectService.js';
@@ -27,6 +29,7 @@ const app = createApp({
     new JwtTokenService(config.JWT_SECRET, config.JWT_EXPIRES_IN_HOURS),
   ),
   users: new UserService(users, hasher),
+  groupManagement: new GroupService(new PrismaGroupRepository(prisma)),
   projects: new ProjectService(new PrismaProjectRepository(prisma), new RandomJoinCodeGenerator()),
 });
 
