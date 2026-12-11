@@ -280,23 +280,61 @@ export class PrismaGroupRepository implements IGroupRepository {
       if (member.student_group.project.grouping_locked) return 'GROUPING_LOCKED';
       if (member.is_leader) return 'FORBIDDEN';
 
+      const projectMember = await tx.project_member.findUnique({
+        where: {
+          project_id_user_id: {
+            project_id: member.student_group.project_id,
+            user_id: actorId,
+          },
+        },
+        select: { user_id: true },
+      });
+      if (!projectMember) return 'NOT_MEMBER';
+
       const now = new Date();
       await tx.group_member.update({
         where: { id: member.id },
         data: { status: 'LEFT', left_at: now, is_free_rider: false },
       });
+
+      await tx.join_request.updateMany({
+        where: {
+          user_id: actorId,
+          status: 'PENDING',
+          student_group: { project_id: member.student_group.project_id },
+        },
+        data: { status: 'CANCELLED', decided_by: actorId, decided_at: now },
+      });
+
       const leader = await tx.group_member.findFirst({
         where: { group_id: groupId, status: 'ACTIVE', is_leader: true },
         select: { id: true },
       });
       if (leader) {
-        await tx.task.updateMany({
+        const unfinishedTasks = await tx.task.findMany({
           where: {
             assignee_member_id: member.id,
             status: { in: ['TODO', 'IN_PROGRESS', 'IN_REVIEW'] },
           },
-          data: { assignee_member_id: leader.id, status: 'TODO' },
+          select: { id: true, status: true },
         });
+        for (const task of unfinishedTasks) {
+          await tx.task.update({
+            where: { id: task.id },
+            data: { assignee_member_id: leader.id, status: 'TODO' },
+          });
+          if (task.status !== 'TODO') {
+            await tx.task_status_log.create({
+              data: {
+                task_id: task.id,
+                from_status: task.status,
+                to_status: 'TODO',
+                actor_id: actorId,
+                changed_at: now,
+              },
+            });
+          }
+        }
       }
       return 'LEFT';
     });

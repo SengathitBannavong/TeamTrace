@@ -29,4 +29,8 @@ export const projectApi = {
         body: JSON.stringify({ targetGroupId }),
       },
     ),
+  leaveGroup: (groupId: string) =>
+    api<{ groupId: string; userId: string }>(`/groups/${groupId}/leave`, {
+      method: 'POST',
+    }),
 };
