@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
-import { deadlineFromDay, explainTaskError, validateTaskForm, type TaskForm } from './task';
+import type { Task } from '@/api/task';
+import {
+  deadlineFromDay,
+  explainTaskError,
+  isOverdue,
+  taskCode,
+  tasksByStatus,
+  validateTaskForm,
+  type TaskForm,
+} from './task';
 
 const form = (overrides: Partial<TaskForm> = {}): TaskForm => ({
   title: 'Viết API',
@@ -51,5 +60,46 @@ describe('explainTaskError', () => {
       explainTaskError(new ApiError(409, 'CONFLICT', 'x', { reason: 'PROJECT_CLOSED' })),
     ).toContain('Project đã đóng');
     expect(explainTaskError(new Error('network'))).toContain('Không kết nối');
+  });
+});
+
+const task = (overrides: Partial<Task> = {}): Task => ({
+  id: 'abcd1234-0000-0000-0000-000000000000',
+  groupId: 'g1',
+  title: 'Viết API',
+  description: null,
+  deadline: '2026-10-15T16:59:59.000Z',
+  complexityPoints: 3,
+  status: 'TODO',
+  doneAt: null,
+  createdAt: '2026-10-01T00:00:00.000Z',
+  assignee: { memberId: 'm1', userId: 'u1', name: 'Mai' },
+  ...overrides,
+});
+
+describe('board helpers', () => {
+  it('puts each Task in the column of its status', () => {
+    const columns = tasksByStatus([
+      task({ id: 'a', status: 'TODO' }),
+      task({ id: 'b', status: 'IN_REVIEW' }),
+      task({ id: 'c', status: 'TODO' }),
+    ]);
+    expect(columns.TODO.map((t) => t.id)).toEqual(['a', 'c']);
+    expect(columns.IN_PROGRESS).toEqual([]);
+    expect(columns.IN_REVIEW.map((t) => t.id)).toEqual(['b']);
+    expect(columns.DONE).toEqual([]);
+  });
+
+  it('marks a Task overdue only when the deadline passed and it is not Done', () => {
+    const after = new Date('2026-10-16T00:00:00Z');
+    const before = new Date('2026-10-15T00:00:00Z');
+    expect(isOverdue(task(), after)).toBe(true);
+    expect(isOverdue(task({ status: 'IN_REVIEW' }), after)).toBe(true);
+    expect(isOverdue(task(), before)).toBe(false);
+    expect(isOverdue(task({ status: 'DONE' }), after)).toBe(false);
+  });
+
+  it('gives each card a short code', () => {
+    expect(taskCode(task())).toBe('T-ABCD');
   });
 });

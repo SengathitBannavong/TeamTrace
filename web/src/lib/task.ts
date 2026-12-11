@@ -1,7 +1,31 @@
 import { ApiError } from '@/api/client';
-import type { ComplexityPoints } from '@/api/task';
+import type { ComplexityPoints, Task, TaskStatus } from '@/api/task';
 
 export const COMPLEXITY_POINTS: ComplexityPoints[] = [1, 2, 3, 5];
+
+export const BOARD_COLUMNS: { status: TaskStatus; label: string }[] = [
+  { status: 'TODO', label: 'To Do' },
+  { status: 'IN_PROGRESS', label: 'In Progress' },
+  { status: 'IN_REVIEW', label: 'In Review' },
+  { status: 'DONE', label: 'Done' },
+];
+
+export function tasksByStatus(tasks: Task[]): Record<TaskStatus, Task[]> {
+  const columns: Record<TaskStatus, Task[]> = {
+    TODO: [],
+    IN_PROGRESS: [],
+    IN_REVIEW: [],
+    DONE: [],
+  };
+  for (const task of tasks) columns[task.status].push(task);
+  return columns;
+}
+
+export const isOverdue = (task: Task, now: Date = new Date()): boolean =>
+  task.status !== 'DONE' && new Date(task.deadline).getTime() < now.getTime();
+
+// Tasks have no number of their own; a short id is enough to tell cards apart.
+export const taskCode = (task: Task): string => `T-${task.id.slice(0, 4).toUpperCase()}`;
 
 // The form picks a day; the deadline is the end of that day in Asia/Ho_Chi_Minh, like the Project period.
 export const deadlineFromDay = (day: string): string => `${day}T23:59:59+07:00`;
