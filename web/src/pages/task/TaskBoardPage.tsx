@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
-import { taskApi, type TaskBoard, type TaskDraft } from '@/api/task';
+import { taskApi, type Task, type TaskBoard, type TaskDraft } from '@/api/task';
 import { EmptyState } from '@/components/EmptyState';
-import { TaskStatusBadge } from '@/components/TaskStatusBadge';
+import { TaskCard } from '@/components/TaskCard';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
-import { formatDate } from '@/lib/date';
-import { explainTaskError } from '@/lib/task';
+import { BOARD_COLUMNS, explainTaskError, isOverdue, taskCode, tasksByStatus } from '@/lib/task';
 import { TaskFormDialog } from './TaskFormDialog';
 
 type Load =
@@ -60,7 +59,7 @@ export function TaskBoardPage() {
         <h1 className="text-xl font-semibold">Bảng Task của nhóm</h1>
         {isLeader && <Button onClick={() => setCreating(true)}>Tạo Task</Button>}
       </div>
-      {board.tasks.length === 0 ? (
+      {board.tasks.length === 0 && (
         <EmptyState
           title="Nhóm chưa có Task nào"
           description={
@@ -69,25 +68,50 @@ export function TaskBoardPage() {
               : 'Group Leader sẽ tạo Task và giao cho các thành viên.'
           }
         />
-      ) : (
-        <ul className="divide-y rounded-lg border bg-card">
-          {board.tasks.map((task) => (
-            <li key={task.id} className="flex flex-wrap items-center gap-2 p-3 text-sm">
-              <span className="min-w-0 flex-1 font-semibold">{task.title}</span>
-              <span className="text-secondary-foreground">{task.assignee?.name}</span>
-              <span className="text-secondary-foreground">Hạn {formatDate(task.deadline)}</span>
-              <span>{task.complexityPoints} pts</span>
-              <TaskStatusBadge status={task.status} />
-            </li>
-          ))}
-        </ul>
       )}
+      <KanbanBoard tasks={board.tasks} />
       <TaskFormDialog
         open={creating}
         onOpenChange={setCreating}
         members={board.members}
         onSubmit={create}
       />
+    </div>
+  );
+}
+
+// US-18 AC4: one column per row on a phone, four side by side on a wide screen.
+function KanbanBoard({ tasks }: { tasks: Task[] }) {
+  const columns = tasksByStatus(tasks);
+  const now = new Date();
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {BOARD_COLUMNS.map(({ status, label }) => (
+        <section
+          key={status}
+          aria-label={label}
+          className="flex min-w-0 flex-col gap-3 rounded-xl bg-muted/50 p-3"
+        >
+          <h2 className="flex items-center justify-between text-sm font-semibold">
+            {label}
+            <span className="rounded-full bg-card px-2 py-0.5 text-xs text-secondary-foreground">
+              {columns[status].length}
+            </span>
+          </h2>
+          {columns[status].map((task) => (
+            <TaskCard
+              key={task.id}
+              code={taskCode(task)}
+              points={task.complexityPoints}
+              title={task.title}
+              assignee={task.assignee?.name ?? 'Chưa có người thực hiện'}
+              dueDate={task.deadline}
+              overdue={isOverdue(task, now)}
+              className="break-words"
+            />
+          ))}
+        </section>
+      ))}
     </div>
   );
 }
