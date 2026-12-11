@@ -27,6 +27,8 @@ import { RandomJoinCodeGenerator } from './modules/project/service/JoinCodeGener
 import { ProjectService } from './modules/project/service/ProjectService.js';
 import { CoInstructorService } from './modules/project/service/co-instructor.service.js';
 import { PrismaCoInstructorRepository } from './modules/project/repository/co-instructor.repository.js';
+import { PrismaTaskRepository } from './modules/task/repository/TaskRepository.js';
+import { TaskService } from './modules/task/service/TaskService.js';
 import {
   SyncScheduler,
   startSyncSchedulerAfterRecovery,
@@ -113,6 +115,7 @@ const app = createApp({
     new GitHubOAuthState(config.JWT_SECRET),
     oauthSettings,
   ),
+  tasks: new TaskService(new PrismaTaskRepository(prisma), groupService, events),
 });
 
 if (githubConfigured) {

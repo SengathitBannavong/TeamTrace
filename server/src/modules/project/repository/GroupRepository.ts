@@ -2,9 +2,11 @@ import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
 import {
   AlreadyInGroupError,
   GroupNameTakenError,
+  type ActiveMember,
   type CreatedGroup,
   type GroupAccess,
   type GroupingState,
+  type ProjectPeriod,
 } from '../domain/Group.js';
 
 export interface IGroupRepository {
@@ -17,6 +19,8 @@ export interface IGroupRepository {
    * @throws GroupNameTakenError when the Project already has a Group with this name
    */
   createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup>;
+  listActiveMembers(groupId: string): Promise<ActiveMember[]>;
+  findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
 }
 
 export class PrismaGroupRepository implements IGroupRepository {
@@ -83,5 +87,27 @@ export class PrismaGroupRepository implements IGroupRepository {
       }
       throw err;
     }
+  }
+
+  async listActiveMembers(groupId: string): Promise<ActiveMember[]> {
+    const rows = await this.prisma.group_member.findMany({
+      where: { group_id: groupId, status: 'ACTIVE' },
+      select: { id: true, user_id: true, is_leader: true, app_user: { select: { name: true } } },
+      orderBy: [{ is_leader: 'desc' }, { joined_at: 'asc' }],
+    });
+    return rows.map((m) => ({
+      memberId: m.id,
+      userId: m.user_id,
+      name: m.app_user.name,
+      isLeader: m.is_leader,
+    }));
+  }
+
+  async findProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { start_date: true, end_date: true },
+    });
+    return project && { startDate: project.start_date, endDate: project.end_date };
   }
 }
