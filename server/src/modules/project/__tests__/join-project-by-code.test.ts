@@ -50,7 +50,10 @@ beforeEach(async () => {
 });
 
 const join = (cookie: string, joinCode: string) =>
-  request(app).post('/api/v1/projects/join').set('Cookie', cookie).send({ joinCode });
+  request(app)
+    .post('/api/v1/projects/join')
+    .set('Cookie', cookie)
+    .send({ joinCode, acceptDataNotice: true });
 
 describe('POST /api/v1/projects/join (US-09, #39)', () => {
   it('joins an active Project after normalizing the Join Code and lists it for the Student', async () => {
@@ -68,10 +71,9 @@ describe('POST /api/v1/projects/join (US-09, #39)', () => {
   it('rejects empty and unknown Join Codes', async () => {
     const student = signedIn('STUDENT');
 
-    await expect(service.joinByCode(student.id, '   ')).rejects.toMatchObject({
-      code: 'BAD_REQUEST',
-      message: 'Join code is required',
-    });
+    const empty = await join(student.cookie, '   ');
+    expect(empty.status).toBe(400);
+    expect(empty.body.error.code).toBe('VALIDATION_ERROR');
 
     const missing = await join(student.cookie, 'MISSING1');
 
@@ -107,5 +109,18 @@ describe('POST /api/v1/projects/join (US-09, #39)', () => {
 
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('requires the data notice to be accepted on the server (FR40)', async () => {
+    const student = signedIn('STUDENT');
+
+    const response = await request(app)
+      .post('/api/v1/projects/join')
+      .set('Cookie', student.cookie)
+      .send({ joinCode: 'AAAA1111' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(projects.get(projectId).memberIds).not.toContain(student.id);
   });
 });

@@ -79,21 +79,16 @@ export class ProjectService implements IProjectService {
   }
 
   async joinByCode(studentId: string, joinCode: string): Promise<ProjectDetail> {
-    const normalizedJoinCode = joinCode.trim().toUpperCase();
-    if (!normalizedJoinCode) throw new AppError('BAD_REQUEST', 'Join code is required');
-
-    const project = await this.projects.findByJoinCode(normalizedJoinCode);
+    const project = await this.projects.findByJoinCode(joinCode.trim().toUpperCase());
     if (!project) throw projectNotFound();
     if (project.status === 'CLOSED') {
       throw new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
     }
-    if (await this.projects.isProjectMember(project.id, studentId)) {
+    if (!(await this.projects.addMember(project.id, studentId))) {
       throw new AppError('CONFLICT', 'Already a member of this Project', {
         reason: 'ALREADY_MEMBER',
       });
     }
-
-    await this.projects.addMember(project.id, studentId);
     return project;
   }
 

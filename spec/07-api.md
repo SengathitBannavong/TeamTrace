@@ -26,7 +26,6 @@ The API serves our own React frontend only; there is no public API. Controller a
 | HTTP | `code` | When |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Bad format or a field rule broken; `details` lists fields |
-| 400 | `BAD_REQUEST` | A request is syntactically valid but cannot be processed as submitted |
 | 401 | `UNAUTHENTICATED` | No or expired session, wrong credentials |
 | 403 | `FORBIDDEN` / `ACCOUNT_LOCKED` | Signed in but not allowed; locked account |
 | 404 | `NOT_FOUND` | Missing, or exists but the caller may not know it (no existence leak) |

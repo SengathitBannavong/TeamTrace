@@ -55,8 +55,11 @@ export class InMemoryProjectRepository implements IProjectRepository, ICoInstruc
     return this.rows.some((r) => r.id === projectId && r.memberIds.includes(userId));
   }
 
-  async addMember(projectId: string, userId: string): Promise<void> {
-    this.get(projectId).memberIds.push(userId);
+  async addMember(projectId: string, userId: string): Promise<boolean> {
+    const { memberIds } = this.get(projectId);
+    if (memberIds.includes(userId)) return false;
+    memberIds.push(userId);
+    return true;
   }
 
   async add(

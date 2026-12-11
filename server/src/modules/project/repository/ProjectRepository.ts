@@ -18,7 +18,8 @@ export interface IProjectRepository {
   listForUser(userId: string): Promise<ProjectDetail[]>;
   isInstructor(projectId: string, userId: string): Promise<boolean>;
   isProjectMember(projectId: string, userId: string): Promise<boolean>;
-  addMember(projectId: string, userId: string): Promise<void>;
+  /** @returns false when the user is already a member */
+  addMember(projectId: string, userId: string): Promise<boolean>;
   updateAnalysisSettings(projectId: string, change: AnalysisSettingsChange): Promise<ProjectDetail>;
   findConfig(projectId: string): Promise<ProjectConfig | null>;
 }
@@ -126,14 +127,21 @@ export class PrismaProjectRepository implements IProjectRepository {
     return row !== null;
   }
 
-  async addMember(projectId: string, userId: string): Promise<void> {
-    await this.prisma.project_member.create({
-      data: {
-        project_id: projectId,
-        user_id: userId,
-        data_notice_confirmed_at: new Date(),
-      },
-    });
+  async addMember(projectId: string, userId: string): Promise<boolean> {
+    try {
+      await this.prisma.project_member.create({
+        data: {
+          project_id: projectId,
+          user_id: userId,
+          data_notice_confirmed_at: new Date(),
+        },
+      });
+      return true;
+    } catch (err) {
+      // PRIMARY KEY (project_id, user_id): already a member, also when two joins race.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return false;
+      throw err;
+    }
   }
 
   async updateAnalysisSettings(

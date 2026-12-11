@@ -10,9 +10,9 @@ export type StudentProject = {
 
 export const projectApi = {
   listMine: () => api<{ projects: StudentProject[] }>('/projects'),
-  joinByCode: (joinCode: string) =>
+  joinByCode: (joinCode: string, acceptDataNotice: boolean) =>
     api<{ project: StudentProject }>('/projects/join', {
       method: 'POST',
-      body: JSON.stringify({ joinCode }),
+      body: JSON.stringify({ joinCode, acceptDataNotice }),
     }),
 };

@@ -4,6 +4,7 @@ import { projectApi, type StudentProject } from '@/api/projects';
 import { useAuth } from '@/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { formatDate } from '@/lib/date';
 
 function joinError(err: unknown): string {
   if (!(err instanceof ApiError)) {
@@ -15,7 +16,6 @@ function joinError(err: unknown): string {
   if (err.details.reason === 'ALREADY_MEMBER') {
     return 'Bạn đã là thành viên của Project này.';
   }
-  if (err.code === 'BAD_REQUEST') return 'Vui lòng nhập Join Code.';
   if (err.status === 404) return 'Không tìm thấy Project với Join Code này.';
   if (err.code === 'VALIDATION_ERROR') return 'Vui lòng nhập Join Code.';
   return 'Không thể tham gia Project. Hãy thử lại sau.';
@@ -62,7 +62,7 @@ export function StudentHomePage() {
 
     setJoining(true);
     try {
-      const { project } = await projectApi.joinByCode(joinCode.trim());
+      const { project } = await projectApi.joinByCode(joinCode.trim(), noticeAccepted);
       setProjects((current) =>
         current.some((existing) => existing.id === project.id) ? current : [...current, project],
       );
@@ -161,7 +161,7 @@ export function StudentHomePage() {
               <li key={project.id} className="rounded-lg border bg-card p-4">
                 <h3 className="font-semibold">{project.name}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {project.startDate} – {project.endDate}
+                  {formatDate(project.startDate)} – {formatDate(project.endDate)}
                 </p>
                 <p className="mt-2 text-xs text-muted-foreground">
                   {project.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã đóng'}
