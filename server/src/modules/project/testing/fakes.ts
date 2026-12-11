@@ -36,6 +36,11 @@ export class InMemoryProjectRepository implements IProjectRepository, ICoInstruc
     return row ? toDetail(row) : null;
   }
 
+  async findByJoinCode(joinCode: string): Promise<ProjectDetail | null> {
+    const row = this.rows.find((r) => r.joinCode === joinCode);
+    return row ? toDetail(row) : null;
+  }
+
   async listForUser(userId: string): Promise<ProjectDetail[]> {
     return this.rows
       .filter((r) => r.instructorIds.includes(userId) || r.memberIds.includes(userId))
@@ -48,6 +53,10 @@ export class InMemoryProjectRepository implements IProjectRepository, ICoInstruc
 
   async isProjectMember(projectId: string, userId: string): Promise<boolean> {
     return this.rows.some((r) => r.id === projectId && r.memberIds.includes(userId));
+  }
+
+  async addMember(projectId: string, userId: string): Promise<void> {
+    this.get(projectId).memberIds.push(userId);
   }
 
   async add(

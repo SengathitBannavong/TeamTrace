@@ -52,3 +52,5 @@ export const updateProjectBody = z
   });
 
 export const projectIdParam = z.object({ projectId: z.uuid() });
+
+export const joinProjectBody = z.strictObject({ joinCode: z.string().trim().min(1) });

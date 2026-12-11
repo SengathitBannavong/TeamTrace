@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 // Error format and codes: spec/07-api.md → Errors
 export type ErrorCode =
   | 'VALIDATION_ERROR'
+  | 'BAD_REQUEST'
   | 'UNAUTHENTICATED'
   | 'FORBIDDEN'
   | 'ACCOUNT_LOCKED'
@@ -17,6 +18,7 @@ export type ErrorCode =
 
 const STATUS: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 400,
+  BAD_REQUEST: 400,
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
   ACCOUNT_LOCKED: 403,
