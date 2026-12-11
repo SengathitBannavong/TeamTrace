@@ -1,13 +1,17 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IProjectService, ProjectDetail } from '../service/ProjectService.js';
+import type { IGroupService } from '../service/GroupService.js';
 import { coInstructorRouter } from './co-instructor.controller.js';
 import {
   createProjectBody,
   joinProjectBody,
   projectIdParam,
   updateProjectBody,
+  groupingLockBody,
+  assignStudentBody,
 } from './projectSchemas.js';
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
@@ -21,6 +25,7 @@ const toJson = (p: ProjectDetail) => ({
 export function projectRouter(
   service: IProjectService,
   auth: Pick<IAuthService, 'verifyToken'>,
+  groupManagement?: IGroupService,
 ): Router {
   const router = Router();
   const signedIn = authenticate(auth);
@@ -61,6 +66,38 @@ export function projectRouter(
     );
     res.json({ project: toJson(project) });
   });
+
+  router.put(
+    '/projects/:projectId/grouping-lock',
+    signedIn,
+    requireRole('INSTRUCTOR'),
+    async (req, res) => {
+      if (!groupManagement) throw new Error('Group management service is not configured');
+      const { projectId } = projectIdParam.parse(req.params);
+      const { locked } = groupingLockBody.parse(req.body);
+      const result = await groupManagement.setGroupingLock(projectId, sessionUser(res).id, locked);
+      res.json(result);
+    },
+  );
+
+  router.put(
+    '/projects/:projectId/students/:userId/group',
+    signedIn,
+    requireRole('INSTRUCTOR'),
+    async (req, res) => {
+      if (!groupManagement) throw new Error('Group management service is not configured');
+      const { projectId } = projectIdParam.parse(req.params);
+      const { userId } = z.object({ userId: z.uuid() }).parse(req.params);
+      const { targetGroupId } = assignStudentBody.parse(req.body);
+      const result = await groupManagement.assignStudent(
+        projectId,
+        sessionUser(res).id,
+        userId,
+        targetGroupId,
+      );
+      res.json(result);
+    },
+  );
 
   return router;
 }

@@ -58,3 +58,11 @@ export const joinProjectBody = z.strictObject({
   joinCode: z.string().trim().min(1),
   acceptDataNotice: z.literal(true),
 });
+
+export const groupIdParam = z.object({ groupId: z.uuid() });
+
+export const transferLeaderBody = z.strictObject({ newLeaderId: z.uuid() });
+
+export const groupingLockBody = z.strictObject({ locked: z.boolean() });
+
+export const assignStudentBody = z.strictObject({ targetGroupId: z.uuid() });
