@@ -23,6 +23,8 @@ const ALLOWED = {
     '@types/react', '@types/react-dom', '@vitejs/plugin-react', '@tailwindcss/vite', 'tailwindcss',
     'vite', 'vitest',
   ],
+  // docs/ is a separate package: the developer site, never shipped with the app
+  docs: ['vitepress'],
 };
 
 let bad = 0;

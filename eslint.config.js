@@ -47,7 +47,7 @@ const layer = (name, ...extra) => ({
 });
 
 export default tseslint.config(
-  { ignores: ['**/dist/', '**/coverage/', 'server/src/generated/'] },
+  { ignores: ['**/dist/', '**/coverage/', 'server/src/generated/', 'docs/.vitepress/cache/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
