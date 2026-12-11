@@ -4,9 +4,11 @@ import {
   GroupNameTakenError,
   type ActiveMember,
   type CreatedGroup,
+  type GroupLeaderTransferResult,
   type GroupAccess,
   type GroupingState,
   type ProjectPeriod,
+  GroupLeaderTransferConflictError,
 } from '../domain/Group.js';
 
 export interface IGroupRepository {
@@ -19,6 +21,11 @@ export interface IGroupRepository {
    * @throws GroupNameTakenError when the Project already has a Group with this name
    */
   createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup>;
+  transferLeader(
+    groupId: string,
+    currentLeaderId: string,
+    newLeaderId: string,
+  ): Promise<GroupLeaderTransferResult>;
   listActiveMembers(groupId: string): Promise<ActiveMember[]>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
 }
@@ -87,6 +94,50 @@ export class PrismaGroupRepository implements IGroupRepository {
       }
       throw err;
     }
+  }
+
+  async transferLeader(
+    groupId: string,
+    currentLeaderId: string,
+    newLeaderId: string,
+  ): Promise<GroupLeaderTransferResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const newLeader = await tx.group_member.findFirst({
+        where: {
+          group_id: groupId,
+          user_id: newLeaderId,
+          status: 'ACTIVE',
+          is_leader: false,
+        },
+        select: { id: true },
+      });
+      if (!newLeader) return 'NOT_MEMBER';
+
+      const outgoing = await tx.group_member.updateMany({
+        where: {
+          group_id: groupId,
+          user_id: currentLeaderId,
+          status: 'ACTIVE',
+          is_leader: true,
+        },
+        data: { is_leader: false },
+      });
+      if (outgoing.count !== 1) return 'LEADER_CHANGED';
+
+      const incoming = await tx.group_member.updateMany({
+        where: {
+          id: newLeader.id,
+          group_id: groupId,
+          user_id: newLeaderId,
+          status: 'ACTIVE',
+          is_leader: false,
+        },
+        data: { is_leader: true },
+      });
+      if (incoming.count !== 1) throw new GroupLeaderTransferConflictError();
+
+      return 'TRANSFERRED';
+    });
   }
 
   async listActiveMembers(groupId: string): Promise<ActiveMember[]> {
