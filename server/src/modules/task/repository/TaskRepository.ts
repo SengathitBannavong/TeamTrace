@@ -7,10 +7,14 @@ import type {
   TaskStatus,
   TaskStatusLogEntry,
 } from '../domain/Task.js';
+import type { StatusChange } from '../domain/TaskTransitions.js';
 
 export interface ITaskRepository {
   create(task: NewTask): Promise<Task>;
   listByGroup(groupId: string): Promise<Task[]>;
+  findById(taskId: string): Promise<Task | null>;
+  /** @returns null when the Task is gone or no longer in `change.from` (a concurrent change won) */
+  applyTransition(change: StatusChange): Promise<Task | null>;
   snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]>;
 }
 
@@ -98,6 +102,37 @@ export class PrismaTaskRepository implements ITaskRepository {
       orderBy: [{ deadline: 'asc' }, { created_at: 'asc' }],
     });
     return rows.map(toTask);
+  }
+
+  async findById(taskId: string): Promise<Task | null> {
+    const row = await this.prisma.task.findUnique({ where: { id: taskId }, select: taskSelect });
+    return row && toTask(row);
+  }
+
+  applyTransition(change: StatusChange): Promise<Task | null> {
+    return this.prisma.$transaction(async (tx) => {
+      // Row lock: a double click must not apply the same transition twice.
+      const [current] = await tx.$queryRaw<{ status: string }[]>`
+        SELECT status FROM task WHERE id = ${change.taskId}::uuid FOR UPDATE`;
+      if (current?.status !== change.from) return null;
+
+      const row = await tx.task.update({
+        where: { id: change.taskId },
+        data: { status: change.to, done_at: change.to === 'DONE' ? change.at : null },
+        select: taskSelect,
+      });
+      await tx.task_status_log.create({
+        data: {
+          task_id: change.taskId,
+          from_status: change.from,
+          to_status: change.to,
+          actor_id: change.actorId,
+          changed_at: change.at,
+          reason: change.reason,
+        },
+      });
+      return toTask(row);
+    });
   }
 
   async snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]> {

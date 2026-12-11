@@ -9,6 +9,7 @@ import { UserService } from '../../identity/service/UserService.js';
 import { FakeHasher, InMemoryUserRepository } from '../../identity/testing/fakes.js';
 import { GroupService } from '../../project/service/GroupService.js';
 import { InMemoryGroupRepository } from '../../project/testing/groupFakes.js';
+import type { TaskStatus } from '../domain/Task.js';
 import { TaskService } from '../service/TaskService.js';
 import { InMemoryTaskRepository } from './fakes.js';
 
@@ -18,6 +19,8 @@ export const PERIOD = {
   startDate: new Date('2026-09-01T00:00:00Z'),
   endDate: new Date('2026-12-31T00:00:00Z'),
 };
+
+export const NOW = new Date('2026-10-12T03:00:00Z');
 
 export class RecordingEvents {
   readonly published: DomainEvent[] = [];
@@ -79,12 +82,27 @@ export function buildTaskApp() {
     },
     (id) => groups.groups.find((g) => g.id === id)?.projectId ?? '',
   );
+  const addTask = async (assignee: Account, status: TaskStatus = 'TODO') => {
+    const task = await tasks.create({
+      groupId,
+      title: 'Viết API đăng nhập',
+      description: null,
+      deadline: new Date('2026-10-15T16:59:59Z'),
+      complexityPoints: 3,
+      assigneeMemberId: assignee.memberId,
+    });
+    const row = tasks.rows.find((r) => r.id === task.id)!;
+    row.status = status;
+    row.doneAt = status === 'DONE' ? new Date('2026-10-10T00:00:00Z') : null;
+    return task.id;
+  };
+
   const hasher = new FakeHasher();
   const app = createApp({
     health: new HealthService({ databaseUp: async () => true }),
     auth: new AuthService(users, hasher, tokens),
     users: new UserService(users, hasher),
-    tasks: new TaskService(tasks, new GroupService(groups), events),
+    tasks: new TaskService(tasks, new GroupService(groups), events, () => NOW),
   });
 
   return {
@@ -92,6 +110,7 @@ export function buildTaskApp() {
     groups,
     tasks,
     events,
+    addTask,
     projectId,
     groupId,
     leader,

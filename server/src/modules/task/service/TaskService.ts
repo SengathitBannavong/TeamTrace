@@ -7,8 +7,9 @@ import type {
   IGroupService,
 } from '../../project/service/GroupService.js';
 import type { ComplexityPoints, Task } from '../domain/Task.js';
-import { TaskAssignedEvent } from '../domain/TaskEvents.js';
+import { TaskAssignedEvent, TaskSubmittedEvent } from '../domain/TaskEvents.js';
 import { isComplexityPoints, isWithinProjectPeriod } from '../domain/TaskRules.js';
+import { ALLOWED, type TaskAction } from '../domain/TaskTransitions.js';
 import type { ITaskRepository } from '../repository/TaskRepository.js';
 
 export type { Task };
@@ -30,6 +31,8 @@ export type TaskBoard = {
 export interface ITaskService {
   listTasks(groupId: string, actorId: string): Promise<TaskBoard>;
   createTask(groupId: string, actorId: string, draft: TaskDraft): Promise<Task>;
+  startTask(taskId: string, actorId: string): Promise<Task>;
+  submitForReview(taskId: string, actorId: string): Promise<Task>;
 }
 
 type TaskGroups = Pick<IGroupService, 'getGroupAccess' | 'listActiveMembers' | 'getProjectPeriod'>;
@@ -38,14 +41,24 @@ const ANY: GroupRole[] = ['LEADER', 'MEMBER', 'INSTRUCTOR'];
 const LEADER: GroupRole[] = ['LEADER'];
 
 const forbidden = () => new AppError('FORBIDDEN', 'You do not have access to this resource');
+const projectClosed = () =>
+  new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
 const invalid = (field: string, message: string) =>
   new AppError('VALIDATION_ERROR', message, { fields: [{ path: [field], message }] });
+
+// BR-10: the Group Leader confirms, or the other members when the assignee is the Leader.
+function confirmersOf(assigneeUserId: string, members: ActiveMember[]): string[] {
+  const leader = members.find((m) => m.isLeader);
+  if (leader && leader.userId !== assigneeUserId) return [leader.userId];
+  return members.filter((m) => m.userId !== assigneeUserId).map((m) => m.userId);
+}
 
 export class TaskService implements ITaskService {
   constructor(
     private readonly tasks: ITaskRepository,
     private readonly groups: TaskGroups,
     private readonly events: Pick<EventBus, 'publish'>,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   async listTasks(groupId: string, actorId: string): Promise<TaskBoard> {
@@ -71,6 +84,66 @@ export class TaskService implements ITaskService {
       assigneeMemberId: assignee.memberId,
     });
     this.events.publish(new TaskAssignedEvent(task.id, groupId, task.title, assignee.userId));
+    return task;
+  }
+
+  startTask(taskId: string, actorId: string): Promise<Task> {
+    return this.moveOwnTask(taskId, actorId, 'start');
+  }
+
+  async submitForReview(taskId: string, actorId: string): Promise<Task> {
+    const task = await this.moveOwnTask(taskId, actorId, 'submit');
+    const members = await this.groups.listActiveMembers(task.groupId);
+    this.events.publish(
+      new TaskSubmittedEvent(
+        task.id,
+        task.groupId,
+        task.title,
+        actorId,
+        confirmersOf(actorId, members),
+      ),
+    );
+    return task;
+  }
+
+  // BR-10: only the assignee moves a Task up to In Review.
+  private async moveOwnTask(taskId: string, actorId: string, action: TaskAction): Promise<Task> {
+    const task = await this.loadTask(taskId, actorId, true);
+    if (task.assignee?.userId !== actorId) throw forbidden();
+    return this.transition(task, actorId, action, null);
+  }
+
+  private async transition(
+    task: Task,
+    actorId: string,
+    action: TaskAction,
+    reason: string | null,
+  ): Promise<Task> {
+    const { from, to } = ALLOWED[action];
+    const moved =
+      task.status === from &&
+      (await this.tasks.applyTransition({
+        taskId: task.id,
+        from,
+        to,
+        actorId,
+        at: this.now(),
+        reason,
+      }));
+    if (!moved) {
+      throw new AppError('INVALID_TRANSITION', `Cannot move Task from ${task.status} to ${to}`, {
+        from: task.status,
+        to,
+      });
+    }
+    return moved;
+  }
+
+  private async loadTask(taskId: string, actorId: string, writes: boolean): Promise<Task> {
+    const task = await this.tasks.findById(taskId);
+    const access = task && (await this.groups.getGroupAccess(task.groupId, actorId));
+    if (!task || !access) throw new AppError('NOT_FOUND', 'Task not found');
+    if (writes && access.projectStatus === 'CLOSED') throw projectClosed();
     return task;
   }
 
@@ -105,9 +178,7 @@ export class TaskService implements ITaskService {
     if (!access) throw new AppError('NOT_FOUND', 'Group not found');
     if (!allowed.includes(access.role)) throw forbidden();
     // BR-27: a closed Project is read-only.
-    if (writes && access.projectStatus === 'CLOSED') {
-      throw new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
-    }
+    if (writes && access.projectStatus === 'CLOSED') throw projectClosed();
     return access;
   }
 }

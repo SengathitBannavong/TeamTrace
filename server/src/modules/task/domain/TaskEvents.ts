@@ -10,3 +10,15 @@ export class TaskAssignedEvent implements DomainEvent {
     readonly assigneeUserId: string,
   ) {}
 }
+
+export class TaskSubmittedEvent implements DomainEvent {
+  readonly type = 'task.submitted';
+
+  constructor(
+    readonly taskId: string,
+    readonly groupId: string,
+    readonly title: string,
+    readonly assigneeUserId: string,
+    readonly confirmerUserIds: string[],
+  ) {}
+}
