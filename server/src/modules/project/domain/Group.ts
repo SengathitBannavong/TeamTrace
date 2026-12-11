@@ -12,6 +12,15 @@ export type GroupAccess = {
   role: GroupRole;
 };
 
+export type ActiveMember = {
+  memberId: string;
+  userId: string;
+  name: string;
+  isLeader: boolean;
+};
+
+export type ProjectPeriod = { startDate: Date; endDate: Date };
+
 export type CreatedGroup = {
   id: string;
   projectId: string;

@@ -1,0 +1,98 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { authenticate, sessionUser } from '../../../common/http/AuthMiddleware.js';
+import type { IAuthService } from '../../identity/service/AuthService.js';
+import type { ITaskService, Task, TaskHistoryEntry } from '../service/TaskService.js';
+
+const groupParam = z.object({ groupId: z.uuid() });
+const taskParam = z.object({ taskId: z.uuid() });
+
+// spec/07-api.md → POST /groups/:groupId/tasks; PATCH takes any subset of the same fields.
+const taskFields = {
+  title: z.string().trim().min(3).max(200),
+  description: z
+    .string()
+    .trim()
+    .max(5000)
+    .nullable()
+    .transform((value) => value || null),
+  deadline: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
+  complexityPoints: z.number().int(),
+  assigneeMemberId: z.uuid(),
+};
+const createBody = z.strictObject({
+  ...taskFields,
+  description: taskFields.description.optional().transform((value) => value ?? null),
+});
+const updateBody = z
+  .strictObject(taskFields)
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Nothing to change' });
+
+// spec/07-api.md → POST /tasks/:taskId/return
+const returnBody = z.strictObject({ reason: z.string().trim().min(5).max(500) });
+
+const toJson = (task: Task) => ({
+  ...task,
+  deadline: task.deadline.toISOString(),
+  doneAt: task.doneAt?.toISOString() ?? null,
+  createdAt: task.createdAt.toISOString(),
+});
+
+const historyJson = (entry: TaskHistoryEntry) => ({
+  ...entry,
+  changedAt: entry.changedAt.toISOString(),
+});
+
+// Role and Group relation are checked in the service; the controller only parses and maps.
+export function taskRouter(service: ITaskService, auth: Pick<IAuthService, 'verifyToken'>): Router {
+  const router = Router();
+  const signedIn = authenticate(auth);
+
+  router.get('/groups/:groupId/tasks', signedIn, async (req, res) => {
+    const { groupId } = groupParam.parse(req.params);
+    const board = await service.listTasks(groupId, sessionUser(res).id);
+    res.json({ ...board, tasks: board.tasks.map(toJson) });
+  });
+
+  router.post('/groups/:groupId/tasks', signedIn, async (req, res) => {
+    const { groupId } = groupParam.parse(req.params);
+    const task = await service.createTask(groupId, sessionUser(res).id, createBody.parse(req.body));
+    res.status(201).json({ task: toJson(task) });
+  });
+
+  router.get('/tasks/:taskId', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    const { task, history } = await service.getTask(taskId, sessionUser(res).id);
+    res.json({ task: toJson(task), history: history.map(historyJson) });
+  });
+
+  router.patch('/tasks/:taskId', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    const patch = updateBody.parse(req.body);
+    res.json({ task: toJson(await service.updateTask(taskId, sessionUser(res).id, patch)) });
+  });
+
+  router.post('/tasks/:taskId/start', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    res.json({ task: toJson(await service.startTask(taskId, sessionUser(res).id)) });
+  });
+
+  router.post('/tasks/:taskId/submit', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    res.json({ task: toJson(await service.submitForReview(taskId, sessionUser(res).id)) });
+  });
+
+  router.post('/tasks/:taskId/confirm', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    res.json({ task: toJson(await service.confirmDone(taskId, sessionUser(res).id)) });
+  });
+
+  router.post('/tasks/:taskId/return', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    const { reason } = returnBody.parse(req.body);
+    res.json({ task: toJson(await service.returnTask(taskId, sessionUser(res).id, reason)) });
+  });
+
+  return router;
+}

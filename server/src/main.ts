@@ -14,7 +14,10 @@ import { PrismaGitSyncRepository } from './modules/git/repository/GitSyncReposit
 import { PrismaHealthRepository } from './modules/health/repository/HealthRepository.js';
 import { HealthService } from './modules/health/service/HealthService.js';
 import { PrismaUserRepository } from './modules/identity/repository/UserRepository.js';
+import { PrismaNotificationRepository } from './modules/identity/repository/NotificationRepository.js';
 import { AuthService } from './modules/identity/service/AuthService.js';
+import { registerNotificationListeners } from './modules/identity/service/NotificationListener.js';
+import { NotificationService } from './modules/identity/service/NotificationService.js';
 import { BcryptPasswordHasher } from './modules/identity/service/PasswordHasher.js';
 import { JwtTokenService } from './modules/identity/service/TokenService.js';
 import { UserService } from './modules/identity/service/UserService.js';
@@ -41,6 +44,8 @@ import { GitHubOAuthSubsystem } from './subsystem/github/GitHubOAuthSubsystem.js
 import type { IGitHubOAuth } from './subsystem/github/IGitHubOAuth.js';
 import { UnconfiguredGitHubOAuth } from './subsystem/github/UnconfiguredGitHubOAuth.js';
 import { GitHubSubsystem } from './subsystem/github/GitHubSubsystem.js';
+import { PrismaTaskRepository } from './modules/task/repository/TaskRepository.js';
+import { TaskService } from './modules/task/service/TaskService.js';
 
 // Composition root: the only place that wires concrete classes together.
 const config = loadConfig();
@@ -84,6 +89,8 @@ const githubOAuth: IGitHubOAuth =
     : new UnconfiguredGitHubOAuth();
 const gitSyncRepository = new PrismaGitSyncRepository(prisma);
 const gitSyncService = new GitSyncService(gitSyncRepository, github, events);
+const notifications = new NotificationService(new PrismaNotificationRepository(prisma));
+registerNotificationListeners(events, notifications);
 
 const app = createApp({
   health: new HealthService(new PrismaHealthRepository(prisma)),
@@ -113,6 +120,7 @@ const app = createApp({
     new GitHubOAuthState(config.JWT_SECRET),
     oauthSettings,
   ),
+  tasks: new TaskService(new PrismaTaskRepository(prisma), groupService, events),
 });
 
 if (githubConfigured) {

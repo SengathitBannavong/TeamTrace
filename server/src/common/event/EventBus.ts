@@ -11,7 +11,9 @@ export class EventBus {
   subscribe<E extends DomainEvent>(type: E['type'], listener: DomainEventListener<E>): void {
     this.emitter.on(type, (event: E) => {
       try {
-        listener(event);
+        void Promise.resolve(listener(event)).catch((error) => {
+          console.error(error);
+        });
       } catch (error) {
         console.error(error);
       }
