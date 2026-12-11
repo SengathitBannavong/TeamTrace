@@ -1,9 +1,11 @@
 import {
   AlreadyInGroupError,
   GroupNameTakenError,
+  type ActiveMember,
   type CreatedGroup,
   type GroupAccess,
   type GroupingState,
+  type ProjectPeriod,
 } from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
@@ -11,8 +13,16 @@ type StoredProject = GroupingState & {
   id: string;
   memberIds: string[];
   instructorIds?: string[];
+  period?: ProjectPeriod;
 };
-type StoredMember = { groupId: string; userId: string; isLeader: boolean; active: boolean };
+type StoredMember = {
+  groupId: string;
+  userId: string;
+  isLeader: boolean;
+  active: boolean;
+  id?: string;
+  name?: string;
+};
 
 export class InMemoryGroupRepository implements IGroupRepository {
   readonly projects: StoredProject[] = [];
@@ -55,10 +65,25 @@ export class InMemoryGroupRepository implements IGroupRepository {
     return { ...group, leaderId };
   }
 
+  async listActiveMembers(groupId: string): Promise<ActiveMember[]> {
+    return this.members
+      .filter((m) => m.groupId === groupId && m.active)
+      .map((m) => ({
+        memberId: m.id ?? `member-${m.userId}`,
+        userId: m.userId,
+        name: m.name ?? m.userId,
+        isLeader: m.isLeader,
+      }));
+  }
+
+  async findProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {
+    return this.projects.find((p) => p.id === projectId)?.period ?? null;
+  }
+
   addProject(
     id: string,
     memberIds: string[],
-    state: Partial<GroupingState> & { instructorIds?: string[] } = {},
+    state: Partial<GroupingState> & { instructorIds?: string[]; period?: ProjectPeriod } = {},
   ): StoredProject {
     const project = { id, memberIds, status: 'ACTIVE' as const, groupingLocked: false, ...state };
     this.projects.push(project);

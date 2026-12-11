@@ -1,0 +1,12 @@
+import type { DomainEvent } from '../../../common/event/DomainEvent.js';
+
+export class TaskAssignedEvent implements DomainEvent {
+  readonly type = 'task.assigned';
+
+  constructor(
+    readonly taskId: string,
+    readonly groupId: string,
+    readonly title: string,
+    readonly assigneeUserId: string,
+  ) {}
+}

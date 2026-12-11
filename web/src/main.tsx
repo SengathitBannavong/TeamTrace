@@ -11,6 +11,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { GroupRepositoryPage } from './pages/group/GroupRepositoryPage';
 import { UiKitPage } from './pages/dev/UiKitPage';
 import { StudentHomePage } from './pages/student/StudentHomePage';
+import { TaskBoardPage } from './pages/task/TaskBoardPage';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -24,6 +25,7 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<RoleHomeRedirect />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="groups/:groupId/repository" element={<GroupRepositoryPage />} />
+              <Route path="groups/:groupId/tasks" element={<TaskBoardPage />} />
               {import.meta.env.DEV && <Route path="dev/ui" element={<UiKitPage />} />}
               <Route element={<RequireAuth roles={['STUDENT']} />}>
                 <Route path="student" element={<StudentHomePage />} />
