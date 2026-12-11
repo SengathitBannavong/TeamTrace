@@ -25,6 +25,8 @@ import { GroupService } from './modules/project/service/GroupService.js';
 import { PrismaProjectRepository } from './modules/project/repository/ProjectRepository.js';
 import { RandomJoinCodeGenerator } from './modules/project/service/JoinCodeGenerator.js';
 import { ProjectService } from './modules/project/service/ProjectService.js';
+import { CoInstructorService } from './modules/project/service/co-instructor.service.js';
+import { PrismaCoInstructorRepository } from './modules/project/repository/co-instructor.repository.js';
 import {
   SyncScheduler,
   startSyncSchedulerAfterRecovery,
@@ -49,6 +51,13 @@ const users = new PrismaUserRepository(prisma);
 const hasher = new BcryptPasswordHasher();
 
 const groupService = new GroupService(new PrismaGroupRepository(prisma));
+const projectRepository = new PrismaProjectRepository(prisma);
+const userService = new UserService(users, hasher);
+const coInstructorService = new CoInstructorService(
+  projectRepository,
+  new PrismaCoInstructorRepository(prisma),
+  userService,
+);
 const githubConfigured = Boolean(config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH);
 // Without GitHub credentials the git endpoints still start; GitHub-backed ones answer 503.
 const github: IGitSource =
@@ -83,10 +92,14 @@ const app = createApp({
     hasher,
     new JwtTokenService(config.JWT_SECRET, config.JWT_EXPIRES_IN_HOURS),
   ),
-  users: new UserService(users, hasher),
+  users: userService,
   groupJoin: new GroupJoinService(new PrismaJoinRequestRepository(prisma)),
   groupManagement: groupService,
-  projects: new ProjectService(new PrismaProjectRepository(prisma), new RandomJoinCodeGenerator()),
+  projects: new ProjectService(
+    projectRepository,
+    new RandomJoinCodeGenerator(),
+    coInstructorService,
+  ),
   git: new GitRepositoryService(
     new PrismaRepositoryLinkRepository(prisma),
     groupService,

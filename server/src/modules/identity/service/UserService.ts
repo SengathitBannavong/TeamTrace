@@ -4,6 +4,7 @@ import type { IUserRepository } from '../repository/UserRepository.js';
 import type { IPasswordHasher } from './PasswordHasher.js';
 
 export interface IUserService {
+  findByEmail(email: string): Promise<User | null>;
   updateProfile(userId: string, changes: { name: string }): Promise<User>;
   changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void>;
   setRole(adminId: string, userId: string, role: GrantableRole): Promise<User>;
@@ -18,6 +19,13 @@ export class UserService implements IUserService {
     private readonly users: IUserRepository,
     private readonly hasher: IPasswordHasher,
   ) {}
+
+  async findByEmail(email: string): Promise<User | null> {
+    const account = await this.users.findAccountByEmail(email.trim().toLowerCase());
+    if (!account) return null;
+    const { id, name, email: accountEmail, role } = account;
+    return { id, name, email: accountEmail, role };
+  }
 
   updateProfile(userId: string, { name }: { name: string }): Promise<User> {
     return this.users.updateName(userId, name);

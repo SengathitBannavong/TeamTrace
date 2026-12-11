@@ -6,11 +6,12 @@ import {
   type ProjectDetail,
 } from '../domain/ProjectConfig.js';
 import type { IProjectRepository } from '../repository/ProjectRepository.js';
+import type { ICoInstructorRepository } from '../repository/co-instructor.repository.js';
 import type { IJoinCodeGenerator } from '../service/JoinCodeGenerator.js';
 
-export type StoredProject = ProjectDetail & { instructorIds: string[] };
+export type StoredProject = ProjectDetail & { instructorIds: string[]; memberIds: string[] };
 
-export class InMemoryProjectRepository implements IProjectRepository {
+export class InMemoryProjectRepository implements IProjectRepository, ICoInstructorRepository {
   readonly rows: StoredProject[] = [];
 
   async create({ instructorId, ...project }: NewProject): Promise<ProjectDetail> {
@@ -24,6 +25,7 @@ export class InMemoryProjectRepository implements IProjectRepository {
       status: 'ACTIVE',
       groupingLocked: false,
       instructorIds: [instructorId],
+      memberIds: [],
     };
     this.rows.push(row);
     return toDetail(row);
@@ -34,8 +36,40 @@ export class InMemoryProjectRepository implements IProjectRepository {
     return row ? toDetail(row) : null;
   }
 
+  async listForUser(userId: string): Promise<ProjectDetail[]> {
+    return this.rows
+      .filter((r) => r.instructorIds.includes(userId) || r.memberIds.includes(userId))
+      .map(toDetail);
+  }
+
   async isInstructor(projectId: string, userId: string): Promise<boolean> {
     return this.rows.some((r) => r.id === projectId && r.instructorIds.includes(userId));
+  }
+
+  async isProjectMember(projectId: string, userId: string): Promise<boolean> {
+    return this.rows.some((r) => r.id === projectId && r.memberIds.includes(userId));
+  }
+
+  async add(
+    projectId: string,
+    userId: string,
+  ): Promise<'ADDED' | 'ALREADY_ASSIGNED' | 'NOT_FOUND'> {
+    const row = this.rows.find((r) => r.id === projectId);
+    if (!row) return 'NOT_FOUND';
+    if (row.instructorIds.includes(userId)) return 'ALREADY_ASSIGNED';
+    row.instructorIds.push(userId);
+    return 'ADDED';
+  }
+
+  async remove(
+    projectId: string,
+    userId: string,
+  ): Promise<'REMOVED' | 'NOT_FOUND' | 'LAST_INSTRUCTOR'> {
+    const row = this.rows.find((r) => r.id === projectId);
+    if (!row || !row.instructorIds.includes(userId)) return 'NOT_FOUND';
+    if (row.instructorIds.length <= 1) return 'LAST_INSTRUCTOR';
+    row.instructorIds = row.instructorIds.filter((id) => id !== userId);
+    return 'REMOVED';
   }
 
   async updateAnalysisSettings(
@@ -67,7 +101,11 @@ export class InMemoryProjectRepository implements IProjectRepository {
   }
 }
 
-const toDetail = ({ instructorIds: _, ...detail }: StoredProject): ProjectDetail => ({
+const toDetail = ({
+  instructorIds: _,
+  memberIds: __,
+  ...detail
+}: StoredProject): ProjectDetail => ({
   ...detail,
   weights: { ...detail.weights },
 });

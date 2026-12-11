@@ -14,7 +14,9 @@ export interface IProjectRepository {
   /** @throws JoinCodeTakenError when the Join Code is already used by another Project */
   create(project: NewProject): Promise<ProjectDetail>;
   findById(projectId: string): Promise<ProjectDetail | null>;
+  listForUser(userId: string): Promise<ProjectDetail[]>;
   isInstructor(projectId: string, userId: string): Promise<boolean>;
+  isProjectMember(projectId: string, userId: string): Promise<boolean>;
   updateAnalysisSettings(projectId: string, change: AnalysisSettingsChange): Promise<ProjectDetail>;
   findConfig(projectId: string): Promise<ProjectConfig | null>;
 }
@@ -85,8 +87,29 @@ export class PrismaProjectRepository implements IProjectRepository {
     return row && toDetail(row);
   }
 
+  async listForUser(userId: string): Promise<ProjectDetail[]> {
+    const rows = await this.prisma.project.findMany({
+      where: {
+        OR: [
+          { project_instructor: { some: { user_id: userId } } },
+          { project_member: { some: { user_id: userId } } },
+        ],
+      },
+      include: WITH_WEIGHTS,
+    });
+    return rows.map(toDetail);
+  }
+
   async isInstructor(projectId: string, userId: string): Promise<boolean> {
     const row = await this.prisma.project_instructor.findUnique({
+      where: { project_id_user_id: { project_id: projectId, user_id: userId } },
+      select: { user_id: true },
+    });
+    return row !== null;
+  }
+
+  async isProjectMember(projectId: string, userId: string): Promise<boolean> {
+    const row = await this.prisma.project_member.findUnique({
       where: { project_id_user_id: { project_id: projectId, user_id: userId } },
       select: { user_id: true },
     });

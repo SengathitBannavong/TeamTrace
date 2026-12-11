@@ -10,6 +10,7 @@ import { JwtTokenService } from '../identity/service/TokenService.js';
 import { UserService } from '../identity/service/UserService.js';
 import { FakeHasher, InMemoryUserRepository } from '../identity/testing/fakes.js';
 import { ProjectService } from './service/ProjectService.js';
+import { CoInstructorService } from './service/co-instructor.service.js';
 import { InMemoryProjectRepository, SequenceJoinCodes } from './testing/fakes.js';
 
 const DEFAULT_WEIGHTS = { I1: 25, I2: 15, I3: 15, I4: 15, I5: 10, I6: 20 };
@@ -33,12 +34,17 @@ beforeEach(async () => {
   users = new InMemoryUserRepository();
   tokens = new JwtTokenService('test-secret-that-is-at-least-32-characters', 8);
   projects = new InMemoryProjectRepository();
-  service = new ProjectService(projects, new SequenceJoinCodes(['AAAA1111']));
   const hasher = new FakeHasher();
+  const userService = new UserService(users, hasher);
+  service = new ProjectService(
+    projects,
+    new SequenceJoinCodes(['AAAA1111']),
+    new CoInstructorService(projects, projects, userService),
+  );
   app = createApp({
     health: new HealthService({ databaseUp: async () => true }),
     auth: new AuthService(users, hasher, tokens),
-    users: new UserService(users, hasher),
+    users: userService,
     projects: service,
   });
   owner = signedIn('INSTRUCTOR');

@@ -8,6 +8,8 @@ import {
   type ProjectDetail,
 } from '../domain/ProjectConfig.js';
 import type { IProjectRepository } from '../repository/ProjectRepository.js';
+import type { CoInstructor } from '../domain/co-instructor.js';
+import type { ICoInstructorService } from './co-instructor.service.js';
 import type { IJoinCodeGenerator } from './JoinCodeGenerator.js';
 
 export type { AnalysisSettingsChange, IndicatorWeights, ProjectConfig, ProjectDetail };
@@ -30,6 +32,10 @@ export interface IProjectService {
     projectId: string,
     change: AnalysisSettingsChange,
   ): Promise<ProjectDetail>;
+  listForUser(userId: string): Promise<ProjectDetail[]>;
+  getProject(userId: string, projectId: string): Promise<ProjectDetail>;
+  addInstructor(actorId: string, projectId: string, email: string): Promise<CoInstructor>;
+  removeInstructor(actorId: string, projectId: string, userId: string): Promise<void>;
   getConfig(projectId: string): Promise<ProjectConfig>;
 }
 
@@ -43,6 +49,7 @@ export class ProjectService implements IProjectService {
   constructor(
     private readonly projects: IProjectRepository,
     private readonly joinCodes: IJoinCodeGenerator,
+    private readonly coInstructors: ICoInstructorService,
   ) {}
 
   async createProject(instructorId: string, input: CreateProjectInput): Promise<ProjectDetail> {
@@ -84,6 +91,30 @@ export class ProjectService implements IProjectService {
       throw new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
     }
     return this.projects.updateAnalysisSettings(projectId, change);
+  }
+
+  listForUser(userId: string): Promise<ProjectDetail[]> {
+    return this.projects.listForUser(userId);
+  }
+
+  async getProject(userId: string, projectId: string): Promise<ProjectDetail> {
+    const project = await this.projects.findById(projectId);
+    if (
+      !project ||
+      (!(await this.projects.isInstructor(projectId, userId)) &&
+        !(await this.projects.isProjectMember(projectId, userId)))
+    ) {
+      throw projectNotFound();
+    }
+    return project;
+  }
+
+  addInstructor(actorId: string, projectId: string, email: string): Promise<CoInstructor> {
+    return this.coInstructors.add(actorId, projectId, email);
+  }
+
+  removeInstructor(actorId: string, projectId: string, userId: string): Promise<void> {
+    return this.coInstructors.remove(actorId, projectId, userId);
   }
 
   async getConfig(projectId: string): Promise<ProjectConfig> {
