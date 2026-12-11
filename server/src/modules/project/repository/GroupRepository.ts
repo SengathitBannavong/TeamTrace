@@ -4,9 +4,14 @@ import {
   GroupNameTakenError,
   type ActiveMember,
   type CreatedGroup,
+  type GroupLeaderTransferResult,
   type GroupAccess,
   type GroupingState,
   type ProjectPeriod,
+  GroupLeaderTransferConflictError,
+  type GroupingLockResult,
+  type StudentAssignmentResult,
+  type LeaveGroupResult,
 } from '../domain/Group.js';
 
 export interface IGroupRepository {
@@ -19,8 +24,21 @@ export interface IGroupRepository {
    * @throws GroupNameTakenError when the Project already has a Group with this name
    */
   createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup>;
+  transferLeader(
+    groupId: string,
+    currentLeaderId: string,
+    newLeaderId: string,
+  ): Promise<GroupLeaderTransferResult>;
   listActiveMembers(groupId: string): Promise<ActiveMember[]>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
+  setGroupingLock(projectId: string, actorId: string, locked: boolean): Promise<GroupingLockResult>;
+  assignStudent(
+    projectId: string,
+    actorId: string,
+    userId: string,
+    targetGroupId: string,
+  ): Promise<StudentAssignmentResult>;
+  leaveGroup(groupId: string, actorId: string): Promise<LeaveGroupResult>;
 }
 
 export class PrismaGroupRepository implements IGroupRepository {
@@ -45,13 +63,17 @@ export class PrismaGroupRepository implements IGroupRepository {
   async findGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null> {
     const group = await this.prisma.student_group.findUnique({
       where: { id: groupId },
-      select: { project_id: true, project: { select: { status: true } } },
+      select: {
+        project_id: true,
+        project: { select: { status: true, grouping_locked: true } },
+      },
     });
     if (!group) return null;
     const base = {
       groupId,
       projectId: group.project_id,
       projectStatus: group.project.status as GroupAccess['projectStatus'],
+      groupingLocked: group.project.grouping_locked,
     };
     const member = await this.prisma.group_member.findFirst({
       where: { group_id: groupId, user_id: userId, status: 'ACTIVE' },
@@ -89,6 +111,50 @@ export class PrismaGroupRepository implements IGroupRepository {
     }
   }
 
+  async transferLeader(
+    groupId: string,
+    currentLeaderId: string,
+    newLeaderId: string,
+  ): Promise<GroupLeaderTransferResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const newLeader = await tx.group_member.findFirst({
+        where: {
+          group_id: groupId,
+          user_id: newLeaderId,
+          status: 'ACTIVE',
+          is_leader: false,
+        },
+        select: { id: true },
+      });
+      if (!newLeader) return 'NOT_MEMBER';
+
+      const outgoing = await tx.group_member.updateMany({
+        where: {
+          group_id: groupId,
+          user_id: currentLeaderId,
+          status: 'ACTIVE',
+          is_leader: true,
+        },
+        data: { is_leader: false },
+      });
+      if (outgoing.count !== 1) return 'LEADER_CHANGED';
+
+      const incoming = await tx.group_member.updateMany({
+        where: {
+          id: newLeader.id,
+          group_id: groupId,
+          user_id: newLeaderId,
+          status: 'ACTIVE',
+          is_leader: false,
+        },
+        data: { is_leader: true },
+      });
+      if (incoming.count !== 1) throw new GroupLeaderTransferConflictError();
+
+      return 'TRANSFERRED';
+    });
+  }
+
   async listActiveMembers(groupId: string): Promise<ActiveMember[]> {
     const rows = await this.prisma.group_member.findMany({
       where: { group_id: groupId, status: 'ACTIVE' },
@@ -109,5 +175,130 @@ export class PrismaGroupRepository implements IGroupRepository {
       select: { start_date: true, end_date: true },
     });
     return project && { startDate: project.start_date, endDate: project.end_date };
+  }
+
+  async setGroupingLock(
+    projectId: string,
+    actorId: string,
+    locked: boolean,
+  ): Promise<GroupingLockResult> {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { status: true, project_instructor: { where: { user_id: actorId } } },
+    });
+    if (!project) return 'NOT_FOUND';
+    if (project.project_instructor.length === 0) return 'FORBIDDEN';
+    if (project.status === 'CLOSED') return 'PROJECT_CLOSED';
+    await this.prisma.project.update({
+      where: { id: projectId },
+      data: { grouping_locked: locked },
+    });
+    return 'UPDATED';
+  }
+
+  async assignStudent(
+    projectId: string,
+    actorId: string,
+    userId: string,
+    targetGroupId: string,
+  ): Promise<StudentAssignmentResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const project = await tx.project.findUnique({
+        where: { id: projectId },
+        select: {
+          status: true,
+          project_instructor: { where: { user_id: actorId } },
+          project_member: { where: { user_id: userId } },
+        },
+      });
+      if (!project) return 'NOT_FOUND';
+      if (project.project_instructor.length === 0) return 'FORBIDDEN';
+      if (project.status === 'CLOSED') return 'PROJECT_CLOSED';
+      if (project.project_member.length === 0) return 'NOT_FOUND';
+
+      const target = await tx.student_group.findUnique({
+        where: { id: targetGroupId },
+        select: { id: true, project_id: true },
+      });
+      if (!target) return 'NOT_FOUND';
+      if (target.project_id !== projectId) return 'CROSS_PROJECT';
+
+      const source = await tx.group_member.findFirst({
+        where: {
+          user_id: userId,
+          status: 'ACTIVE',
+          student_group: { project_id: projectId },
+        },
+        select: { id: true, group_id: true, is_leader: true },
+      });
+      if (source?.group_id === targetGroupId) return 'SAME_GROUP';
+      if (source?.is_leader) return 'LEADER_TRANSFER_REQUIRED';
+
+      const now = new Date();
+      if (source) {
+        await tx.group_member.update({
+          where: { id: source.id },
+          data: { status: 'LEFT', left_at: now, is_leader: false, is_free_rider: false },
+        });
+
+        const sourceLeader = await tx.group_member.findFirst({
+          where: { group_id: source.group_id, status: 'ACTIVE', is_leader: true },
+          select: { id: true },
+        });
+        if (sourceLeader) {
+          await tx.task.updateMany({
+            where: {
+              assignee_member_id: source.id,
+              status: { in: ['TODO', 'IN_PROGRESS', 'IN_REVIEW'] },
+            },
+            data: { assignee_member_id: sourceLeader.id, status: 'TODO' },
+          });
+        }
+      }
+
+      await tx.group_member.create({
+        data: {
+          group_id: targetGroupId,
+          user_id: userId,
+          is_leader: false,
+          status: 'ACTIVE',
+          joined_at: now,
+        },
+      });
+      return 'ASSIGNED';
+    });
+  }
+
+  async leaveGroup(groupId: string, actorId: string): Promise<LeaveGroupResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const member = await tx.group_member.findFirst({
+        where: { group_id: groupId, user_id: actorId, status: 'ACTIVE' },
+        include: { student_group: { include: { project: true } } },
+      });
+      if (!member) return 'NOT_MEMBER';
+      if (member.student_group.project.status === 'CLOSED') return 'PROJECT_CLOSED';
+      if (member.student_group.project.grouping_locked) return 'GROUPING_LOCKED';
+      if (member.is_leader) return 'FORBIDDEN';
+
+      const now = new Date();
+      await tx.group_member.update({
+        where: { id: member.id },
+        data: { status: 'LEFT', left_at: now, is_free_rider: false },
+      });
+      const leader = await tx.group_member.findFirst({
+        where: { group_id: groupId, status: 'ACTIVE', is_leader: true },
+        select: { id: true },
+      });
+      if (leader) {
+        await tx.task.updateMany({
+          where: {
+            assignee_member_id: member.id,
+            status: { in: ['TODO', 'IN_PROGRESS', 'IN_REVIEW'] },
+          },
+          data: { assignee_member_id: leader.id, status: 'TODO' },
+        });
+      }
+      return 'LEFT';
+    });
   }
 }
