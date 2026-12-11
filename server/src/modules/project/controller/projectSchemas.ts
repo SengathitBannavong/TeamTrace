@@ -58,3 +58,7 @@ export const joinProjectBody = z.strictObject({
   joinCode: z.string().trim().min(1),
   acceptDataNotice: z.literal(true),
 });
+
+export const deleteProjectBody = z.strictObject({
+  confirmationName: z.string().min(1).max(200),
+});

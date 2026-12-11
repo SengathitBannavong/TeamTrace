@@ -21,6 +21,8 @@ export interface IProjectRepository {
   /** @returns false when the user is already a member */
   addMember(projectId: string, userId: string): Promise<boolean>;
   updateAnalysisSettings(projectId: string, change: AnalysisSettingsChange): Promise<ProjectDetail>;
+  closeProject(projectId: string): Promise<ProjectDetail>;
+  deleteProject(projectId: string): Promise<boolean>;
   findConfig(projectId: string): Promise<ProjectConfig | null>;
 }
 
@@ -165,6 +167,22 @@ export class PrismaProjectRepository implements IProjectRepository {
       });
     });
     return toDetail(row);
+  }
+
+  async closeProject(projectId: string): Promise<ProjectDetail> {
+    const row = await this.prisma.project.update({
+      where: { id: projectId },
+      data: { status: 'CLOSED', grouping_locked: true },
+      include: WITH_WEIGHTS,
+    });
+    return toDetail(row);
+  }
+
+  async deleteProject(projectId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.project.deleteMany({ where: { id: projectId } });
+      return deleted.count === 1;
+    });
   }
 
   async findConfig(projectId: string): Promise<ProjectConfig | null> {

@@ -38,6 +38,8 @@ export interface IProjectService {
   addInstructor(actorId: string, projectId: string, email: string): Promise<CoInstructor>;
   removeInstructor(actorId: string, projectId: string, userId: string): Promise<void>;
   getConfig(projectId: string): Promise<ProjectConfig>;
+  closeProject(instructorId: string, projectId: string): Promise<ProjectDetail>;
+  deleteProject(instructorId: string, projectId: string, confirmationName: string): Promise<void>;
 }
 
 // spec/07-api.md → Errors: a Project the caller may not know about is reported as missing.
@@ -136,5 +138,46 @@ export class ProjectService implements IProjectService {
     const config = await this.projects.findConfig(projectId);
     if (!config) throw projectNotFound();
     return config;
+  }
+
+  async closeProject(instructorId: string, projectId: string): Promise<ProjectDetail> {
+    const project = await this.projects.findById(projectId);
+    if (!project) throw projectNotFound();
+    if (!(await this.projects.isInstructor(projectId, instructorId))) {
+      throw new AppError('FORBIDDEN', 'Only an Instructor of this Project can close it');
+    }
+    if (project.status === 'CLOSED') {
+      throw new AppError('CONFLICT', 'The Project is already closed', {
+        reason: 'PROJECT_ALREADY_CLOSED',
+      });
+    }
+    return this.projects.closeProject(projectId);
+  }
+
+  async deleteProject(
+    instructorId: string,
+    projectId: string,
+    confirmationName: string,
+  ): Promise<void> {
+    const project = await this.projects.findById(projectId);
+    if (!project) throw projectNotFound();
+    if (!(await this.projects.isInstructor(projectId, instructorId))) {
+      throw new AppError('FORBIDDEN', 'Only an Instructor of this Project can delete it');
+    }
+    if (confirmationName !== project.name) {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        'The confirmation name must exactly match the Project name',
+        {
+          fields: [
+            {
+              path: ['confirmationName'],
+              message: 'Confirmation name must exactly match the Project name',
+            },
+          ],
+        },
+      );
+    }
+    if (!(await this.projects.deleteProject(projectId))) throw projectNotFound();
   }
 }

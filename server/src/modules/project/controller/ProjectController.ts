@@ -8,6 +8,7 @@ import {
   joinProjectBody,
   projectIdParam,
   updateProjectBody,
+  deleteProjectBody,
 } from './projectSchemas.js';
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
@@ -60,6 +61,24 @@ export function projectRouter(
       updateProjectBody.parse(req.body),
     );
     res.json({ project: toJson(project) });
+  });
+
+  router.post(
+    '/projects/:projectId/close',
+    signedIn,
+    requireRole('INSTRUCTOR'),
+    async (req, res) => {
+      const { projectId } = projectIdParam.parse(req.params);
+      const project = await service.closeProject(sessionUser(res).id, projectId);
+      res.json({ project: toJson(project) });
+    },
+  );
+
+  router.delete('/projects/:projectId', signedIn, requireRole('INSTRUCTOR'), async (req, res) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    const { confirmationName } = deleteProjectBody.parse(req.body);
+    await service.deleteProject(sessionUser(res).id, projectId, confirmationName);
+    res.status(204).end();
   });
 
   return router;
