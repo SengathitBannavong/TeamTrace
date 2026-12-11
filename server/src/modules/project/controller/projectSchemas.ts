@@ -53,6 +53,10 @@ export const updateProjectBody = z
 
 export const projectIdParam = z.object({ projectId: z.uuid() });
 
+export const groupIdParam = z.object({ groupId: z.uuid() });
+
+export const transferLeaderBody = z.strictObject({ newLeaderId: z.uuid() });
+
 // FR40: the Student must accept the data notice; the server records it, so it checks it too.
 export const joinProjectBody = z.strictObject({
   joinCode: z.string().trim().min(1),
