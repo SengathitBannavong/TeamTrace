@@ -21,6 +21,18 @@ export interface IGroupService {
   transferLeader(groupId: string, actorId: string, newLeaderId: string): Promise<void>;
   listActiveMembers(groupId: string): Promise<ActiveMember[]>;
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
+  setGroupingLock(
+    projectId: string,
+    actorId: string,
+    locked: boolean,
+  ): Promise<{ groupingLocked: boolean }>;
+  assignStudent(
+    projectId: string,
+    actorId: string,
+    userId: string,
+    targetGroupId: string,
+  ): Promise<{ projectId: string; userId: string; targetGroupId: string }>;
+  leaveGroup(groupId: string, actorId: string): Promise<{ groupId: string; userId: string }>;
 }
 
 const conflict = (message: string, reason: string) => new AppError('CONFLICT', message, { reason });
@@ -99,5 +111,73 @@ export class GroupService implements IGroupService {
       }
       throw err;
     }
+  }
+
+  async setGroupingLock(
+    projectId: string,
+    actorId: string,
+    locked: boolean,
+  ): Promise<{ groupingLocked: boolean }> {
+    const result = await this.groups.setGroupingLock(projectId, actorId, locked);
+    if (result === 'NOT_FOUND') throw new AppError('NOT_FOUND', 'Project not found');
+    if (result === 'FORBIDDEN') {
+      throw new AppError('FORBIDDEN', 'Only an Instructor of this Project can change grouping');
+    }
+    if (result === 'PROJECT_CLOSED') {
+      throw conflict('The Project is closed', 'PROJECT_CLOSED');
+    }
+    return { groupingLocked: locked };
+  }
+
+  async assignStudent(
+    projectId: string,
+    actorId: string,
+    userId: string,
+    targetGroupId: string,
+  ): Promise<{ projectId: string; userId: string; targetGroupId: string }> {
+    const result = await this.groups.assignStudent(projectId, actorId, userId, targetGroupId);
+    if (result === 'NOT_FOUND')
+      throw new AppError('NOT_FOUND', 'Student or target Group not found');
+    if (result === 'FORBIDDEN') {
+      throw new AppError('FORBIDDEN', 'Only an Instructor of this Project can assign Students');
+    }
+    if (result === 'PROJECT_CLOSED') {
+      throw conflict('The Project is closed', 'PROJECT_CLOSED');
+    }
+    if (result === 'CROSS_PROJECT') {
+      throw conflict('The target Group belongs to another Project', 'CROSS_PROJECT');
+    }
+    if (result === 'SAME_GROUP') {
+      throw conflict('The Student is already in this Group', 'SAME_GROUP');
+    }
+    if (result === 'ALREADY_IN_GROUP') {
+      throw conflict('The Student is already in a Group of this Project', 'ALREADY_IN_GROUP');
+    }
+    if (result === 'LEADER_TRANSFER_REQUIRED') {
+      throw conflict(
+        'Transfer the outgoing Group Leader position before moving this Student',
+        'LEADER_TRANSFER_REQUIRED',
+      );
+    }
+    return { projectId, userId, targetGroupId };
+  }
+
+  async leaveGroup(groupId: string, actorId: string): Promise<{ groupId: string; userId: string }> {
+    const result = await this.groups.leaveGroup(groupId, actorId);
+    if (result === 'NOT_MEMBER')
+      throw new AppError('NOT_FOUND', 'Active Group membership not found');
+    if (result === 'PROJECT_CLOSED') {
+      throw conflict('The Project is closed', 'PROJECT_CLOSED');
+    }
+    if (result === 'GROUPING_LOCKED') {
+      throw conflict('Grouping is locked', 'GROUPING_LOCKED');
+    }
+    if (result === 'FORBIDDEN') {
+      throw conflict(
+        'The Group Leader must transfer leadership before leaving',
+        'LEADER_TRANSFER_REQUIRED',
+      );
+    }
+    return { groupId, userId: actorId };
   }
 }

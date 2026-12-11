@@ -7,6 +7,9 @@ import {
   type GroupAccess,
   type GroupingState,
   type ProjectPeriod,
+  type GroupingLockResult,
+  type StudentAssignmentResult,
+  type LeaveGroupResult,
 } from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
@@ -42,7 +45,12 @@ export class InMemoryGroupRepository implements IGroupRepository {
     const group = this.groups.find((g) => g.id === groupId);
     const project = this.projects.find((p) => p.id === group?.projectId);
     if (!group || !project) return null;
-    const base = { groupId, projectId: project.id, projectStatus: project.status };
+    const base = {
+      groupId,
+      projectId: project.id,
+      projectStatus: project.status,
+      groupingLocked: project.groupingLocked,
+    };
     const member = this.members.find(
       (m) => m.groupId === groupId && m.userId === userId && m.active,
     );
@@ -99,6 +107,69 @@ export class InMemoryGroupRepository implements IGroupRepository {
 
   async findProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {
     return this.projects.find((p) => p.id === projectId)?.period ?? null;
+  }
+
+  async setGroupingLock(
+    projectId: string,
+    actorId: string,
+    locked: boolean,
+  ): Promise<GroupingLockResult> {
+    const project = this.projects.find((p) => p.id === projectId);
+    if (!project) return 'NOT_FOUND';
+    if (!project.instructorIds?.includes(actorId)) return 'FORBIDDEN';
+    if (project.status === 'CLOSED') return 'PROJECT_CLOSED';
+    project.groupingLocked = locked;
+    return 'UPDATED';
+  }
+
+  async assignStudent(
+    projectId: string,
+    actorId: string,
+    userId: string,
+    targetGroupId: string,
+  ): Promise<StudentAssignmentResult> {
+    const project = this.projects.find((p) => p.id === projectId);
+    if (!project) return 'NOT_FOUND';
+    if (!project.instructorIds?.includes(actorId)) return 'FORBIDDEN';
+    if (project.status === 'CLOSED') return 'PROJECT_CLOSED';
+    if (!project.memberIds.includes(userId)) return 'NOT_FOUND';
+
+    const target = this.groups.find((g) => g.id === targetGroupId);
+    if (!target) return 'NOT_FOUND';
+    if (target.projectId !== projectId) return 'CROSS_PROJECT';
+
+    const source = this.members.find(
+      (m) =>
+        m.active &&
+        m.userId === userId &&
+        this.groups.some((g) => g.id === m.groupId && g.projectId === projectId),
+    );
+    if (source?.groupId === targetGroupId) return 'SAME_GROUP';
+    if (source?.isLeader) return 'LEADER_TRANSFER_REQUIRED';
+    if (source) source.active = false;
+
+    this.members.push({
+      groupId: targetGroupId,
+      userId,
+      isLeader: false,
+      active: true,
+    });
+    return 'ASSIGNED';
+  }
+
+  async leaveGroup(groupId: string, actorId: string): Promise<LeaveGroupResult> {
+    const member = this.members.find(
+      (m) => m.groupId === groupId && m.userId === actorId && m.active,
+    );
+    if (!member) return 'NOT_MEMBER';
+    const project = this.projects.find(
+      (p) => p.id === this.groups.find((g) => g.id === groupId)?.projectId,
+    );
+    if (project?.status === 'CLOSED') return 'PROJECT_CLOSED';
+    if (project?.groupingLocked) return 'GROUPING_LOCKED';
+    if (member.isLeader) return 'FORBIDDEN';
+    member.active = false;
+    return 'LEFT';
   }
 
   addProject(

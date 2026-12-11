@@ -9,6 +9,7 @@ export type GroupAccess = {
   groupId: string;
   projectId: string;
   projectStatus: GroupingState['status'];
+  groupingLocked: boolean;
   role: GroupRole;
 };
 
@@ -29,6 +30,21 @@ export type CreatedGroup = {
 };
 
 export type GroupLeaderTransferResult = 'TRANSFERRED' | 'NOT_MEMBER' | 'LEADER_CHANGED';
+
+export type GroupingLockResult = 'UPDATED' | 'NOT_FOUND' | 'FORBIDDEN' | 'PROJECT_CLOSED';
+
+export type StudentAssignmentResult =
+  | 'ASSIGNED'
+  | 'NOT_FOUND'
+  | 'FORBIDDEN'
+  | 'PROJECT_CLOSED'
+  | 'CROSS_PROJECT'
+  | 'SAME_GROUP'
+  | 'ALREADY_IN_GROUP'
+  | 'LEADER_TRANSFER_REQUIRED';
+
+export type LeaveGroupResult =
+  'LEFT' | 'NOT_MEMBER' | 'FORBIDDEN' | 'GROUPING_LOCKED' | 'PROJECT_CLOSED';
 
 export class AlreadyInGroupError extends Error {
   constructor() {
