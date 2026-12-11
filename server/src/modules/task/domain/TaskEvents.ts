@@ -22,3 +22,15 @@ export class TaskSubmittedEvent implements DomainEvent {
     readonly confirmerUserIds: string[],
   ) {}
 }
+
+export class TaskReturnedEvent implements DomainEvent {
+  readonly type = 'task.returned';
+
+  constructor(
+    readonly taskId: string,
+    readonly groupId: string,
+    readonly title: string,
+    readonly assigneeUserId: string,
+    readonly reason: string,
+  ) {}
+}

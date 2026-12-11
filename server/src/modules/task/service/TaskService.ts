@@ -7,7 +7,7 @@ import type {
   IGroupService,
 } from '../../project/service/GroupService.js';
 import type { ComplexityPoints, Task } from '../domain/Task.js';
-import { TaskAssignedEvent, TaskSubmittedEvent } from '../domain/TaskEvents.js';
+import { TaskAssignedEvent, TaskReturnedEvent, TaskSubmittedEvent } from '../domain/TaskEvents.js';
 import { isComplexityPoints, isWithinProjectPeriod } from '../domain/TaskRules.js';
 import { ALLOWED, type TaskAction } from '../domain/TaskTransitions.js';
 import type { ITaskRepository } from '../repository/TaskRepository.js';
@@ -33,6 +33,8 @@ export interface ITaskService {
   createTask(groupId: string, actorId: string, draft: TaskDraft): Promise<Task>;
   startTask(taskId: string, actorId: string): Promise<Task>;
   submitForReview(taskId: string, actorId: string): Promise<Task>;
+  confirmDone(taskId: string, actorId: string): Promise<Task>;
+  returnTask(taskId: string, actorId: string, reason: string): Promise<Task>;
 }
 
 type TaskGroups = Pick<IGroupService, 'getGroupAccess' | 'listActiveMembers' | 'getProjectPeriod'>;
@@ -47,7 +49,7 @@ const invalid = (field: string, message: string) =>
   new AppError('VALIDATION_ERROR', message, { fields: [{ path: [field], message }] });
 
 // BR-10: the Group Leader confirms, or the other members when the assignee is the Leader.
-function confirmersOf(assigneeUserId: string, members: ActiveMember[]): string[] {
+function confirmersOf(assigneeUserId: string | null, members: ActiveMember[]): string[] {
   const leader = members.find((m) => m.isLeader);
   if (leader && leader.userId !== assigneeUserId) return [leader.userId];
   return members.filter((m) => m.userId !== assigneeUserId).map((m) => m.userId);
@@ -106,11 +108,41 @@ export class TaskService implements ITaskService {
     return task;
   }
 
+  confirmDone(taskId: string, actorId: string): Promise<Task> {
+    return this.review(taskId, actorId, 'confirm', null);
+  }
+
+  async returnTask(taskId: string, actorId: string, reason: string): Promise<Task> {
+    const task = await this.review(taskId, actorId, 'return', reason);
+    if (task.assignee) {
+      this.events.publish(
+        new TaskReturnedEvent(task.id, task.groupId, task.title, task.assignee.userId, reason),
+      );
+    }
+    return task;
+  }
+
   // BR-10: only the assignee moves a Task up to In Review.
   private async moveOwnTask(taskId: string, actorId: string, action: TaskAction): Promise<Task> {
-    const task = await this.loadTask(taskId, actorId, true);
+    const { task } = await this.loadTask(taskId, actorId, true);
     if (task.assignee?.userId !== actorId) throw forbidden();
     return this.transition(task, actorId, action, null);
+  }
+
+  // BR-10: the Leader, or another member when the assignee is the Leader; never the assignee.
+  private async review(
+    taskId: string,
+    actorId: string,
+    action: TaskAction,
+    reason: string | null,
+  ): Promise<Task> {
+    const { task } = await this.loadTask(taskId, actorId, true);
+    const members = await this.groups.listActiveMembers(task.groupId);
+    const assigneeUserId = task.assignee?.userId ?? null;
+    if (assigneeUserId === actorId || !confirmersOf(assigneeUserId, members).includes(actorId)) {
+      throw forbidden();
+    }
+    return this.transition(task, actorId, action, reason);
   }
 
   private async transition(
@@ -139,12 +171,16 @@ export class TaskService implements ITaskService {
     return moved;
   }
 
-  private async loadTask(taskId: string, actorId: string, writes: boolean): Promise<Task> {
+  private async loadTask(
+    taskId: string,
+    actorId: string,
+    writes: boolean,
+  ): Promise<{ task: Task; access: GroupAccess }> {
     const task = await this.tasks.findById(taskId);
     const access = task && (await this.groups.getGroupAccess(task.groupId, actorId));
     if (!task || !access) throw new AppError('NOT_FOUND', 'Task not found');
     if (writes && access.projectStatus === 'CLOSED') throw projectClosed();
-    return task;
+    return { task, access };
   }
 
   // BR-09: Complexity Points, deadline inside the Project period, assignee an active member.
