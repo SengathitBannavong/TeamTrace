@@ -11,6 +11,8 @@ import { authRouter } from './modules/identity/controller/AuthController.js';
 import { userRouter } from './modules/identity/controller/UserController.js';
 import type { IAuthService } from './modules/identity/service/AuthService.js';
 import type { IUserService } from './modules/identity/service/UserService.js';
+import { groupJoinRouter } from './modules/project/controller/GroupJoinController.js';
+import type { IGroupJoinService } from './modules/project/service/GroupJoinService.js';
 import { groupManagementRouter } from './modules/project/controller/GroupManagementController.js';
 import type { IGroupService } from './modules/project/service/GroupService.js';
 import { projectRouter } from './modules/project/controller/ProjectController.js';
@@ -20,6 +22,7 @@ export type AppServices = {
   health: IHealthService;
   auth: IAuthService;
   users: IUserService;
+  groupJoin?: IGroupJoinService;
   groupManagement?: IGroupService;
   projects?: IProjectService;
   git?: IGitRepositoryService;
@@ -36,6 +39,7 @@ export function createApp(services: AppServices) {
   api.use(healthRouter(services.health));
   api.use(authRouter(services.auth));
   api.use(userRouter(services.users, services.auth));
+  if (services.groupJoin) api.use(groupJoinRouter(services.groupJoin, services.auth));
   if (services.groupManagement) {
     api.use(groupManagementRouter(services.groupManagement, services.auth));
   }
