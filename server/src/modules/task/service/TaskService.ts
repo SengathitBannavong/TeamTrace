@@ -41,6 +41,7 @@ export interface ITaskService {
   createTask(groupId: string, actorId: string, draft: TaskDraft): Promise<Task>;
   getTask(taskId: string, actorId: string): Promise<TaskDetail>;
   updateTask(taskId: string, actorId: string, patch: Partial<TaskDraft>): Promise<Task>;
+  deleteTask(taskId: string, actorId: string): Promise<void>;
   startTask(taskId: string, actorId: string): Promise<Task>;
   submitForReview(taskId: string, actorId: string): Promise<Task>;
   confirmDone(taskId: string, actorId: string): Promise<Task>;
@@ -137,6 +138,12 @@ export class TaskService implements ITaskService {
       );
     }
     return updated;
+  }
+
+  async deleteTask(taskId: string, actorId: string): Promise<void> {
+    const { task, access } = await this.loadTask(taskId, actorId, true);
+    if (access.role !== 'LEADER') throw forbidden();
+    if (task.status === 'DONE' || !(await this.tasks.delete(taskId))) throw taskDone();
   }
 
   startTask(taskId: string, actorId: string): Promise<Task> {

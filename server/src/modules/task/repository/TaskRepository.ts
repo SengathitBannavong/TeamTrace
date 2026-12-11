@@ -34,6 +34,8 @@ export interface ITaskRepository {
   /** @returns null when the Task is gone or became DONE meanwhile (BR-11) */
   update(edit: TaskEdit): Promise<Task | null>;
   historyOf(taskId: string): Promise<TaskHistoryEntry[]>;
+  /** @returns false when the Task is gone or became DONE meanwhile (BR-11) */
+  delete(taskId: string): Promise<boolean>;
   snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]>;
 }
 
@@ -183,6 +185,17 @@ export class PrismaTaskRepository implements ITaskRepository {
         },
       });
       return toTask(row);
+    });
+  }
+
+  delete(taskId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const [current] = await tx.$queryRaw<{ status: string }[]>`
+        SELECT status FROM task WHERE id = ${taskId}::uuid FOR UPDATE`;
+      if (!current || current.status === 'DONE') return false;
+      // The status log and comments go with it (ON DELETE CASCADE), so the analysis never sees it.
+      await tx.task.delete({ where: { id: taskId } });
+      return true;
     });
   }
 

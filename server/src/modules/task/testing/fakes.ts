@@ -80,6 +80,16 @@ export class InMemoryTaskRepository implements ITaskRepository {
     return this.toTask(row);
   }
 
+  async delete(taskId: string): Promise<boolean> {
+    const index = this.rows.findIndex((r) => r.id === taskId);
+    if (index < 0 || this.rows[index].status === 'DONE') return false;
+    this.rows.splice(index, 1);
+    for (let i = this.logs.length - 1; i >= 0; i--) {
+      if (this.logs[i].taskId === taskId) this.logs.splice(i, 1);
+    }
+    return true;
+  }
+
   async historyOf(taskId: string): Promise<TaskHistoryEntry[]> {
     return this.logs
       .filter((l) => l.taskId === taskId)
