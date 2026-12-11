@@ -16,6 +16,9 @@ const createBody = z.strictObject({
   assigneeMemberId: z.uuid(),
 });
 
+// spec/07-api.md → POST /tasks/:taskId/return
+const returnBody = z.strictObject({ reason: z.string().trim().min(5).max(500) });
+
 const toJson = (task: Task) => ({
   ...task,
   deadline: task.deadline.toISOString(),
@@ -52,6 +55,17 @@ export function taskRouter(service: ITaskService, auth: Pick<IAuthService, 'veri
   router.post('/tasks/:taskId/submit', signedIn, async (req, res) => {
     const { taskId } = taskParam.parse(req.params);
     res.json({ task: toJson(await service.submitForReview(taskId, sessionUser(res).id)) });
+  });
+
+  router.post('/tasks/:taskId/confirm', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    res.json({ task: toJson(await service.confirmDone(taskId, sessionUser(res).id)) });
+  });
+
+  router.post('/tasks/:taskId/return', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    const { reason } = returnBody.parse(req.body);
+    res.json({ task: toJson(await service.returnTask(taskId, sessionUser(res).id, reason)) });
   });
 
   return router;
