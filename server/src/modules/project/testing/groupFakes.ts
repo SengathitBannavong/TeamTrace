@@ -1,5 +1,6 @@
 import {
   AlreadyInGroupError,
+  type GroupLeaderTransferResult,
   GroupNameTakenError,
   type ActiveMember,
   type CreatedGroup,
@@ -63,6 +64,26 @@ export class InMemoryGroupRepository implements IGroupRepository {
     this.groups.push(group);
     this.members.push({ groupId: group.id, userId: leaderId, isLeader: true, active: true });
     return { ...group, leaderId };
+  }
+
+  async transferLeader(
+    groupId: string,
+    currentLeaderId: string,
+    newLeaderId: string,
+  ): Promise<GroupLeaderTransferResult> {
+    const outgoing = this.members.find(
+      (m) => m.groupId === groupId && m.userId === currentLeaderId && m.active && m.isLeader,
+    );
+    if (!outgoing) return 'LEADER_CHANGED';
+
+    const incoming = this.members.find(
+      (m) => m.groupId === groupId && m.userId === newLeaderId && m.active && !m.isLeader,
+    );
+    if (!incoming) return 'NOT_MEMBER';
+
+    outgoing.isLeader = false;
+    incoming.isLeader = true;
+    return 'TRANSFERRED';
   }
 
   async listActiveMembers(groupId: string): Promise<ActiveMember[]> {
