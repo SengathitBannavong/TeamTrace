@@ -34,7 +34,7 @@ export type TaskDraft = {
   assigneeMemberId: string;
 };
 
-export type TaskAction = 'start' | 'submit';
+export type TaskAction = 'start' | 'submit' | 'confirm' | 'return';
 
 export const taskApi = {
   board: (groupId: string) => api<TaskBoard>(`/groups/${groupId}/tasks`),
@@ -43,6 +43,9 @@ export const taskApi = {
       method: 'POST',
       body: JSON.stringify(draft),
     }),
-  move: (taskId: string, action: TaskAction) =>
-    api<{ task: Task }>(`/tasks/${taskId}/${action}`, { method: 'POST' }),
+  move: (taskId: string, action: TaskAction, reason?: string) =>
+    api<{ task: Task }>(`/tasks/${taskId}/${action}`, {
+      method: 'POST',
+      body: reason === undefined ? undefined : JSON.stringify({ reason }),
+    }),
 };

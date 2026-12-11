@@ -33,19 +33,40 @@ export const deadlineFromDay = (day: string): string => `${day}T23:59:59+07:00`;
 export const ACTION_LABEL: Record<TaskAction, string> = {
   start: 'Bắt đầu',
   submit: 'Gửi duyệt',
+  confirm: 'Xác nhận Done',
+  return: 'Trả lại',
 };
 
 export const ACTION_DONE: Record<TaskAction, string> = {
   start: 'Đã chuyển Task sang In Progress.',
   submit: 'Đã gửi Task để duyệt.',
+  confirm: 'Đã xác nhận Task Done.',
+  return: 'Đã trả lại Task cho người thực hiện.',
+};
+
+// spec/07-api.md → POST /tasks/:taskId/return
+export const RETURN_REASON = { min: 5, max: 500 };
+
+export const isValidReturnReason = (reason: string): boolean => {
+  const length = reason.trim().length;
+  return length >= RETURN_REASON.min && length <= RETURN_REASON.max;
 };
 
 // Which buttons to show; the server still checks every action (BR-10).
-export function actionsFor(task: Task, viewer: TaskBoard['viewer']): TaskAction[] {
-  const isAssignee = viewer.memberId !== null && task.assignee?.memberId === viewer.memberId;
+export function actionsFor(
+  task: Task,
+  { viewer, members }: Pick<TaskBoard, 'viewer' | 'members'>,
+): TaskAction[] {
+  if (viewer.memberId === null) return [];
+  const isAssignee = task.assignee?.memberId === viewer.memberId;
   if (isAssignee && task.status === 'TODO') return ['start'];
   if (isAssignee && task.status === 'IN_PROGRESS') return ['submit'];
-  return [];
+  if (isAssignee || task.status !== 'IN_REVIEW') return [];
+  const assigneeIsLeader = members.some(
+    (m) => m.isLeader && m.memberId === task.assignee?.memberId,
+  );
+  const confirmer = viewer.role === 'LEADER' || (viewer.role === 'MEMBER' && assigneeIsLeader);
+  return confirmer ? ['confirm', 'return'] : [];
 }
 
 export type TaskForm = {

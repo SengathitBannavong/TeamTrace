@@ -4,6 +4,7 @@ import type { Task } from '@/api/task';
 import {
   actionsFor,
   deadlineFromDay,
+  isValidReturnReason,
   explainTaskError,
   isOverdue,
   taskCode,
@@ -106,9 +107,21 @@ describe('board helpers', () => {
 });
 
 describe('actionsFor', () => {
-  const assignee = { role: 'MEMBER' as const, memberId: 'm1' };
-  const leader = { role: 'LEADER' as const, memberId: 'm0' };
-  const instructor = { role: 'INSTRUCTOR' as const, memberId: null };
+  const members = [
+    { memberId: 'm0', userId: 'u0', name: 'Leader', isLeader: true },
+    { memberId: 'm1', userId: 'u1', name: 'Mai', isLeader: false },
+    { memberId: 'm2', userId: 'u2', name: 'Nam', isLeader: false },
+  ];
+  const as = (role: 'LEADER' | 'MEMBER' | 'INSTRUCTOR', memberId: string | null) => ({
+    viewer: { role, memberId },
+    members,
+  });
+  const assignee = as('MEMBER', 'm1');
+  const leader = as('LEADER', 'm0');
+  const otherMember = as('MEMBER', 'm2');
+  const instructor = as('INSTRUCTOR', null);
+  const leadersTask = (status: Task['status']) =>
+    task({ status, assignee: { memberId: 'm0', userId: 'u0', name: 'Leader' } });
 
   it('shows Start on To Do and Submit on In Progress to the assignee only', () => {
     expect(actionsFor(task({ status: 'TODO' }), assignee)).toEqual(['start']);
@@ -117,9 +130,35 @@ describe('actionsFor', () => {
     expect(actionsFor(task({ status: 'DONE' }), assignee)).toEqual([]);
   });
 
-  it('shows nothing to someone who is not the assignee', () => {
+  it('shows nothing to someone who is not the assignee before review', () => {
     expect(actionsFor(task({ status: 'TODO' }), leader)).toEqual([]);
-    expect(actionsFor(task({ status: 'TODO' }), instructor)).toEqual([]);
+    expect(actionsFor(task({ status: 'IN_PROGRESS' }), otherMember)).toEqual([]);
+  });
+
+  it('shows Confirm and Return on a Task in review to the Leader', () => {
+    expect(actionsFor(task({ status: 'IN_REVIEW' }), leader)).toEqual(['confirm', 'return']);
+    expect(actionsFor(task({ status: 'IN_REVIEW' }), otherMember)).toEqual([]);
+    expect(actionsFor(task({ status: 'DONE' }), leader)).toEqual([]);
+  });
+
+  it("shows Confirm and Return on the Leader's own Task to the other members, not the Leader", () => {
+    expect(actionsFor(leadersTask('IN_REVIEW'), otherMember)).toEqual(['confirm', 'return']);
+    expect(actionsFor(leadersTask('IN_REVIEW'), leader)).toEqual([]);
+  });
+
+  it('never shows buttons to an Instructor', () => {
+    for (const status of ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'] as const) {
+      expect(actionsFor(task({ status }), instructor)).toEqual([]);
+      expect(actionsFor(leadersTask(status), instructor)).toEqual([]);
+    }
+  });
+
+  it('needs a return reason of 5 to 500 characters', () => {
+    expect(isValidReturnReason('abcd')).toBe(false);
+    expect(isValidReturnReason('  abcd  ')).toBe(false);
+    expect(isValidReturnReason('abcde')).toBe(true);
+    expect(isValidReturnReason('x'.repeat(500))).toBe(true);
+    expect(isValidReturnReason('x'.repeat(501))).toBe(false);
   });
 
   it('explains a transition someone else already made', () => {

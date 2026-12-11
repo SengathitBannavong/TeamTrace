@@ -17,6 +17,7 @@ import {
   taskCode,
   tasksByStatus,
 } from '@/lib/task';
+import { ReturnTaskDialog } from './ReturnTaskDialog';
 import { TaskFormDialog } from './TaskFormDialog';
 
 type Load =
@@ -27,6 +28,7 @@ export function TaskBoardPage() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [creating, setCreating] = useState(false);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [returning, setReturning] = useState<Task | null>(null);
 
   const refresh = useCallback(
     () =>
@@ -68,11 +70,12 @@ export function TaskBoardPage() {
   }
 
   // The card moves column because the Task is replaced by the one the server returns.
-  async function move(task: Task, action: TaskAction) {
+  async function move(task: Task, action: TaskAction, reason?: string) {
     setBusyTaskId(task.id);
     try {
-      const { task: moved } = await taskApi.move(task.id, action);
+      const { task: moved } = await taskApi.move(task.id, action, reason);
       updateTasks((tasks) => tasks.map((t) => (t.id === moved.id ? moved : t)));
+      setReturning(null);
       toast.success(ACTION_DONE[action]);
     } catch (err) {
       toast.error(explainTaskError(err));
@@ -82,7 +85,7 @@ export function TaskBoardPage() {
   }
 
   const actionsOf = (task: Task) => {
-    const actions = actionsFor(task, board.viewer);
+    const actions = actionsFor(task, board);
     if (actions.length === 0) return undefined;
     return (
       <div className="flex flex-wrap gap-2 pt-1">
@@ -90,9 +93,9 @@ export function TaskBoardPage() {
           <Button
             key={action}
             size="sm"
-            variant={action === 'start' ? 'outline' : 'primary'}
+            variant={action === 'start' || action === 'return' ? 'outline' : 'primary'}
             disabled={busyTaskId === task.id}
-            onClick={() => void move(task, action)}
+            onClick={() => (action === 'return' ? setReturning(task) : void move(task, action))}
           >
             {ACTION_LABEL[action]}
           </Button>
@@ -119,6 +122,12 @@ export function TaskBoardPage() {
         />
       )}
       <KanbanBoard tasks={board.tasks} actionsOf={actionsOf} />
+      <ReturnTaskDialog
+        taskTitle={returning?.title ?? null}
+        busy={busyTaskId !== null && busyTaskId === returning?.id}
+        onOpenChange={(open) => !open && setReturning(null)}
+        onSubmit={(reason) => returning && void move(returning, 'return', reason)}
+      />
       <TaskFormDialog
         open={creating}
         onOpenChange={setCreating}
