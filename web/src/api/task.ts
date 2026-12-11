@@ -59,6 +59,7 @@ export const taskApi = {
   get: (taskId: string) => api<{ task: Task; history: TaskHistoryEntry[] }>(`/tasks/${taskId}`),
   update: (taskId: string, patch: Partial<TaskDraft>) =>
     api<{ task: Task }>(`/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  remove: (taskId: string) => api<void>(`/tasks/${taskId}`, { method: 'DELETE' }),
   move: (taskId: string, action: TaskAction, reason?: string) =>
     api<{ task: Task }>(`/tasks/${taskId}/${action}`, {
       method: 'POST',

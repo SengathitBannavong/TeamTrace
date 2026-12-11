@@ -157,6 +157,9 @@ export function explainTaskError(err: unknown): string {
   if (err.code === 'INVALID_TRANSITION') {
     return 'Task đã được người khác chuyển trạng thái. Hãy tải lại trang để xem trạng thái mới.';
   }
+  if (err.details.reason === 'TASK_DONE') {
+    return 'Task đã Done nên không thể sửa hoặc xoá. Hãy tải lại trang để xem trạng thái mới.';
+  }
   if (err.details.reason === 'PROJECT_CLOSED') {
     return 'Project đã đóng nên không thể thay đổi Task. Hãy liên hệ Giảng viên nếu cần.';
   }

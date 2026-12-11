@@ -65,6 +65,9 @@ describe('explainTaskError', () => {
       explainTaskError(new ApiError(409, 'CONFLICT', 'x', { reason: 'PROJECT_CLOSED' })),
     ).toContain('Project đã đóng');
     expect(explainTaskError(new Error('network'))).toContain('Không kết nối');
+    expect(explainTaskError(new ApiError(409, 'CONFLICT', 'x', { reason: 'TASK_DONE' }))).toContain(
+      'đã Done',
+    );
   });
 });
 
