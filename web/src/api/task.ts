@@ -34,6 +34,19 @@ export type TaskDraft = {
   assigneeMemberId: string;
 };
 
+export type TaskChange =
+  | { field: 'description' }
+  | {
+      field: 'title' | 'deadline' | 'complexityPoints' | 'assignee';
+      from: string | number | null;
+      to: string | number;
+    };
+
+export type TaskHistoryEntry = { actorId: string; actorName: string; changedAt: string } & (
+  | { kind: 'STATUS'; fromStatus: TaskStatus; toStatus: TaskStatus; reason: string | null }
+  | { kind: 'EDIT'; changes: TaskChange[] }
+);
+
 export type TaskAction = 'start' | 'submit' | 'confirm' | 'return';
 
 export const taskApi = {
@@ -43,6 +56,9 @@ export const taskApi = {
       method: 'POST',
       body: JSON.stringify(draft),
     }),
+  get: (taskId: string) => api<{ task: Task; history: TaskHistoryEntry[] }>(`/tasks/${taskId}`),
+  update: (taskId: string, patch: Partial<TaskDraft>) =>
+    api<{ task: Task }>(`/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   move: (taskId: string, action: TaskAction, reason?: string) =>
     api<{ task: Task }>(`/tasks/${taskId}/${action}`, {
       method: 'POST',

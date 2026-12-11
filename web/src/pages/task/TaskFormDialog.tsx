@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { GroupMember, TaskDraft } from '@/api/task';
+import type { GroupMember, Task, TaskDraft } from '@/api/task';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -21,6 +21,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import {
   COMPLEXITY_POINTS,
+  dayOfDeadline,
   deadlineFromDay,
   explainTaskError,
   validateTaskForm,
@@ -32,6 +33,7 @@ type TaskFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   members: GroupMember[];
+  task?: Task;
   onSubmit: (draft: TaskDraft) => Promise<void>;
 };
 
@@ -47,12 +49,29 @@ function FieldError({ message }: { message?: string }) {
   return message ? <p className="text-xs text-danger-fg">{message}</p> : null;
 }
 
-export function TaskFormDialog({ open, onOpenChange, members, onSubmit }: TaskFormDialogProps) {
+const formOf = (task?: Task): TaskForm =>
+  task
+    ? {
+        title: task.title,
+        description: task.description ?? '',
+        day: dayOfDeadline(task.deadline),
+        complexityPoints: task.complexityPoints,
+        assigneeMemberId: task.assignee?.memberId ?? '',
+      }
+    : emptyForm;
+
+export function TaskFormDialog({
+  open,
+  onOpenChange,
+  members,
+  task,
+  onSubmit,
+}: TaskFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Tạo Task</DialogTitle>
+          <DialogTitle>{task ? 'Sửa Task' : 'Tạo Task'}</DialogTitle>
           <DialogDescription>
             Hạn chót phải nằm trong thời gian của Project. Complexity Points chọn 1, 2, 3 hoặc 5.
           </DialogDescription>
@@ -60,8 +79,8 @@ export function TaskFormDialog({ open, onOpenChange, members, onSubmit }: TaskFo
         {open && (
           <TaskFormBody
             members={members}
-            initial={emptyForm}
-            submitLabel="Tạo Task"
+            initial={formOf(task)}
+            submitLabel={task ? 'Lưu thay đổi' : 'Tạo Task'}
             onCancel={() => onOpenChange(false)}
             onSubmit={onSubmit}
           />

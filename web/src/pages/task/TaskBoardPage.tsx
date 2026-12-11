@@ -12,12 +12,14 @@ import {
   ACTION_LABEL,
   BOARD_COLUMNS,
   actionsFor,
+  canManage,
   explainTaskError,
   isOverdue,
   taskCode,
   tasksByStatus,
 } from '@/lib/task';
 import { ReturnTaskDialog } from './ReturnTaskDialog';
+import { TaskDetailDialog } from './TaskDetailDialog';
 import { TaskFormDialog } from './TaskFormDialog';
 
 type Load =
@@ -29,6 +31,8 @@ export function TaskBoardPage() {
   const [creating, setCreating] = useState(false);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [returning, setReturning] = useState<Task | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Task | null>(null);
 
   const refresh = useCallback(
     () =>
@@ -57,6 +61,8 @@ export function TaskBoardPage() {
   // UI only; the server decides who may create (US-15 AC4).
   const isLeader = board.viewer.role === 'LEADER';
 
+  const viewing = board.tasks.find((t) => t.id === viewingId) ?? null;
+
   const updateTasks = (change: (tasks: Task[]) => Task[]) =>
     setLoad((l) =>
       l.state === 'ready' ? { ...l, board: { ...l.board, tasks: change(l.board.tasks) } } : l,
@@ -67,6 +73,13 @@ export function TaskBoardPage() {
     setCreating(false);
     updateTasks((tasks) => [...tasks, task]);
     toast.success(`Đã tạo Task "${task.title}" và báo cho người thực hiện.`);
+  }
+
+  async function update(task: Task, draft: TaskDraft) {
+    const { task: updated } = await taskApi.update(task.id, draft);
+    setEditing(null);
+    updateTasks((tasks) => tasks.map((t) => (t.id === updated.id ? updated : t)));
+    toast.success('Đã lưu thay đổi của Task.');
   }
 
   // The card moves column because the Task is replaced by the one the server returns.
@@ -86,9 +99,11 @@ export function TaskBoardPage() {
 
   const actionsOf = (task: Task) => {
     const actions = actionsFor(task, board);
-    if (actions.length === 0) return undefined;
     return (
       <div className="flex flex-wrap gap-2 pt-1">
+        <Button size="sm" variant="ghost" onClick={() => setViewingId(task.id)}>
+          Chi tiết
+        </Button>
         {actions.map((action) => (
           <Button
             key={action}
@@ -122,6 +137,27 @@ export function TaskBoardPage() {
         />
       )}
       <KanbanBoard tasks={board.tasks} actionsOf={actionsOf} />
+      <TaskDetailDialog
+        task={viewing}
+        onOpenChange={(open) => !open && setViewingId(null)}
+        actions={
+          viewing &&
+          canManage(viewing, board.viewer) && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setEditing(viewing)}>
+                Sửa
+              </Button>
+            </div>
+          )
+        }
+      />
+      <TaskFormDialog
+        open={editing !== null}
+        onOpenChange={(open) => !open && setEditing(null)}
+        members={board.members}
+        task={editing ?? undefined}
+        onSubmit={(draft) => (editing ? update(editing, draft) : Promise.resolve())}
+      />
       <ReturnTaskDialog
         taskTitle={returning?.title ?? null}
         busy={busyTaskId !== null && busyTaskId === returning?.id}

@@ -1,5 +1,14 @@
 import { ApiError } from '@/api/client';
-import type { ComplexityPoints, Task, TaskAction, TaskBoard, TaskStatus } from '@/api/task';
+import type {
+  ComplexityPoints,
+  Task,
+  TaskAction,
+  TaskBoard,
+  TaskChange,
+  TaskHistoryEntry,
+  TaskStatus,
+} from '@/api/task';
+import { formatDate } from '@/lib/date';
 
 export const COMPLEXITY_POINTS: ComplexityPoints[] = [1, 2, 3, 5];
 
@@ -29,6 +38,43 @@ export const taskCode = (task: Task): string => `T-${task.id.slice(0, 4).toUpper
 
 // The form picks a day; the deadline is the end of that day in Asia/Ho_Chi_Minh, like the Project period.
 export const deadlineFromDay = (day: string): string => `${day}T23:59:59+07:00`;
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+export const dayOfDeadline = (deadline: string): string =>
+  new Date(new Date(deadline).getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+
+// BR-11: only the Group Leader edits or deletes, and never a Done Task.
+export const canManage = (task: Task, viewer: TaskBoard['viewer']): boolean =>
+  viewer.role === 'LEADER' && task.status !== 'DONE';
+
+const STATUS_LABEL: Record<TaskStatus, string> = {
+  TODO: 'To Do',
+  IN_PROGRESS: 'In Progress',
+  IN_REVIEW: 'In Review',
+  DONE: 'Done',
+};
+
+const FIELD_LABEL: Record<TaskChange['field'], string> = {
+  title: 'tên',
+  description: 'mô tả',
+  deadline: 'hạn chót',
+  complexityPoints: 'Complexity Points',
+  assignee: 'người thực hiện',
+};
+
+function describeChange(change: TaskChange): string {
+  if (change.field === 'description') return 'sửa mô tả';
+  const show = (value: string | number | null) =>
+    value === null ? '—' : change.field === 'deadline' ? formatDate(String(value)) : String(value);
+  return `${FIELD_LABEL[change.field]}: ${show(change.from)} → ${show(change.to)}`;
+}
+
+export function describeHistory(entry: TaskHistoryEntry): string {
+  if (entry.kind === 'EDIT') return `Sửa Task — ${entry.changes.map(describeChange).join('; ')}`;
+  const move = `${STATUS_LABEL[entry.fromStatus]} → ${STATUS_LABEL[entry.toStatus]}`;
+  return entry.reason ? `${move}. Lý do: ${entry.reason}` : move;
+}
 
 export const ACTION_LABEL: Record<TaskAction, string> = {
   start: 'Bắt đầu',
