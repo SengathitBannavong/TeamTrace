@@ -27,6 +27,7 @@ export type CreateProjectInput = {
 
 export interface IProjectService {
   createProject(instructorId: string, input: CreateProjectInput): Promise<ProjectDetail>;
+  joinByCode(studentId: string, joinCode: string): Promise<ProjectDetail>;
   updateProject(
     instructorId: string,
     projectId: string,
@@ -75,6 +76,25 @@ export class ProjectService implements IProjectService {
         if (!(err instanceof JoinCodeTakenError) || attempt >= JOIN_CODE_ATTEMPTS) throw err;
       }
     }
+  }
+
+  async joinByCode(studentId: string, joinCode: string): Promise<ProjectDetail> {
+    const normalizedJoinCode = joinCode.trim().toUpperCase();
+    if (!normalizedJoinCode) throw new AppError('BAD_REQUEST', 'Join code is required');
+
+    const project = await this.projects.findByJoinCode(normalizedJoinCode);
+    if (!project) throw projectNotFound();
+    if (project.status === 'CLOSED') {
+      throw new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
+    }
+    if (await this.projects.isProjectMember(project.id, studentId)) {
+      throw new AppError('CONFLICT', 'Already a member of this Project', {
+        reason: 'ALREADY_MEMBER',
+      });
+    }
+
+    await this.projects.addMember(project.id, studentId);
+    return project;
   }
 
   async updateProject(
