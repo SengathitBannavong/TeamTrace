@@ -34,3 +34,16 @@ export class TaskReturnedEvent implements DomainEvent {
     readonly reason: string,
   ) {}
 }
+
+// US-16 AC2: both the previous and the new assignee are told.
+export class TaskReassignedEvent implements DomainEvent {
+  readonly type = 'task.reassigned';
+
+  constructor(
+    readonly taskId: string,
+    readonly groupId: string,
+    readonly title: string,
+    readonly previousAssigneeUserId: string | null,
+    readonly newAssigneeUserId: string,
+  ) {}
+}

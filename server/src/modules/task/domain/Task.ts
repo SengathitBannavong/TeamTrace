@@ -29,6 +29,8 @@ export type NewTask = {
   assigneeMemberId: string;
 };
 
+export type TaskPatch = Partial<Omit<NewTask, 'groupId'>>;
+
 export type TaskStatusLogEntry = {
   fromStatus: TaskStatus;
   toStatus: TaskStatus;

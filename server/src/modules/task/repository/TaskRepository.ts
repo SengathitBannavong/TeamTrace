@@ -3,11 +3,27 @@ import type {
   ComplexityPoints,
   NewTask,
   Task,
+  TaskPatch,
   TaskSnapshot,
   TaskStatus,
   TaskStatusLogEntry,
 } from '../domain/Task.js';
+import {
+  decodeChanges,
+  encodeChanges,
+  isEditRow,
+  type TaskChange,
+  type TaskHistoryEntry,
+} from '../domain/TaskHistory.js';
 import type { StatusChange } from '../domain/TaskTransitions.js';
+
+export type TaskEdit = {
+  taskId: string;
+  patch: TaskPatch;
+  changes: TaskChange[];
+  actorId: string;
+  at: Date;
+};
 
 export interface ITaskRepository {
   create(task: NewTask): Promise<Task>;
@@ -15,6 +31,9 @@ export interface ITaskRepository {
   findById(taskId: string): Promise<Task | null>;
   /** @returns null when the Task is gone or no longer in `change.from` (a concurrent change won) */
   applyTransition(change: StatusChange): Promise<Task | null>;
+  /** @returns null when the Task is gone or became DONE meanwhile (BR-11) */
+  update(edit: TaskEdit): Promise<Task | null>;
+  historyOf(taskId: string): Promise<TaskHistoryEntry[]>;
   snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]>;
 }
 
@@ -135,6 +154,64 @@ export class PrismaTaskRepository implements ITaskRepository {
     });
   }
 
+  update(edit: TaskEdit): Promise<Task | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const [current] = await tx.$queryRaw<{ status: string }[]>`
+        SELECT status FROM task WHERE id = ${edit.taskId}::uuid FOR UPDATE`;
+      if (!current || current.status === 'DONE') return null;
+
+      const { patch } = edit;
+      const row = await tx.task.update({
+        where: { id: edit.taskId },
+        data: {
+          title: patch.title,
+          description: patch.description,
+          deadline: patch.deadline,
+          complexity_points: patch.complexityPoints,
+          assignee_member_id: patch.assigneeMemberId,
+        },
+        select: taskSelect,
+      });
+      await tx.task_status_log.create({
+        data: {
+          task_id: edit.taskId,
+          from_status: current.status,
+          to_status: current.status,
+          actor_id: edit.actorId,
+          changed_at: edit.at,
+          reason: encodeChanges(edit.changes),
+        },
+      });
+      return toTask(row);
+    });
+  }
+
+  async historyOf(taskId: string): Promise<TaskHistoryEntry[]> {
+    const rows = await this.prisma.task_status_log.findMany({
+      where: { task_id: taskId },
+      select: {
+        from_status: true,
+        to_status: true,
+        actor_id: true,
+        changed_at: true,
+        reason: true,
+        app_user: { select: { name: true } },
+      },
+      orderBy: [{ changed_at: 'asc' }, { created_at: 'asc' }],
+    });
+    return rows.map((row): TaskHistoryEntry => {
+      const entry = toLogEntry(row);
+      const who = {
+        actorId: entry.actorId,
+        actorName: row.app_user.name,
+        changedAt: entry.changedAt,
+      };
+      return isEditRow(entry)
+        ? { ...who, kind: 'EDIT', changes: decodeChanges(entry.reason) }
+        : { ...who, kind: 'STATUS', ...entry };
+    });
+  }
+
   async snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]> {
     const rows = await this.prisma.task.findMany({
       where: { student_group: { project_id: projectId } },
@@ -166,7 +243,7 @@ export class PrismaTaskRepository implements ITaskRepository {
       deadline: row.deadline,
       status: row.status as TaskStatus,
       doneAt: row.done_at,
-      history: row.task_status_log.map(toLogEntry),
+      history: row.task_status_log.map(toLogEntry).filter((entry) => !isEditRow(entry)),
     }));
   }
 }
