@@ -73,6 +73,12 @@ export function taskRouter(service: ITaskService, auth: Pick<IAuthService, 'veri
     res.json({ task: toJson(await service.updateTask(taskId, sessionUser(res).id, patch)) });
   });
 
+  router.delete('/tasks/:taskId', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    await service.deleteTask(taskId, sessionUser(res).id);
+    res.status(204).end();
+  });
+
   router.post('/tasks/:taskId/start', signedIn, async (req, res) => {
     const { taskId } = taskParam.parse(req.params);
     res.json({ task: toJson(await service.startTask(taskId, sessionUser(res).id)) });

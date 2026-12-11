@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { taskApi, type Task, type TaskAction, type TaskBoard, type TaskDraft } from '@/api/task';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { TaskCard } from '@/components/TaskCard';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -33,6 +34,7 @@ export function TaskBoardPage() {
   const [returning, setReturning] = useState<Task | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Task | null>(null);
+  const [deleting, setDeleting] = useState<Task | null>(null);
 
   const refresh = useCallback(
     () =>
@@ -80,6 +82,17 @@ export function TaskBoardPage() {
     setEditing(null);
     updateTasks((tasks) => tasks.map((t) => (t.id === updated.id ? updated : t)));
     toast.success('Đã lưu thay đổi của Task.');
+  }
+
+  async function remove(task: Task) {
+    try {
+      await taskApi.remove(task.id);
+      setViewingId(null);
+      updateTasks((tasks) => tasks.filter((t) => t.id !== task.id));
+      toast.success(`Đã xoá Task "${task.title}".`);
+    } catch (err) {
+      toast.error(explainTaskError(err));
+    }
   }
 
   // The card moves column because the Task is replaced by the one the server returns.
@@ -147,6 +160,9 @@ export function TaskBoardPage() {
               <Button size="sm" variant="outline" onClick={() => setEditing(viewing)}>
                 Sửa
               </Button>
+              <Button size="sm" variant="destructive" onClick={() => setDeleting(viewing)}>
+                Xoá
+              </Button>
             </div>
           )
         }
@@ -157,6 +173,15 @@ export function TaskBoardPage() {
         members={board.members}
         task={editing ?? undefined}
         onSubmit={(draft) => (editing ? update(editing, draft) : Promise.resolve())}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title="Xoá Task?"
+        description={`"${deleting?.title ?? ''}" và lịch sử của nó sẽ bị xoá và không được tính vào đóng góp. Không thể hoàn tác.`}
+        confirmLabel="Xoá Task"
+        destructive
+        onConfirm={() => deleting && void remove(deleting)}
       />
       <ReturnTaskDialog
         taskTitle={returning?.title ?? null}
