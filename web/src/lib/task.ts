@@ -1,5 +1,5 @@
 import { ApiError } from '@/api/client';
-import type { ComplexityPoints, Task, TaskStatus } from '@/api/task';
+import type { ComplexityPoints, Task, TaskAction, TaskBoard, TaskStatus } from '@/api/task';
 
 export const COMPLEXITY_POINTS: ComplexityPoints[] = [1, 2, 3, 5];
 
@@ -29,6 +29,24 @@ export const taskCode = (task: Task): string => `T-${task.id.slice(0, 4).toUpper
 
 // The form picks a day; the deadline is the end of that day in Asia/Ho_Chi_Minh, like the Project period.
 export const deadlineFromDay = (day: string): string => `${day}T23:59:59+07:00`;
+
+export const ACTION_LABEL: Record<TaskAction, string> = {
+  start: 'Bắt đầu',
+  submit: 'Gửi duyệt',
+};
+
+export const ACTION_DONE: Record<TaskAction, string> = {
+  start: 'Đã chuyển Task sang In Progress.',
+  submit: 'Đã gửi Task để duyệt.',
+};
+
+// Which buttons to show; the server still checks every action (BR-10).
+export function actionsFor(task: Task, viewer: TaskBoard['viewer']): TaskAction[] {
+  const isAssignee = viewer.memberId !== null && task.assignee?.memberId === viewer.memberId;
+  if (isAssignee && task.status === 'TODO') return ['start'];
+  if (isAssignee && task.status === 'IN_PROGRESS') return ['submit'];
+  return [];
+}
 
 export type TaskForm = {
   title: string;
@@ -68,6 +86,9 @@ export function explainTaskError(err: unknown): string {
     const path = (fields[0] as { path?: unknown[] } | undefined)?.path?.[0];
     if (typeof path === 'string' && FIELD_MESSAGES[path]) return FIELD_MESSAGES[path];
     return 'Thông tin chưa hợp lệ. Hãy kiểm tra lại các trường.';
+  }
+  if (err.code === 'INVALID_TRANSITION') {
+    return 'Task đã được người khác chuyển trạng thái. Hãy tải lại trang để xem trạng thái mới.';
   }
   if (err.details.reason === 'PROJECT_CLOSED') {
     return 'Project đã đóng nên không thể thay đổi Task. Hãy liên hệ Giảng viên nếu cần.';
