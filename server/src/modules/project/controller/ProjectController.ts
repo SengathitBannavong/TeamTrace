@@ -3,7 +3,12 @@ import { authenticate, requireRole, sessionUser } from '../../../common/http/Aut
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IProjectService, ProjectDetail } from '../service/ProjectService.js';
 import { coInstructorRouter } from './co-instructor.controller.js';
-import { createProjectBody, projectIdParam, updateProjectBody } from './projectSchemas.js';
+import {
+  createProjectBody,
+  joinProjectBody,
+  projectIdParam,
+  updateProjectBody,
+} from './projectSchemas.js';
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -33,6 +38,12 @@ export function projectRouter(
   router.get('/projects', signedIn, async (req, res) => {
     const projects = await service.listForUser(sessionUser(res).id);
     res.json({ projects: projects.map(toJson) });
+  });
+
+  router.post('/projects/join', signedIn, requireRole('STUDENT'), async (req, res) => {
+    const { joinCode } = joinProjectBody.parse(req.body);
+    const project = await service.joinByCode(sessionUser(res).id, joinCode);
+    res.status(200).json({ project: toJson(project) });
   });
 
   router.get('/projects/:projectId', signedIn, async (req, res) => {
