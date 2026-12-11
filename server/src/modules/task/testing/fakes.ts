@@ -5,8 +5,14 @@ import type {
   TaskSnapshot,
   TaskStatusLogEntry,
 } from '../domain/Task.js';
+import {
+  decodeChanges,
+  encodeChanges,
+  isEditRow,
+  type TaskHistoryEntry,
+} from '../domain/TaskHistory.js';
 import type { StatusChange } from '../domain/TaskTransitions.js';
-import type { ITaskRepository } from '../repository/TaskRepository.js';
+import type { ITaskRepository, TaskEdit } from '../repository/TaskRepository.js';
 
 type StoredTask = Omit<Task, 'assignee'> & { assigneeMemberId: string | null; projectId: string };
 
@@ -17,6 +23,7 @@ export class InMemoryTaskRepository implements ITaskRepository {
   constructor(
     private readonly assigneeOf: (memberId: string) => TaskAssignee | null,
     private readonly projectOf: (groupId: string) => string,
+    private readonly nameOf: (userId: string) => string = (userId) => userId,
   ) {}
 
   async create(task: NewTask): Promise<Task> {
@@ -56,6 +63,38 @@ export class InMemoryTaskRepository implements ITaskRepository {
     return this.toTask(row);
   }
 
+  async update({ taskId, patch, changes, actorId, at }: TaskEdit): Promise<Task | null> {
+    const row = this.rows.find((r) => r.id === taskId);
+    if (!row || row.status === 'DONE') return null;
+    const defined = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    Object.assign(row, defined);
+    const { status } = row;
+    this.logs.push({
+      taskId,
+      fromStatus: status,
+      toStatus: status,
+      actorId,
+      changedAt: at,
+      reason: encodeChanges(changes),
+    });
+    return this.toTask(row);
+  }
+
+  async historyOf(taskId: string): Promise<TaskHistoryEntry[]> {
+    return this.logs
+      .filter((l) => l.taskId === taskId)
+      .map(({ taskId: _taskId, ...entry }): TaskHistoryEntry => {
+        const who = {
+          actorId: entry.actorId,
+          actorName: this.nameOf(entry.actorId),
+          changedAt: entry.changedAt,
+        };
+        return isEditRow(entry)
+          ? { ...who, kind: 'EDIT', changes: decodeChanges(entry.reason) }
+          : { ...who, kind: 'STATUS', ...entry };
+      });
+  }
+
   async snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]> {
     return this.rows
       .filter((r) => r.projectId === projectId)
@@ -68,7 +107,7 @@ export class InMemoryTaskRepository implements ITaskRepository {
         status: r.status,
         doneAt: r.doneAt,
         history: this.logs
-          .filter((l) => l.taskId === r.id)
+          .filter((l) => l.taskId === r.id && !isEditRow(l))
           .map(({ taskId: _taskId, ...entry }) => entry),
       }));
   }

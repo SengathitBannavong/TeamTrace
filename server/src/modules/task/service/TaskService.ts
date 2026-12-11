@@ -7,12 +7,18 @@ import type {
   IGroupService,
 } from '../../project/service/GroupService.js';
 import type { ComplexityPoints, Task } from '../domain/Task.js';
-import { TaskAssignedEvent, TaskReturnedEvent, TaskSubmittedEvent } from '../domain/TaskEvents.js';
+import {
+  TaskAssignedEvent,
+  TaskReassignedEvent,
+  TaskReturnedEvent,
+  TaskSubmittedEvent,
+} from '../domain/TaskEvents.js';
+import { changesOf, type TaskHistoryEntry } from '../domain/TaskHistory.js';
 import { isComplexityPoints, isWithinProjectPeriod } from '../domain/TaskRules.js';
 import { ALLOWED, type TaskAction } from '../domain/TaskTransitions.js';
 import type { ITaskRepository } from '../repository/TaskRepository.js';
 
-export type { Task };
+export type { Task, TaskHistoryEntry };
 
 export type TaskDraft = {
   title: string;
@@ -21,6 +27,8 @@ export type TaskDraft = {
   complexityPoints: number;
   assigneeMemberId: string;
 };
+
+export type TaskDetail = { task: Task; history: TaskHistoryEntry[] };
 
 export type TaskBoard = {
   tasks: Task[];
@@ -31,6 +39,8 @@ export type TaskBoard = {
 export interface ITaskService {
   listTasks(groupId: string, actorId: string): Promise<TaskBoard>;
   createTask(groupId: string, actorId: string, draft: TaskDraft): Promise<Task>;
+  getTask(taskId: string, actorId: string): Promise<TaskDetail>;
+  updateTask(taskId: string, actorId: string, patch: Partial<TaskDraft>): Promise<Task>;
   startTask(taskId: string, actorId: string): Promise<Task>;
   submitForReview(taskId: string, actorId: string): Promise<Task>;
   confirmDone(taskId: string, actorId: string): Promise<Task>;
@@ -45,6 +55,9 @@ const LEADER: GroupRole[] = ['LEADER'];
 const forbidden = () => new AppError('FORBIDDEN', 'You do not have access to this resource');
 const projectClosed = () =>
   new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
+// BR-11: a Done Task cannot be edited or deleted.
+const taskDone = () =>
+  new AppError('CONFLICT', 'A Done Task cannot be changed', { reason: 'TASK_DONE' });
 const invalid = (field: string, message: string) =>
   new AppError('VALIDATION_ERROR', message, { fields: [{ path: [field], message }] });
 
@@ -75,18 +88,55 @@ export class TaskService implements ITaskService {
 
   async createTask(groupId: string, actorId: string, draft: TaskDraft): Promise<Task> {
     const access = await this.access(groupId, actorId, LEADER, true);
-    const { assignee, complexityPoints } = await this.checkDraft(access, draft);
+    const { assignee, complexityPoints } = await this.checkFields(access, draft);
 
     const task = await this.tasks.create({
       groupId,
       title: draft.title,
       description: draft.description,
       deadline: draft.deadline,
-      complexityPoints,
-      assigneeMemberId: assignee.memberId,
+      complexityPoints: complexityPoints!,
+      assigneeMemberId: assignee!.memberId,
     });
-    this.events.publish(new TaskAssignedEvent(task.id, groupId, task.title, assignee.userId));
+    this.events.publish(new TaskAssignedEvent(task.id, groupId, task.title, assignee!.userId));
     return task;
+  }
+
+  async getTask(taskId: string, actorId: string): Promise<TaskDetail> {
+    const { task } = await this.loadTask(taskId, actorId, false);
+    return { task, history: await this.tasks.historyOf(taskId) };
+  }
+
+  async updateTask(taskId: string, actorId: string, patch: Partial<TaskDraft>): Promise<Task> {
+    const { task, access } = await this.loadTask(taskId, actorId, true);
+    if (access.role !== 'LEADER') throw forbidden();
+    if (task.status === 'DONE') throw taskDone();
+    const { assignee, complexityPoints } = await this.checkFields(access, patch);
+
+    const fields = { ...patch, complexityPoints };
+    const changes = changesOf(task, fields, assignee);
+    if (changes.length === 0) return task;
+    const updated = await this.tasks.update({
+      taskId,
+      patch: fields,
+      changes,
+      actorId,
+      at: this.now(),
+    });
+    if (!updated) throw taskDone();
+
+    if (assignee && assignee.memberId !== task.assignee?.memberId) {
+      this.events.publish(
+        new TaskReassignedEvent(
+          task.id,
+          task.groupId,
+          updated.title,
+          task.assignee?.userId ?? null,
+          assignee.userId,
+        ),
+      );
+    }
+    return updated;
   }
 
   startTask(taskId: string, actorId: string): Promise<Task> {
@@ -184,23 +234,27 @@ export class TaskService implements ITaskService {
   }
 
   // BR-09: Complexity Points, deadline inside the Project period, assignee an active member.
-  private async checkDraft(
+  private async checkFields(
     access: GroupAccess,
-    draft: TaskDraft,
-  ): Promise<{ assignee: ActiveMember; complexityPoints: ComplexityPoints }> {
-    if (!isComplexityPoints(draft.complexityPoints)) {
+    fields: Partial<TaskDraft>,
+  ): Promise<{ assignee?: ActiveMember; complexityPoints?: ComplexityPoints }> {
+    const { complexityPoints, deadline, assigneeMemberId } = fields;
+    if (complexityPoints !== undefined && !isComplexityPoints(complexityPoints)) {
       throw invalid('complexityPoints', 'Complexity Points must be 1, 2, 3 or 5');
     }
-    const period = await this.groups.getProjectPeriod(access.projectId);
-    if (!period || !isWithinProjectPeriod(draft.deadline, period)) {
-      throw invalid('deadline', 'The deadline must lie within the Project period');
+    if (deadline !== undefined) {
+      const period = await this.groups.getProjectPeriod(access.projectId);
+      if (!period || !isWithinProjectPeriod(deadline, period)) {
+        throw invalid('deadline', 'The deadline must lie within the Project period');
+      }
     }
+    if (assigneeMemberId === undefined) return { complexityPoints };
     const members = await this.groups.listActiveMembers(access.groupId);
-    const assignee = members.find((m) => m.memberId === draft.assigneeMemberId);
+    const assignee = members.find((m) => m.memberId === assigneeMemberId);
     if (!assignee) {
       throw invalid('assigneeMemberId', 'The assignee must be an active member of this Group');
     }
-    return { assignee, complexityPoints: draft.complexityPoints };
+    return { assignee, complexityPoints };
   }
 
   private async access(

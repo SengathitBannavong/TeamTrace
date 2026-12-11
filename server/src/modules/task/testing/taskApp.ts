@@ -81,6 +81,7 @@ export function buildTaskApp() {
       return m ? { memberId, userId: m.userId, name: m.name ?? m.userId } : null;
     },
     (id) => groups.groups.find((g) => g.id === id)?.projectId ?? '',
+    (userId) => users.rows.find((u) => u.id === userId)?.name ?? userId,
   );
   const addTask = async (assignee: Account, status: TaskStatus = 'TODO') => {
     const task = await tasks.create({

@@ -3,7 +3,10 @@ import { ApiError } from '@/api/client';
 import type { Task } from '@/api/task';
 import {
   actionsFor,
+  canManage,
+  dayOfDeadline,
   deadlineFromDay,
+  describeHistory,
   isValidReturnReason,
   explainTaskError,
   isOverdue,
@@ -163,5 +166,43 @@ describe('actionsFor', () => {
 
   it('explains a transition someone else already made', () => {
     expect(explainTaskError(new ApiError(409, 'INVALID_TRANSITION', 'x'))).toContain('tải lại');
+  });
+});
+
+describe('editing', () => {
+  it('reads the deadline back as the chosen day', () => {
+    expect(dayOfDeadline('2026-10-15T16:59:59.000Z')).toBe('2026-10-15');
+  });
+
+  it('lets only the Leader manage a Task that is not Done', () => {
+    const leader = { role: 'LEADER' as const, memberId: 'm0' };
+    expect(canManage(task({ status: 'IN_REVIEW' }), leader)).toBe(true);
+    expect(canManage(task({ status: 'DONE' }), leader)).toBe(false);
+    expect(canManage(task(), { role: 'MEMBER', memberId: 'm1' })).toBe(false);
+    expect(canManage(task(), { role: 'INSTRUCTOR', memberId: null })).toBe(false);
+  });
+
+  it('describes edits and status changes in the history', () => {
+    const who = { actorId: 'u0', actorName: 'Leader', changedAt: '2026-10-12T03:00:00.000Z' };
+    expect(
+      describeHistory({
+        ...who,
+        kind: 'EDIT',
+        changes: [
+          { field: 'assignee', from: 'Mai', to: 'Nam' },
+          { field: 'deadline', from: '2026-10-15T16:59:59.000Z', to: '2026-11-20T16:59:59.000Z' },
+          { field: 'description' },
+        ],
+      }),
+    ).toBe('Sửa Task — người thực hiện: Mai → Nam; hạn chót: 15/10/2026 → 20/11/2026; sửa mô tả');
+    expect(
+      describeHistory({
+        ...who,
+        kind: 'STATUS',
+        fromStatus: 'IN_REVIEW',
+        toStatus: 'IN_PROGRESS',
+        reason: 'Thiếu test',
+      }),
+    ).toBe('In Review → In Progress. Lý do: Thiếu test');
   });
 });
