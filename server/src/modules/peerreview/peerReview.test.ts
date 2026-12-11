@@ -25,9 +25,7 @@ let reviewerMemberId: string;
 let reviewerCookie: string;
 let memberId: string;
 let memberMemberId: string;
-let memberCookie: string;
 let outsiderId: string;
-let outsiderCookie: string;
 let roundId: string;
 
 function signedIn(role: Role) {
@@ -61,9 +59,7 @@ beforeEach(() => {
   reviewerId = reviewer.id;
   reviewerCookie = reviewer.cookie;
   memberId = member.id;
-  memberCookie = member.cookie;
   outsiderId = outsider.id;
-  outsiderCookie = outsider.cookie;
   reviewerMemberId = randomUUID();
   memberMemberId = randomUUID();
 
