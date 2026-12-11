@@ -34,6 +34,8 @@ export type TaskDraft = {
   assigneeMemberId: string;
 };
 
+export type TaskAction = 'start' | 'submit';
+
 export const taskApi = {
   board: (groupId: string) => api<TaskBoard>(`/groups/${groupId}/tasks`),
   create: (groupId: string, draft: TaskDraft) =>
@@ -41,4 +43,6 @@ export const taskApi = {
       method: 'POST',
       body: JSON.stringify(draft),
     }),
+  move: (taskId: string, action: TaskAction) =>
+    api<{ task: Task }>(`/tasks/${taskId}/${action}`, { method: 'POST' }),
 };

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
 import type { Task } from '@/api/task';
 import {
+  actionsFor,
   deadlineFromDay,
   explainTaskError,
   isOverdue,
@@ -101,5 +102,27 @@ describe('board helpers', () => {
 
   it('gives each card a short code', () => {
     expect(taskCode(task())).toBe('T-ABCD');
+  });
+});
+
+describe('actionsFor', () => {
+  const assignee = { role: 'MEMBER' as const, memberId: 'm1' };
+  const leader = { role: 'LEADER' as const, memberId: 'm0' };
+  const instructor = { role: 'INSTRUCTOR' as const, memberId: null };
+
+  it('shows Start on To Do and Submit on In Progress to the assignee only', () => {
+    expect(actionsFor(task({ status: 'TODO' }), assignee)).toEqual(['start']);
+    expect(actionsFor(task({ status: 'IN_PROGRESS' }), assignee)).toEqual(['submit']);
+    expect(actionsFor(task({ status: 'IN_REVIEW' }), assignee)).toEqual([]);
+    expect(actionsFor(task({ status: 'DONE' }), assignee)).toEqual([]);
+  });
+
+  it('shows nothing to someone who is not the assignee', () => {
+    expect(actionsFor(task({ status: 'TODO' }), leader)).toEqual([]);
+    expect(actionsFor(task({ status: 'TODO' }), instructor)).toEqual([]);
+  });
+
+  it('explains a transition someone else already made', () => {
+    expect(explainTaskError(new ApiError(409, 'INVALID_TRANSITION', 'x'))).toContain('tải lại');
   });
 });

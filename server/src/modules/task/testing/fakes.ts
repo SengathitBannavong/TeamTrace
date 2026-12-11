@@ -5,6 +5,7 @@ import type {
   TaskSnapshot,
   TaskStatusLogEntry,
 } from '../domain/Task.js';
+import type { StatusChange } from '../domain/TaskTransitions.js';
 import type { ITaskRepository } from '../repository/TaskRepository.js';
 
 type StoredTask = Omit<Task, 'assignee'> & { assigneeMemberId: string | null; projectId: string };
@@ -38,6 +39,21 @@ export class InMemoryTaskRepository implements ITaskRepository {
 
   async listByGroup(groupId: string): Promise<Task[]> {
     return this.rows.filter((r) => r.groupId === groupId).map((r) => this.toTask(r));
+  }
+
+  async findById(taskId: string): Promise<Task | null> {
+    const row = this.rows.find((r) => r.id === taskId);
+    return row ? this.toTask(row) : null;
+  }
+
+  async applyTransition(change: StatusChange): Promise<Task | null> {
+    const row = this.rows.find((r) => r.id === change.taskId);
+    if (row?.status !== change.from) return null;
+    row.status = change.to;
+    row.doneAt = change.to === 'DONE' ? change.at : null;
+    const { taskId, from, to, actorId, at, reason } = change;
+    this.logs.push({ taskId, fromStatus: from, toStatus: to, actorId, changedAt: at, reason });
+    return this.toTask(row);
   }
 
   async snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]> {

@@ -1,13 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
-import { taskApi, type Task, type TaskBoard, type TaskDraft } from '@/api/task';
+import { taskApi, type Task, type TaskAction, type TaskBoard, type TaskDraft } from '@/api/task';
 import { EmptyState } from '@/components/EmptyState';
 import { TaskCard } from '@/components/TaskCard';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
-import { BOARD_COLUMNS, explainTaskError, isOverdue, taskCode, tasksByStatus } from '@/lib/task';
+import {
+  ACTION_DONE,
+  ACTION_LABEL,
+  BOARD_COLUMNS,
+  actionsFor,
+  explainTaskError,
+  isOverdue,
+  taskCode,
+  tasksByStatus,
+} from '@/lib/task';
 import { TaskFormDialog } from './TaskFormDialog';
 
 type Load =
@@ -17,6 +26,7 @@ export function TaskBoardPage() {
   const { groupId = '' } = useParams();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [creating, setCreating] = useState(false);
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
 
   const refresh = useCallback(
     () =>
@@ -45,12 +55,51 @@ export function TaskBoardPage() {
   // UI only; the server decides who may create (US-15 AC4).
   const isLeader = board.viewer.role === 'LEADER';
 
+  const updateTasks = (change: (tasks: Task[]) => Task[]) =>
+    setLoad((l) =>
+      l.state === 'ready' ? { ...l, board: { ...l.board, tasks: change(l.board.tasks) } } : l,
+    );
+
   async function create(draft: TaskDraft) {
     const { task } = await taskApi.create(groupId, draft);
     setCreating(false);
-    setLoad({ state: 'ready', board: { ...board, tasks: [...board.tasks, task] } });
+    updateTasks((tasks) => [...tasks, task]);
     toast.success(`Đã tạo Task "${task.title}" và báo cho người thực hiện.`);
   }
+
+  // The card moves column because the Task is replaced by the one the server returns.
+  async function move(task: Task, action: TaskAction) {
+    setBusyTaskId(task.id);
+    try {
+      const { task: moved } = await taskApi.move(task.id, action);
+      updateTasks((tasks) => tasks.map((t) => (t.id === moved.id ? moved : t)));
+      toast.success(ACTION_DONE[action]);
+    } catch (err) {
+      toast.error(explainTaskError(err));
+    } finally {
+      setBusyTaskId(null);
+    }
+  }
+
+  const actionsOf = (task: Task) => {
+    const actions = actionsFor(task, board.viewer);
+    if (actions.length === 0) return undefined;
+    return (
+      <div className="flex flex-wrap gap-2 pt-1">
+        {actions.map((action) => (
+          <Button
+            key={action}
+            size="sm"
+            variant={action === 'start' ? 'outline' : 'primary'}
+            disabled={busyTaskId === task.id}
+            onClick={() => void move(task, action)}
+          >
+            {ACTION_LABEL[action]}
+          </Button>
+        ))}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -69,7 +118,7 @@ export function TaskBoardPage() {
           }
         />
       )}
-      <KanbanBoard tasks={board.tasks} />
+      <KanbanBoard tasks={board.tasks} actionsOf={actionsOf} />
       <TaskFormDialog
         open={creating}
         onOpenChange={setCreating}
@@ -81,7 +130,9 @@ export function TaskBoardPage() {
 }
 
 // US-18 AC4: one column per row on a phone, four side by side on a wide screen.
-function KanbanBoard({ tasks }: { tasks: Task[] }) {
+type KanbanBoardProps = { tasks: Task[]; actionsOf: (task: Task) => ReactNode };
+
+function KanbanBoard({ tasks, actionsOf }: KanbanBoardProps) {
   const columns = tasksByStatus(tasks);
   const now = new Date();
   return (
@@ -107,6 +158,7 @@ function KanbanBoard({ tasks }: { tasks: Task[] }) {
               assignee={task.assignee?.name ?? 'Chưa có người thực hiện'}
               dueDate={task.deadline}
               overdue={isOverdue(task, now)}
+              action={actionsOf(task)}
               className="break-words"
             />
           ))}

@@ -5,6 +5,7 @@ import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { ITaskService, Task } from '../service/TaskService.js';
 
 const groupParam = z.object({ groupId: z.uuid() });
+const taskParam = z.object({ taskId: z.uuid() });
 
 // spec/07-api.md → POST /groups/:groupId/tasks
 const createBody = z.strictObject({
@@ -41,6 +42,16 @@ export function taskRouter(service: ITaskService, auth: Pick<IAuthService, 'veri
       description: body.description || null,
     });
     res.status(201).json({ task: toJson(task) });
+  });
+
+  router.post('/tasks/:taskId/start', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    res.json({ task: toJson(await service.startTask(taskId, sessionUser(res).id)) });
+  });
+
+  router.post('/tasks/:taskId/submit', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    res.json({ task: toJson(await service.submitForReview(taskId, sessionUser(res).id)) });
   });
 
   return router;
