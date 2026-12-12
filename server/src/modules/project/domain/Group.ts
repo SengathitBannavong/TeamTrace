@@ -28,6 +28,8 @@ export type CreatedGroup = {
   leaderId: string;
 };
 
+export type GroupLeaderTransferResult = 'TRANSFERRED' | 'NOT_MEMBER' | 'LEADER_CHANGED';
+
 export class AlreadyInGroupError extends Error {
   constructor() {
     super('The Student is already in a Group of this Project');
@@ -37,5 +39,11 @@ export class AlreadyInGroupError extends Error {
 export class GroupNameTakenError extends Error {
   constructor(readonly name: string) {
     super(`A Group named ${name} already exists in this Project`);
+  }
+}
+
+export class GroupLeaderTransferConflictError extends Error {
+  constructor() {
+    super('The Group Leader transfer could not be completed');
   }
 }
