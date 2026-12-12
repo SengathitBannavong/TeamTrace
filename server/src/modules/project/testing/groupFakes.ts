@@ -26,6 +26,9 @@ type StoredMember = {
   active: boolean;
   id?: string;
   name?: string;
+  status?: 'ACTIVE' | 'LEFT';
+  joinedAt?: Date;
+  leftAt?: Date;
 };
 
 export class InMemoryGroupRepository implements IGroupRepository {
@@ -146,13 +149,19 @@ export class InMemoryGroupRepository implements IGroupRepository {
     );
     if (source?.groupId === targetGroupId) return 'SAME_GROUP';
     if (source?.isLeader) return 'LEADER_TRANSFER_REQUIRED';
-    if (source) source.active = false;
+    if (source) {
+      source.active = false;
+      source.status = 'LEFT';
+      source.leftAt = new Date();
+    }
 
     this.members.push({
       groupId: targetGroupId,
       userId,
       isLeader: false,
       active: true,
+      status: 'ACTIVE',
+      joinedAt: new Date(),
     });
     return 'ASSIGNED';
   }
@@ -162,13 +171,15 @@ export class InMemoryGroupRepository implements IGroupRepository {
       (m) => m.groupId === groupId && m.userId === actorId && m.active,
     );
     if (!member) return 'NOT_MEMBER';
-    const project = this.projects.find(
-      (p) => p.id === this.groups.find((g) => g.id === groupId)?.projectId,
-    );
+    const group = this.groups.find((g) => g.id === groupId);
+    const project = this.projects.find((p) => p.id === group?.projectId);
+    if (!project?.memberIds.includes(actorId)) return 'NOT_MEMBER';
     if (project?.status === 'CLOSED') return 'PROJECT_CLOSED';
     if (project?.groupingLocked) return 'GROUPING_LOCKED';
     if (member.isLeader) return 'FORBIDDEN';
     member.active = false;
+    member.status = 'LEFT';
+    member.leftAt = new Date();
     return 'LEFT';
   }
 
