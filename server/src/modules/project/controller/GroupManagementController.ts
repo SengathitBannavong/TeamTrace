@@ -30,5 +30,11 @@ export function groupManagementRouter(
     res.json({ groupId, leaderId: newLeaderId });
   });
 
+  router.post('/groups/:groupId/leave', signedIn, requireRole('STUDENT'), async (req, res) => {
+    const { groupId } = groupIdParam.parse(req.params);
+    const result = await service.leaveGroup(groupId, sessionUser(res).id);
+    res.json(result);
+  });
+
   return router;
 }
