@@ -13,6 +13,7 @@ export type StoredProject = ProjectDetail & { instructorIds: string[]; memberIds
 
 export class InMemoryProjectRepository implements IProjectRepository, ICoInstructorRepository {
   readonly rows: StoredProject[] = [];
+  readonly relatedRecordIds = new Set<string>();
 
   async create({ instructorId, ...project }: NewProject): Promise<ProjectDetail> {
     if (this.rows.some((r) => r.joinCode === project.joinCode)) {
@@ -92,6 +93,21 @@ export class InMemoryProjectRepository implements IProjectRepository, ICoInstruc
     if (change.weights) row.weights = { ...change.weights };
     if (change.flagThresholdK !== undefined) row.flagThresholdK = change.flagThresholdK;
     return toDetail(row);
+  }
+
+  async closeProject(projectId: string): Promise<ProjectDetail> {
+    const row = this.get(projectId);
+    row.status = 'CLOSED';
+    row.groupingLocked = true;
+    return toDetail(row);
+  }
+
+  async deleteProject(projectId: string): Promise<boolean> {
+    const index = this.rows.findIndex((row) => row.id === projectId);
+    if (index < 0) return false;
+    this.rows.splice(index, 1);
+    this.relatedRecordIds.clear();
+    return true;
   }
 
   async findConfig(projectId: string): Promise<ProjectConfig | null> {

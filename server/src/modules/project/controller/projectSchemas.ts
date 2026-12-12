@@ -59,6 +59,10 @@ export const joinProjectBody = z.strictObject({
   acceptDataNotice: z.literal(true),
 });
 
+export const deleteProjectBody = z.strictObject({
+  confirmationName: z.string().min(1).max(200),
+});
+
 export const groupIdParam = z.object({ groupId: z.uuid() });
 
 export const transferLeaderBody = z.strictObject({ newLeaderId: z.uuid() });

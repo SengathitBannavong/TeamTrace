@@ -16,6 +16,16 @@ export const projectApi = {
       method: 'POST',
       body: JSON.stringify({ joinCode, acceptDataNotice }),
     }),
+  close: (projectId: string) =>
+    api<{ project: StudentProject }>(`/projects/${projectId}/close`, {
+      method: 'POST',
+    }),
+  delete: (projectId: string, confirmationName: string) =>
+    api<void>(`/projects/${projectId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ confirmationName }),
+    }),
+
   setGroupingLock: (projectId: string, locked: boolean) =>
     api<{ groupingLocked: boolean }>(`/projects/${projectId}/grouping-lock`, {
       method: 'PUT',
