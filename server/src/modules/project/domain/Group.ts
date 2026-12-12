@@ -9,6 +9,7 @@ export type GroupAccess = {
   groupId: string;
   projectId: string;
   projectStatus: GroupingState['status'];
+  groupingLocked: boolean;
   role: GroupRole;
 };
 
@@ -28,6 +29,23 @@ export type CreatedGroup = {
   leaderId: string;
 };
 
+export type GroupLeaderTransferResult = 'TRANSFERRED' | 'NOT_MEMBER' | 'LEADER_CHANGED';
+
+export type GroupingLockResult = 'UPDATED' | 'NOT_FOUND' | 'FORBIDDEN' | 'PROJECT_CLOSED';
+
+export type StudentAssignmentResult =
+  | 'ASSIGNED'
+  | 'NOT_FOUND'
+  | 'FORBIDDEN'
+  | 'PROJECT_CLOSED'
+  | 'CROSS_PROJECT'
+  | 'SAME_GROUP'
+  | 'ALREADY_IN_GROUP'
+  | 'LEADER_TRANSFER_REQUIRED';
+
+export type LeaveGroupResult =
+  'LEFT' | 'NOT_MEMBER' | 'FORBIDDEN' | 'GROUPING_LOCKED' | 'PROJECT_CLOSED';
+
 export class AlreadyInGroupError extends Error {
   constructor() {
     super('The Student is already in a Group of this Project');
@@ -37,5 +55,11 @@ export class AlreadyInGroupError extends Error {
 export class GroupNameTakenError extends Error {
   constructor(readonly name: string) {
     super(`A Group named ${name} already exists in this Project`);
+  }
+}
+
+export class GroupLeaderTransferConflictError extends Error {
+  constructor() {
+    super('The Group Leader transfer could not be completed');
   }
 }
