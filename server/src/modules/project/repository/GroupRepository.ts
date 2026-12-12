@@ -303,7 +303,7 @@ export class PrismaGroupRepository implements IGroupRepository {
           status: 'PENDING',
           student_group: { project_id: member.student_group.project_id },
         },
-        data: { status: 'CANCELLED', decided_by: actorId, decided_at: now },
+        data: { status: 'CANCELLED' },
       });
 
       const leader = await tx.group_member.findFirst({
