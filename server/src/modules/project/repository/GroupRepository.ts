@@ -4,6 +4,7 @@ import {
   GroupNameTakenError,
   type ActiveMember,
   type CreatedGroup,
+  type GroupSummary,
   type GroupAccess,
   type GroupingState,
   type ProjectPeriod,
@@ -20,6 +21,8 @@ export interface IGroupRepository {
    */
   createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup>;
   listActiveMembers(groupId: string): Promise<ActiveMember[]>;
+  listGroupsForInstructor(projectId: string, instructorId: string): Promise<GroupSummary[] | null>;
+  listMyGroups(userId: string): Promise<GroupSummary[]>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
 }
 
@@ -100,6 +103,42 @@ export class PrismaGroupRepository implements IGroupRepository {
       userId: m.user_id,
       name: m.app_user.name,
       isLeader: m.is_leader,
+    }));
+  }
+
+  async listGroupsForInstructor(
+    projectId: string,
+    instructorId: string,
+  ): Promise<GroupSummary[] | null> {
+    const instructor = await this.prisma.project_instructor.findUnique({
+      where: { project_id_user_id: { project_id: projectId, user_id: instructorId } },
+      select: { user_id: true },
+    });
+    if (!instructor) return null;
+    const groups = await this.prisma.student_group.findMany({
+      where: { project_id: projectId },
+      select: { id: true, project_id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    return groups.map((group) => ({
+      id: group.id,
+      projectId: group.project_id,
+      name: group.name,
+    }));
+  }
+
+  async listMyGroups(userId: string): Promise<GroupSummary[]> {
+    const memberships = await this.prisma.group_member.findMany({
+      where: { user_id: userId, status: 'ACTIVE' },
+      select: {
+        student_group: { select: { id: true, project_id: true, name: true } },
+      },
+      orderBy: { joined_at: 'asc' },
+    });
+    return memberships.map(({ student_group: group }) => ({
+      id: group.id,
+      projectId: group.project_id,
+      name: group.name,
     }));
   }
 

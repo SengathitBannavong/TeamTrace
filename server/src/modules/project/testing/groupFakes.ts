@@ -3,6 +3,7 @@ import {
   GroupNameTakenError,
   type ActiveMember,
   type CreatedGroup,
+  type GroupSummary,
   type GroupAccess,
   type GroupingState,
   type ProjectPeriod,
@@ -74,6 +75,26 @@ export class InMemoryGroupRepository implements IGroupRepository {
         name: m.name ?? m.userId,
         isLeader: m.isLeader,
       }));
+  }
+
+  async listGroupsForInstructor(
+    projectId: string,
+    instructorId: string,
+  ): Promise<GroupSummary[] | null> {
+    const project = this.projects.find((p) => p.id === projectId);
+    if (!project?.instructorIds?.includes(instructorId)) return null;
+    return this.groups
+      .filter((group) => group.projectId === projectId)
+      .map((group) => ({ ...group }));
+  }
+
+  async listMyGroups(userId: string): Promise<GroupSummary[]> {
+    const groupIds = new Set(
+      this.members
+        .filter((member) => member.active && member.userId === userId)
+        .map((m) => m.groupId),
+    );
+    return this.groups.filter((group) => groupIds.has(group.id)).map((group) => ({ ...group }));
   }
 
   async findProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {

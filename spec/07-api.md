@@ -146,8 +146,10 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC17 | GET | `/groups/:groupId/report` | ReportController.groupReport | ContributionAnalysisService.getGroupReport | Instructor, Leader (objective Indicators only) |
 | UC17 | GET | `/groups/:groupId/members/:memberId/report` | ReportController.memberReport | ContributionAnalysisService.getMemberReport | Instructor, that Student |
 | UC17 | GET | `/groups/:groupId/activity?from=&to=` | ReportController.activity | ContributionAnalysisService.getActivity | Instructor, Member (per day, NFR-13) |
-| UC34 | POST | `/groups/:groupId/feedback` | ReportController.sendFeedback | FeedbackService.send | Instructor |
-| UC34 | GET | `/groups/:groupId/feedback` | ReportController.listFeedback | FeedbackService.listForViewer | Instructor, Member (only feedback to them or the Group) |
+| UC34 | GET | `/projects/:projectId/feedback/recipients` | FeedbackController.listRecipients | FeedbackService.listRecipients | Instructor of the Project |
+| UC34 | POST | `/groups/:groupId/feedback` | FeedbackController.send | FeedbackService.send | Instructor of the Project |
+| UC34 | GET | `/groups/:groupId/feedback` | FeedbackController.listForGroup | FeedbackService.listForGroup | Instructor, active Group member (only feedback to them or the Group) |
+| UC34 | GET | `/me/feedback` | FeedbackController.listMine | FeedbackService.listMine | Student (only feedback to them or their Group) |
 | UC18 | GET | `/projects/:projectId/flags?status=` | FlagController.list | IFlagReviewService.listFlags | Instructor |
 | UC18 | GET | `/flags/:flagId` | FlagController.get | FlagReviewService.getFlag | Instructor, flagged Student |
 | UC30 | GET | `/flags/:flagId/explanation` | FlagController.explanation | IFlagReviewService.getExplanation | Instructor, flagged Student |
@@ -157,7 +159,7 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC32 | POST | `/flags/:flagId/request-explanation` | FlagController.requestExplanation | IFlagReviewService.requestExplanation | Instructor |
 | UC19 | GET | `/me/flags` | FlagController.listMine | FlagReviewService.listForStudent | Student |
 | UC19 | POST | `/flags/:flagId/explanations` | FlagController.submitExplanation | IFlagReviewService.submitExplanation | Flagged Student (flag `AWAITING_EXPLANATION`) |
-Total: 85 HTTP endpoints and 4 internal flows (UC15 schedule, UC16 after sync, UC29, UC31). Every one of the 34 use cases has at least one row.
+Total: 87 HTTP endpoints and 4 internal flows (UC15 schedule, UC16 after sync, UC29, UC31). Every one of the 34 use cases has at least one row.
 
 Endpoints a Group Leader can call never return another member's flag, Contribution Score or Peer Review (ADR 0003, BR-29, NFR-11, NFR-12). Filter in the service, never in the frontend.
 
@@ -183,6 +185,14 @@ Body `{ title, description }` — only these go to the LLM. → `200 { suggestio
 
 ### POST `/groups/:groupId/repository/sync` (UC15 manual)
 → `202 { syncRunId, status: "RUNNING" }`. 404 no linked repository; 409 `ALREADY_RUNNING`. GET `/groups/:groupId/repository` → `{ fullName, linkStatus, lastSyncedAt, lastRun: { status, error }, unattributedRatio }`.
+
+### Feedback (UC34, FR32)
+
+`GET /projects/:projectId/feedback/recipients` → `200 { groups: [{ id, projectId, name, students: [{ id, name }] }] }`; requires an Instructor role and membership in the Project's `project_instructor` list.
+
+`POST /groups/:groupId/feedback` body `{ content, studentId? }`, where `content` is trimmed and 1–2000 characters and `studentId`, when present, must be an active member of the Group. → `201 { feedback: { id, groupId, groupName, studentId, studentName, instructorId, instructorName, content, createdAt } }`, with `studentId: null` meaning feedback for the whole Group. A `Group` target creates notifications for all active members; a Student target notifies only that Student. Errors: 400 `VALIDATION_ERROR` for invalid content or target; 401; 403 for non-Instructor roles; 404 when the caller is not an Instructor of the Group's Project.
+
+`GET /groups/:groupId/feedback` → `200 { feedback: [feedback] }`; Project Instructors see all feedback, while active Group members see Group feedback and feedback addressed to themselves only. `GET /me/feedback` → `200 { feedback: [feedback] }` with the same Student visibility across their active Groups. Errors: 401; 403 for a non-Student on `/me/feedback`; 404 for a caller without access to the Group.
 
 ### POST `/projects/:projectId/analysis-runs` (UC16 manual, FR44)
 → `202 { analysisRunId, status: "RUNNING" }`; 409 `ALREADY_RUNNING`. GET `/analysis-runs/:runId` → `{ status, mode, startedAt, finishedAt, newFlags }`.

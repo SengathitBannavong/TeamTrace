@@ -13,6 +13,8 @@ import type { IAuthService } from './modules/identity/service/AuthService.js';
 import type { IUserService } from './modules/identity/service/UserService.js';
 import { groupJoinRouter } from './modules/project/controller/GroupJoinController.js';
 import type { IGroupJoinService } from './modules/project/service/GroupJoinService.js';
+import { feedbackRouter } from './modules/feedback/controller/FeedbackController.js';
+import type { IFeedbackService } from './modules/feedback/service/FeedbackService.js';
 import { groupManagementRouter } from './modules/project/controller/GroupManagementController.js';
 import type { IGroupService } from './modules/project/service/GroupService.js';
 import { projectRouter } from './modules/project/controller/ProjectController.js';
@@ -30,6 +32,7 @@ export type AppServices = {
   git?: IGitRepositoryService;
   gitAccount?: IGitAccountService;
   tasks?: ITaskService;
+  feedback?: IFeedbackService;
 };
 
 export function createApp(services: AppServices) {
@@ -50,6 +53,7 @@ export function createApp(services: AppServices) {
   if (services.gitAccount) api.use(gitAccountRouter(services.gitAccount, services.auth));
   if (services.projects) api.use(projectRouter(services.projects, services.auth));
   if (services.tasks) api.use(taskRouter(services.tasks, services.auth));
+  if (services.feedback) api.use(feedbackRouter(services.feedback, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);
