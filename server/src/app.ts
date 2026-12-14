@@ -21,6 +21,8 @@ import { projectRouter } from './modules/project/controller/ProjectController.js
 import type { IProjectService } from './modules/project/service/ProjectService.js';
 import { taskRouter } from './modules/task/controller/TaskController.js';
 import type { ITaskService } from './modules/task/service/TaskService.js';
+import { peerReviewRouter } from './modules/peerreview/controller/PeerReviewController.js';
+import type { IPeerReviewService } from './modules/peerreview/service/PeerReviewService.js';
 
 export type AppServices = {
   health: IHealthService;
@@ -33,6 +35,7 @@ export type AppServices = {
   gitAccount?: IGitAccountService;
   tasks?: ITaskService;
   feedback?: IFeedbackService;
+  peerReview?: IPeerReviewService;
 };
 
 export function createApp(services: AppServices) {
@@ -51,9 +54,12 @@ export function createApp(services: AppServices) {
   }
   if (services.git) api.use(gitRouter(services.git, services.auth));
   if (services.gitAccount) api.use(gitAccountRouter(services.gitAccount, services.auth));
-  if (services.projects) api.use(projectRouter(services.projects, services.auth));
+  if (services.projects) {
+    api.use(projectRouter(services.projects, services.auth, services.groupManagement));
+  }
   if (services.tasks) api.use(taskRouter(services.tasks, services.auth));
   if (services.feedback) api.use(feedbackRouter(services.feedback, services.auth));
+  if (services.peerReview) api.use(peerReviewRouter(services.peerReview, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);

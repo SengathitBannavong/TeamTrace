@@ -125,3 +125,102 @@ describe('POST /api/v1/projects/:projectId/groups (US-10)', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 });
+
+describe('PUT /api/v1/groups/:groupId/leader (US-12)', () => {
+  const setupGroup = (leaderId: string, memberId: string) => {
+    const groupId = randomUUID();
+    groups.groups.push({ id: groupId, projectId, name: 'Team Alpha' });
+    groups.members.push(
+      { groupId, userId: leaderId, isLeader: true, active: true },
+      { groupId, userId: memberId, isLeader: false, active: true },
+    );
+    return groupId;
+  };
+
+  const transferLeader = (cookie: string, groupId: string, newLeaderId: string) =>
+    request(app)
+      .put(`/api/v1/groups/${groupId}/leader`)
+      .set('Cookie', cookie)
+      .send({ newLeaderId });
+
+  it('transfers leadership between active members', async () => {
+    const newLeaderId = randomUUID();
+    const groupId = setupGroup(student.id, newLeaderId);
+
+    const res = await transferLeader(student.cookie, groupId, newLeaderId);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ groupId, leaderId: newLeaderId });
+    expect(
+      groups.members.filter((member) => member.groupId === groupId && member.isLeader),
+    ).toHaveLength(1);
+    expect(groups.members.find((member) => member.userId === student.id)?.isLeader).toBe(false);
+    expect(groups.members.find((member) => member.userId === newLeaderId)?.isLeader).toBe(true);
+  });
+
+  it('forbids a non-leader member', async () => {
+    const newLeaderId = randomUUID();
+    const member = signedIn('STUDENT');
+    const groupId = setupGroup(student.id, member.id);
+
+    const res = await transferLeader(member.cookie, groupId, newLeaderId);
+
+    expect(res.status).toBe(403);
+    expect(groups.members.find((entry) => entry.userId === student.id)?.isLeader).toBe(true);
+  });
+
+  it('forbids an Instructor', async () => {
+    const newLeaderId = randomUUID();
+    const instructor = signedIn('INSTRUCTOR');
+    const groupId = setupGroup(student.id, newLeaderId);
+
+    const res = await transferLeader(instructor.cookie, groupId, newLeaderId);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('forbids a Group Leader from another Group', async () => {
+    const currentLeader = signedIn('STUDENT');
+    const newLeaderId = randomUUID();
+    const groupId = setupGroup(student.id, newLeaderId);
+    setupGroup(currentLeader.id, randomUUID());
+
+    const res = await transferLeader(currentLeader.cookie, groupId, newLeaderId);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects invalid group and new leader UUIDs before calling the service', async () => {
+    const invalidGroup = await transferLeader(student.cookie, 'not-a-uuid', randomUUID());
+    const invalidLeader = await transferLeader(student.cookie, randomUUID(), 'not-a-uuid');
+
+    expect(invalidGroup.status).toBe(400);
+    expect(invalidGroup.body.error.code).toBe('VALIDATION_ERROR');
+    expect(invalidLeader.status).toBe(400);
+    expect(invalidLeader.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects a target who is not an active member', async () => {
+    const groupId = setupGroup(student.id, randomUUID());
+
+    const res = await transferLeader(student.cookie, groupId, randomUUID());
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(
+      groups.members.filter((member) => member.groupId === groupId && member.isLeader),
+    ).toHaveLength(1);
+  });
+
+  it('rejects transferring leadership to the current Group Leader', async () => {
+    const groupId = setupGroup(student.id, randomUUID());
+
+    const res = await transferLeader(student.cookie, groupId, student.id);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('CONFLICT');
+    expect(
+      groups.members.filter((member) => member.groupId === groupId && member.isLeader),
+    ).toHaveLength(1);
+  });
+});

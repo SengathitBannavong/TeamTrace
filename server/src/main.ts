@@ -47,6 +47,8 @@ import { GitHubOAuthSubsystem } from './subsystem/github/GitHubOAuthSubsystem.js
 import type { IGitHubOAuth } from './subsystem/github/IGitHubOAuth.js';
 import { UnconfiguredGitHubOAuth } from './subsystem/github/UnconfiguredGitHubOAuth.js';
 import { GitHubSubsystem } from './subsystem/github/GitHubSubsystem.js';
+import { PrismaPeerReviewRepository } from './modules/peerreview/repository/PeerReviewRepository.js';
+import { PeerReviewService } from './modules/peerreview/service/PeerReviewService.js';
 
 // Composition root: the only place that wires concrete classes together.
 const config = loadConfig();
@@ -127,6 +129,7 @@ const app = createApp({
   ),
   tasks: new TaskService(new PrismaTaskRepository(prisma), groupService, events),
   feedback: feedbackService,
+  peerReview: new PeerReviewService(new PrismaPeerReviewRepository(prisma)),
 });
 
 if (githubConfigured) {

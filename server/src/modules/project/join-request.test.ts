@@ -186,6 +186,21 @@ describe('Group join requests', () => {
     expect(repo.requests).toHaveLength(0);
   });
 
+  it('rejects join requests and approvals after grouping is locked', async () => {
+    repo.context.groupingLocked = true;
+
+    await expect(service.requestJoin(GROUP_ID, STUDENT_ID)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      details: { reason: 'GROUPING_LOCKED' },
+    });
+
+    await repo.createPending(GROUP_ID, STUDENT_ID);
+    await expect(service.approveJoinRequest(REQUEST_ID, LEADER_ID)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      details: { reason: 'GROUPING_LOCKED' },
+    });
+  });
+
   it('prevents a Student already in another Group in the Project from requesting', async () => {
     repo.context.isActiveInProjectGroup = true;
 
