@@ -14,7 +14,7 @@ Express backend ─────────────────────�
    Repository (Prisma) ─► PostgreSQL                           │  worker_threads ─► analysis/engine
    subsystem/github  ─► GitHub API (GitHub App, read-only)     │
    subsystem/anomaly ─► isolation-forest (npm, in process)     │
-   subsystem/llm     ─► LLM provider (post-MVP)                │
+   subsystem/llm     ─► LLM provider                           │
 ──────────────────────────────────────────────────────────────┘
 ```
 
@@ -63,7 +63,7 @@ server/src/
 │   ├── anomaly/      IAnomalyDetector, AnomalyDetectionSubsystem, AnomalyDetectionController, IsolationForestBoundary
 │   └── llm/          ILLMService, LLMSubsystem, LLMSubsystemController, LLMBoundary, FakeLLMService
 └── infrastructure/
-    ├── scheduler/    SyncScheduler (node-cron)
+    ├── scheduler/    SyncScheduler, ProjectCloseScheduler (node-cron)
     └── worker/       AnalysisWorker (worker_threads)
 ```
 

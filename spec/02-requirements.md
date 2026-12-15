@@ -11,10 +11,11 @@ The system must…
 | FR01 | Let users register, sign in and sign out with email and password | M | UC01, UC21, UC22 |
 | FR02 | Restrict every page and piece of data by account role and relation to the Project / Group | M | all |
 | FR03 | Let the Admin grant and revoke the Instructor role, lock and unlock accounts | M | UC03 |
-| FR04 | Let an Instructor create a Project with a period, Group size limits, Indicator weights and flag threshold | M | UC04 |
+| FR04 | Let an Instructor create a Project with a Term, Course Code, Class Code, period, Group size limits, Indicator weights and flag threshold | M | UC04 |
 | FR05 | Generate a Join Code per Project and let Students join with it | M | UC04, UC05 |
 | FR40 | Show the data collection and use notice, which the Student must accept before joining a Project | M | UC05 |
-| FR41 | Let an Instructor close a Project (read-only) and delete a Project with all its data | S | UC04 |
+| FR41 | Let an Instructor close a Project (read-only) and delete a Project with all its data; close a Project automatically 30 days after its end date (BR-33) | S | UC04 |
+| FR46 | List a user's Projects by Term, with active Projects first and closed Projects in an archive | S | UC04 |
 | FR06 | Allow several Instructors per Project | S | UC04 |
 | FR07 | Let Students create a Group or request to join one (Group Leader approves); a Student is in at most one Group per Project | M | UC06, UC24, UC25 |
 | FR37 | Let an Instructor lock grouping and add, move or remove Students between Groups at any time | M | UC23 |
@@ -52,7 +53,7 @@ The system must…
 | FR42 | Let users view and edit their display name and change their password | S | UC02 |
 | FR43 | Let a Student leave a Group before grouping is locked | C | UC26 |
 | FR44 | Let an Instructor trigger re-analysis manually | S | UC17 |
-| FR45 | Suggest Complexity Points with an LLM service, for reference only (post-MVP) | C | UC28 |
+| FR45 | Suggest Complexity Points with an LLM service, for reference only | S | UC28 |
 
 ## Non-functional requirements
 
@@ -119,3 +120,4 @@ The system must…
 | BR-30 | GitHub sync runs every 6 hours by default and when a repository is first linked; the Instructor can trigger re-analysis manually. |
 | BR-31 | A Group gets the "work concentration" label when one member has I1 ≥ 2.0, or the model finds a high-side outlier (BR-18). |
 | BR-32 | When a Student leaves or is removed, their unfinished Tasks go to the Group Leader, back to To Do, and the Group Leader is notified to reassign them; if the removed Student is the Group Leader, the Instructor appoints a new one first (BR-02). |
+| BR-33 | A Project closes automatically 30 days after its end date; the 30 days are a grace period for flag decisions, explanations and Peer Review. The Instructor can close it earlier. Closing locks grouping and makes the Project read-only (BR-27); the end date can no longer change. |

@@ -1,10 +1,10 @@
 # 08 · AI feature
 
-Main AI feature: **detecting abnormally low contribution** (UC16, UC31) with three statistical rules plus an Isolation Forest model. Secondary, post-MVP: **Complexity Points suggestion with an LLM** (UC28). Decisions: ADR 0001, 0002, 0004, 0006.
+Main AI feature: **detecting abnormally low contribution** (UC16, UC31) with three statistical rules plus an Isolation Forest model. Secondary: **Complexity Points suggestion with an LLM** (UC28). Decisions: ADR 0001, 0002, 0004, 0006.
 
 ## Problem
 
-| | Low-contribution detection (MVP) | Point suggestion (post-MVP) |
+| | Low-contribution detection (MVP) | Point suggestion |
 |---|---|---|
 | Input | Six Indicators per Student as multiples of Fair Share in their Group (BR-15) | Task title and description |
 | Output | Contribution Flag with source (rule / model / both) and an Indicator-based explanation; Group labels "not enough data", "too early", "work concentration" | Points ∈ {1, 2, 3, 5} or "over 5", reason, split suggestion |
@@ -79,7 +79,7 @@ Limits: behaviours, parameters and labels were set by one person, so the numbers
 
 | | Detection | Point suggestion |
 |---|---|---|
-| Cost | None: npm library in the backend, no ML service (ADR 0004) | Per request; provider chosen at post-MVP time (ADR 0006) |
+| Cost | None: npm library in the backend, no ML service (ADR 0004) | Per request; provider recorded in ADR 0006 |
 | Latency | Background worker after each sync (every 6 h), 60 s limit; reports read stored results (NFR-01, NFR-02) | ≤ 10 s, only when the Leader asks |
 | Quota | GitHub incremental fetch (NFR-03) | 10 requests / minute / user; no cache (every Task differs) |
 | Secrets | GitHub App key and LLM key only in server env vars (NFR-07) | |
