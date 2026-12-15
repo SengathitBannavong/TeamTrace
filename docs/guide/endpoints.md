@@ -8,7 +8,7 @@ order: 4
 
 Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the routers in `server/src/**/controller/*.ts`. A row with a file is served by the code today; a row without one is specified but not built yet.
 
-**52 of 84 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
+**56 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
 
 ## M1 · Users and notifications (8/11)
 
@@ -103,7 +103,7 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC14 | `PUT` | `/peer-review-rounds/:roundId/my-submission` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `saveDraft()` |
 | UC14 | `POST` | `/peer-review-rounds/:roundId/my-submission/submit` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `submit()` |
 
-## M6 · Analysis and Contribution Flags (0/16)
+## M6 · Analysis and Contribution Flags (4/18)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
@@ -112,8 +112,10 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC17 | `GET` | `/groups/:groupId/report` | Instructor, Leader (objective Indicators only) | ⬜ not built |
 | UC17 | `GET` | `/groups/:groupId/members/:memberId/report` | Instructor, that Student | ⬜ not built |
 | UC17 | `GET` | `/groups/:groupId/activity?from=&to=` | Instructor, Member (per day, NFR-13) | ⬜ not built |
-| UC34 | `POST` | `/groups/:groupId/feedback` | Instructor | ⬜ not built |
-| UC34 | `GET` | `/groups/:groupId/feedback` | Instructor, Member (only feedback to them or the Group) | ⬜ not built |
+| UC34 | `GET` | `/projects/:projectId/feedback/recipients` | Instructor of the Project | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listRecipients()` |
+| UC34 | `POST` | `/groups/:groupId/feedback` | Instructor of the Project | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `send()` |
+| UC34 | `GET` | `/groups/:groupId/feedback` | Instructor, active Group member (only feedback to them or the Group) | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listForGroup()` |
+| UC34 | `GET` | `/me/feedback` | Student (only feedback to them or their Group) | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listMine()` |
 | UC18 | `GET` | `/projects/:projectId/flags?status=` | Instructor | ⬜ not built |
 | UC18 | `GET` | `/flags/:flagId` | Instructor, flagged Student | ⬜ not built |
 | UC30 | `GET` | `/flags/:flagId/explanation` | Instructor, flagged Student | ⬜ not built |

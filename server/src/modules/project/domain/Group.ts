@@ -20,6 +20,8 @@ export type ActiveMember = {
   isLeader: boolean;
 };
 
+export type GroupSummary = { id: string; projectId: string; name: string };
+
 export type ProjectPeriod = { startDate: Date; endDate: Date };
 
 export type CreatedGroup = {

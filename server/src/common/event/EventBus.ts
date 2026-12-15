@@ -1,11 +1,24 @@
 import { EventEmitter } from 'node:events';
-import type { DomainEvent, DomainEventListener } from './DomainEvent.js';
+import type { AsyncDomainEventListener, DomainEvent, DomainEventListener } from './DomainEvent.js';
 
 export class EventBus {
   private readonly emitter = new EventEmitter();
+  private readonly asyncListeners = new Map<string, AsyncDomainEventListener<DomainEvent>[]>();
 
   publish<E extends DomainEvent>(event: E): void {
     this.emitter.emit(event.type, event);
+  }
+
+  async publishAsync<E extends DomainEvent>(event: E): Promise<void> {
+    this.publish(event);
+    // The change is already saved: a failing listener must not turn it into an error the caller retries.
+    for (const listener of this.asyncListeners.get(event.type) ?? []) {
+      try {
+        await listener(event);
+      } catch (error) {
+        console.error(error);
+      }
+    }
   }
 
   subscribe<E extends DomainEvent>(type: E['type'], listener: DomainEventListener<E>): void {
@@ -16,5 +29,14 @@ export class EventBus {
         console.error(error);
       }
     });
+  }
+
+  subscribeAsync<E extends DomainEvent>(
+    type: E['type'],
+    listener: AsyncDomainEventListener<E>,
+  ): void {
+    const listeners = this.asyncListeners.get(type) ?? [];
+    listeners.push(listener as AsyncDomainEventListener<DomainEvent>);
+    this.asyncListeners.set(type, listeners);
   }
 }

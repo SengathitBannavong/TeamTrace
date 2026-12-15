@@ -7,11 +7,13 @@ import {
   type CreatedGroup,
   type GroupLeaderTransferResult,
   type GroupAccess,
+  type GroupSummary,
   type ProjectPeriod,
 } from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
 export type { ActiveMember, CreatedGroup, GroupAccess, ProjectPeriod };
+export type { GroupSummary };
 export type { GroupRole } from '../domain/Group.js';
 
 export interface IGroupService {
@@ -20,6 +22,8 @@ export interface IGroupService {
   createGroup(studentId: string, projectId: string, name: string): Promise<CreatedGroup>;
   transferLeader(groupId: string, actorId: string, newLeaderId: string): Promise<void>;
   listActiveMembers(groupId: string): Promise<ActiveMember[]>;
+  listGroupsForInstructor(projectId: string, instructorId: string): Promise<GroupSummary[] | null>;
+  listMyGroups(userId: string): Promise<GroupSummary[]>;
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   setGroupingLock(
     projectId: string,
@@ -46,6 +50,14 @@ export class GroupService implements IGroupService {
 
   listActiveMembers(groupId: string): Promise<ActiveMember[]> {
     return this.groups.listActiveMembers(groupId);
+  }
+
+  listGroupsForInstructor(projectId: string, instructorId: string): Promise<GroupSummary[] | null> {
+    return this.groups.listGroupsForInstructor(projectId, instructorId);
+  }
+
+  listMyGroups(userId: string): Promise<GroupSummary[]> {
+    return this.groups.listMyGroups(userId);
   }
 
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {

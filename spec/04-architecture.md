@@ -56,7 +56,8 @@ server/src/
 │   ├── task/         M3  Task, TaskStatusLog, TaskComment, PointSuggestionService
 │   ├── git/          M4  GitRepository, Commit, PullRequest, PRReview, SyncRun, CommitEmailClaim
 │   ├── peerreview/   M5  PeerReviewRound, PeerReviewSubmission, PeerRating
-│   └── analysis/     M6  AnalysisRun, GroupResult, MemberScore, IndicatorValue, ContributionFlag, FlagEvent, Explanation, InstructorFeedback
+│   ├── feedback/     M6  InstructorFeedback (UC34, its own folder so analysis/ holds only the analysis)
+│   └── analysis/     M6  AnalysisRun, GroupResult, MemberScore, IndicatorValue, ContributionFlag, FlagEvent, Explanation
 │       └── engine/       pure computation (IndicatorCalculator ×6, FlagDetector ×2, AnalysisEngine)
 ├── subsystem/
 │   ├── github/       IGitSource, GitHubSubsystem, GitHubSubsystemController, GitHubBoundary, FakeGitSource
