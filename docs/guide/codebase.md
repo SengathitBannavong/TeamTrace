@@ -1,3 +1,7 @@
+---
+order: 1
+---
+
 # Codebase map
 
 Where things are, and how the code follows (or does not yet follow) [04 Architecture](../../spec/04-architecture.md). Links to files open them on GitHub.
