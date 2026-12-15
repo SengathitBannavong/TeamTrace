@@ -113,6 +113,7 @@ export default defineConfig({
           { text: '0004 TypeScript monolith', link: '/docs/adr/0004-typescript-monolith-with-in-process-model' },
           { text: '0005 node-cron + worker', link: '/docs/adr/0005-node-cron-and-worker-thread-without-redis' },
           { text: '0006 LLM behind subsystem', link: '/docs/adr/0006-llm-point-suggestion-behind-subsystem' },
+          { text: '0007 Close 30 days after end', link: '/docs/adr/0007-close-projects-30-days-after-end-date' },
         ],
       },
     ],
