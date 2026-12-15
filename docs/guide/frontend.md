@@ -1,3 +1,7 @@
+---
+order: 3
+---
+
 # Frontend
 
 React 19 + Vite + Tailwind 4 + shadcn/ui, in [web/src](../../web/src/). UI text is in Vietnamese.
@@ -7,7 +11,7 @@ React 19 + Vite + Tailwind 4 + shadcn/ui, in [web/src](../../web/src/). UI text 
 | Path | What it holds |
 |---|---|
 | [main.tsx](../../web/src/main.tsx) | All routes. Routes inside `RequireAuth roles={[…]}` are limited to that role |
-| [api/](../../web/src/api/) | One file per backend area (`auth`, `users`, `projects`, `git`, `task`). Every call goes through [api/client.ts](../../web/src/api/client.ts); `fetch` anywhere else fails lint |
+| [api/](../../web/src/api/) | One file per backend area (`auth`, `users`, `projects`, `git`, `task`, `peerReview`). Every call goes through [api/client.ts](../../web/src/api/client.ts); `fetch` anywhere else fails lint |
 | [auth/](../../web/src/auth/) | `AuthContext` (current user from `GET /auth/me`), `RequireAuth`, role → home page |
 | [pages/](../../web/src/pages/) | One folder per area: `student/`, `instructor/`, `admin/`, `group/`, `task/`, `dev/` |
 | [components/](../../web/src/components/) | Shared TeamTrace components and the app shell |
@@ -22,13 +26,13 @@ React 19 + Vite + Tailwind 4 + shadcn/ui, in [web/src](../../web/src/). UI text 
 | `/` | redirects to the role's home | Signed in |
 | `/profile` | [ProfilePage.tsx](../../web/src/pages/ProfilePage.tsx) | Signed in |
 | `/student` | [StudentHomePage.tsx](../../web/src/pages/student/StudentHomePage.tsx): join a Project with a Join Code, my Projects | Student |
-| `/instructor` | [InstructorHomePage.tsx](../../web/src/pages/instructor/InstructorHomePage.tsx) (placeholder) | Instructor |
+| `/instructor` | [InstructorHomePage.tsx](../../web/src/pages/instructor/InstructorHomePage.tsx): my Projects, close and delete a Project | Instructor |
 | `/admin` | [AdminHomePage.tsx](../../web/src/pages/admin/AdminHomePage.tsx) (placeholder) | Admin |
 | `/groups/:groupId/repository` | [GroupRepositoryPage.tsx](../../web/src/pages/group/GroupRepositoryPage.tsx) | Group members, Instructors (server decides) |
 | `/groups/:groupId/tasks` | [TaskBoardPage.tsx](../../web/src/pages/task/TaskBoardPage.tsx): Kanban, create, edit, delete, status buttons | Group members, Instructors (server decides) |
 | `/dev/ui` | [UiKitPage.tsx](../../web/src/pages/dev/UiKitPage.tsx): every shared component | Development only |
 
-The Group pages sit outside the role guards on purpose: Instructors and Students both open them, and the server answers 403 / 404 for anyone else. Several sidebar links in [AppLayout.tsx](../../web/src/components/AppLayout.tsx) point at pages that are not built yet.
+The Group pages sit outside the role guards on purpose: Instructors and Students both open them, and the server answers 403 / 404 for anyone else. Several sidebar links in [AppLayout.tsx](../../web/src/components/AppLayout.tsx) point at pages that are not built yet. Peer Review has an API client ([api/peerReview.ts](../../web/src/api/peerReview.ts)) but no page yet.
 
 ## Shared components
 

@@ -1,3 +1,7 @@
+---
+order: 1
+---
+
 # Codebase map
 
 Where things are, and how the code follows (or does not yet follow) [04 Architecture](../../spec/04-architecture.md). Links to files open them on GitHub.
@@ -19,7 +23,7 @@ Where things are, and how the code follows (or does not yet follow) [04 Architec
 
 ## How a request travels
 
-```
+```text
 Browser ── fetch via web/src/api/client.ts ──► /api/v1/...  (Vite proxies to :3000 in development)
   │
   ▼
@@ -44,10 +48,10 @@ domain/       types and single-object rules (state machines, value checks)
 | Spec module | Folder | State | Talks to other modules through |
 |---|---|---|---|
 | M1 Identity & Notification | [modules/identity](../../server/src/modules/identity/) | Accounts, sign-in, profile, admin role and lock. Notifications not built | `IAuthService`, `IUserService` |
-| M2 Project & Team | [modules/project](../../server/src/modules/project/) | Projects, Join Code, co-Instructors, Groups, join requests | `IGroupService` (the spec calls it `IProjectTeamService`), `IProjectService` |
+| M2 Project & Team | [modules/project](../../server/src/modules/project/) | Projects, Join Code, co-Instructors, Groups, join requests, leader hand-over, grouping lock, leave Group, close and delete Project. Term and auto-close not built | `IGroupService` (the spec calls it `IProjectTeamService`), `IProjectService` |
 | M3 Task | [modules/task](../../server/src/modules/task/) | CRUD, Kanban, status transitions with `task_status_log` | `ITaskService`, `ITaskQuery` |
 | M4 Git Integration | [modules/git](../../server/src/modules/git/) | Repository link, GitHub account link (OAuth), scheduled sync | `IGitRepositoryService`, `IGitSyncService`, `IGitDataQuery` |
-| M5 Peer Review | — | Not started | — |
+| M5 Peer Review | [modules/peerreview](../../server/src/modules/peerreview/) | Rounds, draft and submit ratings, progress | `IPeerReviewService` |
 | M6 Contribution Analysis | [modules/analysis](../../server/src/modules/analysis/) | Pure engine only: Indicators and Contribution Score | — |
 | (support) | [modules/health](../../server/src/modules/health/) | `GET /health`; the template for a new module | `IHealthService` |
 | (support) | [modules/seed](../../server/src/modules/seed/) | `npm run seed`: synthetic Projects for the demo and ADR 0002 | — |
@@ -60,7 +64,7 @@ Details per module: [Backend modules](./backend.md). Endpoint progress: [API end
 |---|---|---|
 | `subsystem/github` | [server/src/subsystem/github](../../server/src/subsystem/github/) | GitHub App (`GitHubSubsystem` → `GitHubSubsystemController` → `GitHubBoundary`) and OAuth. `Unconfigured*` variants answer 503 when no credentials are set; `Fake*` variants serve tests |
 | `subsystem/anomaly` | — | Not started (Isolation Forest, ADR 0001) |
-| `subsystem/llm` | — | Post-MVP (ADR 0006) |
+| `subsystem/llm` | — | Not started (UC28, ADR 0006) |
 | `infrastructure/scheduler` | [SyncScheduler.ts](../../server/src/infrastructure/scheduler/SyncScheduler.ts) | node-cron runs the GitHub sync (`SYNC_CRON`) |
 | `infrastructure/worker` | — | Not started (analysis in `worker_threads`, ADR 0005) |
 

@@ -33,7 +33,7 @@
 | UC25 | Approve join request | Group Leader | M2 | Accept or reject | M |
 | UC26 | Leave Group | Student | M2 | Leave before grouping is locked | C |
 | UC27 | Confirm Task done | Group Leader | M3 | Confirm Done or return a Task in review | M |
-| UC28 | Suggest Complexity Points | — (extends UC09; LLM service secondary) | M3 | Suggested Points; split suggestion if > 5 (post-MVP) | C |
+| UC28 | Suggest Complexity Points | — (extends UC09; LLM service secondary) | M3 | Suggested Points; split suggestion if > 5 | S |
 | UC29 | Send notification | — (included / extending) | M1 | Create an in-app notification | S |
 | UC30 | View Indicator explanation | Group Leader, Instructor | M6 | Flag source, deviating Indicators vs Fair Share | M |
 | UC31 | Detect anomalies with model | — (extends UC16) | M6 | Isolation Forest on eligible Students | S |
@@ -46,6 +46,9 @@
 | Field | Limit |
 |---|---|
 | Project name | 3–100 characters |
+| Term | `YYYYS`: 4-digit year + term 1–3 (`20261`) |
+| Course Code | 2–20 upper-case letters / digits (`IT4490`) |
+| Class Code | 1–20 letters / digits (`157240`) |
 | Group size min / max | 1–10, min ≤ max, max ≥ size of the largest existing Group |
 | Flag threshold k | 0.1–0.9 |
 | Warm-up period | 0–6 weeks |
@@ -60,10 +63,10 @@
 ## Core flows
 
 ### UC04 Manage Project
-Create: form pre-filled with default weights (BR-20) → validate → save with the current user as Instructor → generate unique Join Code → show detail page. Variants: edit (next analysis uses the new config; closed Projects are view-only), add co-Instructor by email (must have Instructor role), remove co-Instructor (never the last one), regenerate Join Code, close (read-only, stops sync and analysis), delete (retype the Project name; deletes everything).
+Create: form pre-filled with default weights (BR-20) and the current Term → enter Term, Course Code, Class Code, name, period → validate → save with the current user as Instructor → generate unique Join Code → show detail page. Variants: edit (next analysis uses the new config; closed Projects are view-only), add co-Instructor by email (must have Instructor role), remove co-Instructor (never the last one), regenerate Join Code, close (read-only, stops sync and analysis; also automatic 30 days after the end date, BR-33), list (by Term; closed Projects in the archive, FR46), delete (retype the Project name; deletes everything).
 
 ### UC09 Manage Task
-Leader opens the board → "Create Task" → title, description, assignee (active member), deadline (inside the Project period), Complexity Points {1, 2, 3, 5} → save as To Do → notify assignee. Non-leaders see the board read-only. Done Tasks cannot be edited or deleted (BR-11). Changing the assignee notifies both people. "Suggest points" (UC28) is post-MVP and never blocks the form.
+Leader opens the board → "Create Task" → title, description, assignee (active member), deadline (inside the Project period), Complexity Points {1, 2, 3, 5} → save as To Do → notify assignee. Non-leaders see the board read-only. Done Tasks cannot be edited or deleted (BR-11). Changing the assignee notifies both people. "Suggest points" (UC28) never blocks the form.
 
 ### UC10 + UC27 Task lifecycle
 Assignee: Start (To Do → In Progress) → Submit (In Progress → In Review) → Leader notified. Confirmer: Confirm Done (sets done time; on-time is derived) or Return with a reason (→ In Progress, assignee notified). The confirmer is the Leader, or another member when the assignee is the Leader; nobody confirms their own Task. Every change writes a status log entry. Drag-and-drop on the board calls the same actions.
@@ -83,7 +86,7 @@ Instructor: Project → Groups (members, open flags, labels, analysis mode, last
 ### UC18 Review Contribution Flag
 Instructor opens the Project's flags (Open and Awaiting explanation, filterable by Group, source, status) → selects one → explanation (UC30): source, deviating Indicators vs Fair Share, Peer Review comments, Student's explanation if any, suggested extra assessment (interview, knowledge check) → Confirm (Free-rider recorded) or Reject, with a reason → decision, actor, time, reason and Indicator snapshot stored; Student notified. Request explanation (UC32) moves the flag to Awaiting explanation; the Instructor can still decide without waiting. Reopen a decided flag with a reason. Another Instructor decided first: "Flag was updated", reload. Decided flags whose numbers changed a lot show a warning; the decision is never changed automatically.
 
-### UC28 Suggest Complexity Points (post-MVP)
+### UC28 Suggest Complexity Points
 In the Task form the Leader clicks "Suggest points" → title required → send title and description only to the LLM service → validate the answer (points ∈ {1, 2, 3, 5} or "over 5") → show Suggested Points, reason and split suggestion → Leader keeps or changes the value and continues UC09. Timeout (10 s), quota, error or invalid answer: "Cannot suggest now, please choose yourself"; the form keeps working. Nothing is stored (BR-28).
 
 ## User stories
