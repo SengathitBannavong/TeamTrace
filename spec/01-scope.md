@@ -38,7 +38,7 @@ What sets TeamTrace apart from GitHub Classroom, CATME and similar tools:
 | Admin | Manages user accounts |
 | Scheduler | External actor (time): triggers GitHub sync and analysis |
 | GitHub | External system: OAuth, read-only commits / PRs / reviews via the GitHub App |
-| LLM service | Secondary external actor for UC28 (post-MVP) |
+| LLM service | Secondary external actor for UC28 |
 
 ## Out of scope (MVP)
 
@@ -53,9 +53,10 @@ What sets TeamTrace apart from GitHub Classroom, CATME and similar tools:
 | GitLab or other Git hosts; several repositories per Group | GitHub only, one repository per Group (BR-07) |
 | LLM analysis of commit or PR content | Not planned |
 | Skill-based task recommendation | Not planned |
+| Course and class management (enrolment lists, timetables, importing class rosters) | Term, Course Code and Class Code are fields on the Project; Students still join with the Join Code (UC05) |
 | Automatic data deletion jobs | Instructor deletes a Project manually (FR41); NFR-23 retention is a later task |
 
-**Post-MVP:** UC28 / FR45 Suggested Points from an LLM (ADR 0006). Build it only after every Must story is Done.
+**In scope since 2026-12-15:** UC28 / FR45 Suggested Points from an LLM (ADR 0006), moved in from post-MVP. It never blocks the Task form and is never used in Indicators (BR-28).
 
 Deliberate deviations from the topic (explained in the report): only the Instructor, not the Group Leader, can see flags and request explanations (ADR 0003).
 

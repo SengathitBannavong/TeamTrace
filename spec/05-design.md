@@ -92,7 +92,7 @@ Each external dependency is wrapped the same way: **Subsystem** (implements the 
 |---|---|---|---|---|
 | `subsystem/github` | `IGitSource { fetchChanges(repo, since): GitChanges; hasAccess(repo): boolean }` | Octokit (GitHub App installation token, read-only) | `FakeGitSource` (fixtures) | `RepoAccessLostException` → mark repository ACCESS_LOST, notify Leader. `RateLimitException` / network → SyncRun FAILED, keep old data, retry next cycle |
 | `subsystem/anomaly` | `IAnomalyDetector { detect(matrix: IndicatorMatrix): AnomalyScore[] }` | `isolation-forest` npm (100 trees, sample 256) | — (tests stub the interface) | `InsufficientDataException` (< 20 eligible Students), `ModelFailedException` → analysis runs rules only, mode recorded |
-| `subsystem/llm` (post-MVP) | `ILLMService { suggestPoints(title, description): PointSuggestion }` | LLM provider over HTTPS, 10 s timeout, key from env | `FakeLLMService` | `LLMUnavailableException`, `InvalidSuggestionException` → `PointSuggestion.none()`, form unaffected |
+| `subsystem/llm` | `ILLMService { suggestPoints(title, description): PointSuggestion }` | LLM provider over HTTPS, 10 s timeout, key from env | `FakeLLMService` | `LLMUnavailableException`, `InvalidSuggestionException` → `PointSuggestion.none()`, form unaffected |
 
 `IsolationForestDetector` (a `FlagDetector`) holds an `IAnomalyDetector` and keeps only Students with Contribution Score < 1.0; high-side outliers become the Group label (BR-18).
 
@@ -143,7 +143,7 @@ Every change writes a `FlagEvent` (actor or system, from, to, reason, time) and,
 
 | Entity | States |
 |---|---|
-| Project | OPEN (grouping open ↔ grouping locked) → CLOSED (read-only) → deleted |
+| Project | OPEN (grouping open ↔ grouping locked) → CLOSED (read-only; by the Instructor, or 30 days after the end date, BR-33) → deleted |
 | PeerReviewRound | OPEN → CLOSED (Instructor closes early, or `closesAt` passes); at most one OPEN per Project |
 | PeerReviewSubmission | DRAFT ↔ SUBMITTED while the round is open; after close: SUBMITTED counts for I6, DRAFT is discarded |
 | GitRepository link | ACTIVE ↔ ACCESS_LOST; unlink keeps synced data |

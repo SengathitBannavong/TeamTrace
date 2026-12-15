@@ -6,7 +6,10 @@ Use these terms exactly, in code, UI copy, issues and docs. Identifiers in code 
 
 | Term | Meaning |
 |---|---|
-| **Project** (Dự án môn học) | A group assignment an Instructor creates once for many Students. Has a period, Group size limits and evaluation settings; contains many Groups. There is no "course" or "class" concept. |
+| **Project** (Dự án môn học) | A group assignment an Instructor creates once for many Students. Has a period, Group size limits and evaluation settings; contains many Groups. Labelled with a Term, a Course Code and a Class Code; these are fields, not separate entities (no enrolment lists). |
+| **Term** (Học kỳ) | The university term a Project belongs to, written `YYYYS` (`20261` = 2026, term 1; S ∈ 1–3). Projects are listed by Term. |
+| **Course Code / Class Code** (Mã học phần / Mã lớp) | The course (`IT4490`) and class section the Project is for, as given by the university. |
+| **Archived Project** (Dự án lưu trữ) | A closed Project: read-only, listed under its Term in the archive. A Project closes when the Instructor closes it or 30 days after its end date (BR-33). |
 | **Group** (Nhóm) | Students working together in one Project. A Student belongs to at most one Group per Project. Table name `student_group` (`group` is an SQL keyword). |
 | **Join Code** (Mã tham gia) | Code the Instructor gives Students to join a Project. 8 upper-case letters/digits. |
 | **Student** (Sinh viên) | A user who joins Projects and Groups. |
@@ -22,7 +25,7 @@ Use these terms exactly, in code, UI copy, issues and docs. Identifiers in code 
 |---|---|
 | **Task** (Nhiệm vụ) | A unit of Group work with exactly one assignee and a deadline. Status: To Do → In Progress → In Review → Done. No sub-tasks. |
 | **Complexity Points** (Điểm độ phức tạp) | Official size of a Task set by the Group Leader: one of {1, 2, 3, 5}. |
-| **Suggested Points** (Điểm gợi ý) | Size proposed by the LLM service for reference only (post-MVP). Never stored, never used in Indicators. |
+| **Suggested Points** (Điểm gợi ý) | Size proposed by the LLM service for reference only. Never stored, never used in Indicators. |
 | **Repository** (Kho mã) | The GitHub repository linked to a Group; one per Group within a Project. Class `GitRepository`. |
 | **GitHub App** | The system's GitHub App, installed on a repository with read-only permissions. |
 | **Linked GitHub Account** | A GitHub account a Student proved they own via OAuth. |

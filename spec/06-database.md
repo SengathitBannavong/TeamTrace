@@ -25,7 +25,7 @@ Names: snake_case English. `user` → `app_user`, `group` → `student_group` (S
 
 | Area | Tables |
 |---|---|
-| Users, Projects, Groups | `app_user`, `project` (config merged in: k, warm-up, min Done Tasks, unattributed ratio), `project_instructor`, `project_member` (data notice accepted at), `indicator` (I1–I6 reference rows), `project_indicator_weight`, `student_group`, `group_member` (leader, ACTIVE / LEFT, free-rider), `join_request` |
+| Users, Projects, Groups | `app_user`, `project` (term, course code, class code; config merged in: k, warm-up, min Done Tasks, unattributed ratio), `project_instructor`, `project_member` (data notice accepted at), `indicator` (I1–I6 reference rows), `project_indicator_weight`, `student_group`, `group_member` (leader, ACTIVE / LEFT, free-rider), `join_request` |
 | Tasks | `task`, `task_status_log`, `task_comment` |
 | Git | `linked_github_account`, `git_repository`, `sync_run`, `git_commit`, `pull_request`, `pr_review`, `commit_email_claim` |
 | Peer Review | `peer_review_round`, `peer_review_submission`, `peer_rating` |
@@ -51,6 +51,7 @@ Views: `v_commit_author` resolves each commit's author (linked GitHub login firs
 | Manual analysis has a triggering user | `CHECK ((trigger = 'MANUAL') = (triggered_by IS NOT NULL))` |
 | Instructor flag decisions have a reason ≥ 10 chars | `CHECK` on `flag_event` |
 | Deleting a Project deletes all its data (FR41, BR-27) | `ON DELETE CASCADE` chain project → group → member → tasks, scores, flags |
+| Term format (BR-33, FR46) | `CHECK (term ~ '^[0-9]{4}[1-3]$')`; index `project (term)` for the list by Term |
 
 Checked in services (need several rows or tables): weights sum to 100; one Group per Student per Project (BR-01); one repository per Group per Project (BR-07); flag optimistic lock (`version`); a member is never deleted by the business, only marked LEFT.
 

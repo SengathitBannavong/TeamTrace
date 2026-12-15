@@ -24,3 +24,7 @@ UC28 lets a Group Leader press "Suggest points" in the Task form and get Complex
 - `FakeLLMService` is used in tests and when the feature is off.
 - If the LLM is unavailable, every core feature still works; no other use case depends on UC28.
 - Provider and model are not chosen yet. Decide when post-MVP work starts, based on price per request and latency, and record it here.
+
+## Note 2026-12-15
+
+UC28 / FR45 moved from post-MVP into scope (Should, sprint S3). The decision above is unchanged; the provider and model are still to be recorded here when US-45 starts.
