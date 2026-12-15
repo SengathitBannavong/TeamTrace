@@ -1,7 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EventBus } from '../../common/event/EventBus.js';
 import { InstructorFeedbackSentEvent } from '../../common/event/InstructorFeedbackSentEvent.js';
 import { SESSION_COOKIE } from '../../common/http/AuthMiddleware.js';
@@ -117,6 +117,7 @@ function setup() {
   const service = new FeedbackService(repository, groups, events);
   return {
     service,
+    groupRepo,
     repository,
     sentEvents,
     notifications,
@@ -235,6 +236,30 @@ describe('Instructor feedback', () => {
     await expect(
       service.send(instructorId, groupId, 'Target not in this Group', outsideId),
     ).rejects.toMatchObject<Partial<AppError>>({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('rejects feedback to a closed Project and still saves feedback when a notification fails', async () => {
+    const { service, groupRepo, projectId, groupId, instructorId } = setup();
+    groupRepo.projects.find((project) => project.id === projectId)!.status = 'CLOSED';
+    await expect(service.send(instructorId, groupId, 'Late feedback')).rejects.toMatchObject<
+      Partial<AppError>
+    >({ code: 'CONFLICT', details: { reason: 'PROJECT_CLOSED' } });
+
+    const open = setup();
+    const events = new EventBus();
+    events.subscribeAsync<InstructorFeedbackSentEvent>('instructor.feedback.sent', async () => {
+      throw new Error('notification insert failed');
+    });
+    const failing = new FeedbackService(open.repository, new GroupService(open.groupRepo), events);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(
+      failing.send(open.instructorId, open.groupId, 'Saved anyway'),
+    ).resolves.toMatchObject({
+      content: 'Saved anyway',
+    });
+    expect(open.repository.rows).toHaveLength(1);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
   it('serves the documented request and response statuses and enforces the role at HTTP level', async () => {

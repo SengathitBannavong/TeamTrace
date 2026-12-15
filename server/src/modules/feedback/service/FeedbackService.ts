@@ -62,6 +62,9 @@ export class FeedbackService implements IFeedbackService {
     if (access.role !== 'INSTRUCTOR') {
       throw new AppError('FORBIDDEN', 'Only a Project Instructor may send feedback');
     }
+    if (access.projectStatus === 'CLOSED') {
+      throw new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
+    }
 
     const members = await this.groups.listActiveMembers(groupId);
     if (studentId && !members.some((member) => member.userId === studentId)) {

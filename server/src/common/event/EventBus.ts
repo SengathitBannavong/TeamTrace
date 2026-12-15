@@ -11,8 +11,13 @@ export class EventBus {
 
   async publishAsync<E extends DomainEvent>(event: E): Promise<void> {
     this.publish(event);
+    // The change is already saved: a failing listener must not turn it into an error the caller retries.
     for (const listener of this.asyncListeners.get(event.type) ?? []) {
-      await listener(event);
+      try {
+        await listener(event);
+      } catch (error) {
+        console.error(error);
+      }
     }
   }
 
