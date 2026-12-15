@@ -15,6 +15,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: node .github/scripts/check-deps.mjs # AGENTS.md: no dependency the spec does not name
+      - run: node .github/scripts/docs-endpoints.mjs --check # docs/guide/endpoints.md matches spec/07 and the routers
       - run: npm ci # postinstall runs prisma generate (no database needed)
       - run: npm run lint # NFR-22 + architecture rules in eslint.config.js
       - run: npm run typecheck

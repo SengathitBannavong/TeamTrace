@@ -24,7 +24,7 @@ If the spec and the code disagree, the spec wins; if the spec is wrong, fix the 
 ## Scope rules (do not drift)
 
 - Build only what an issue asks for. No issue, no code: open an issue or ask first.
-- Out of scope for the MVP (`spec/01-scope.md`): automatic group assignment, chat or forums, file upload (links only), time tracking, email notifications, GitLab or other Git hosts, more than one repository per Group, LLM analysis of commit content. UC28 (LLM Complexity Points suggestion) is post-MVP.
+- Out of scope for the MVP (`spec/01-scope.md`): automatic group assignment, chat or forums, file upload (links only), time tracking, email notifications, GitLab or other Git hosts, more than one repository per Group, LLM analysis of commit content. UC28 (LLM Complexity Points suggestion) is in scope (Should) but only suggests points; it never feeds the Indicators (BR-28).
 - Do not add a dependency, service, queue, cache or framework that the spec does not name. The stack is fixed in `spec/04-architecture.md`.
 - Do not rename domain terms. Use the words in `spec/00-context.md` exactly (Project, Group, Group Leader, Task, Complexity Points, Indicator, Fair Share, Contribution Score, Contribution Flag, Free-rider…).
 

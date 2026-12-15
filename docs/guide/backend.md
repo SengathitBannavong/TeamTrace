@@ -1,3 +1,7 @@
+---
+order: 2
+---
+
 # Backend modules
 
 Each module in `server/src/modules/<name>/` has the four layers of [04 Architecture](../../spec/04-architecture.md): `controller` → `service` → `repository` → `domain`. Tests sit next to the code and use the fakes in `testing/`. Endpoints per module: [API endpoints](./endpoints.md).
