@@ -36,7 +36,9 @@ Projects, Join Codes, co-Instructors, Groups and join requests.
 
 **`IGroupService` is how other modules ask about Groups.** `getGroupAccess(groupId, userId)` returns the caller's role in the Group (`LEADER`, `MEMBER`, `INSTRUCTOR`) or `null` when they have no relation, which services report as 404 so the Group's existence does not leak. `task` and `git` both use it.
 
-Not built yet: grouping lock and moving Students (UC23), leader hand-over (UC06), leave Group (UC26), close and delete Project.
+`IGroupService` also covers leader hand-over (`transferLeader`, UC06), the grouping lock and moving Students (`setGroupingLock`, `assignStudent`, UC23) and leaving a Group (`leaveGroup`, UC26). `IProjectService.closeProject` and `deleteProject` close and delete a Project.
+
+Not built yet: Term, Course Code, Class Code and the automatic close 30 days after the end date (BR-33, [ADR 0007](../adr/0007-close-projects-30-days-after-end-date.md)).
 
 ## task (M3)
 
@@ -53,7 +55,7 @@ Tasks, the Kanban board and status changes.
 - Each transition locks the row (`SELECT … FOR UPDATE`) and writes one `task_status_log` row in the same transaction, so a double click cannot apply it twice.
 - Edits are stored in `task_status_log` as rows whose status does not change, with the changed fields as JSON in `reason`. `ITaskQuery` filters them out for the analysis.
 
-Not built yet: comments (UC11), Complexity Points suggestion (UC28, post-MVP).
+Not built yet: comments (UC11), Complexity Points suggestion (UC28, through `subsystem/llm`).
 
 ## git (M4)
 
@@ -69,6 +71,20 @@ Linking a Group's repository and each Student's GitHub account, and syncing acti
 GitHub is reached only through [subsystem/github](../../server/src/subsystem/github/). The sync is started by [SyncScheduler.ts](../../server/src/infrastructure/scheduler/SyncScheduler.ts) or `POST /groups/:groupId/repository/sync`. Without GitHub credentials in `.env` the module still starts and the GitHub-backed endpoints answer 503.
 
 Not built yet: unattributed commit claims (UC12).
+
+## peerreview (M5)
+
+Peer Review rounds and the ratings Students give each other.
+
+| Layer | Files |
+|---|---|
+| controller | [PeerReviewController.ts](../../server/src/modules/peerreview/controller/PeerReviewController.ts) · [peerReviewSchemas.ts](../../server/src/modules/peerreview/controller/peerReviewSchemas.ts) |
+| service | [PeerReviewService.ts](../../server/src/modules/peerreview/service/PeerReviewService.ts) `IPeerReviewService` |
+| repository | [PeerReviewRepository.ts](../../server/src/modules/peerreview/repository/PeerReviewRepository.ts) |
+| domain | [PeerReview.ts](../../server/src/modules/peerreview/domain/PeerReview.ts) |
+
+- The Instructor opens, extends and closes a round for a Project (`openRound`, `extendRound`, `closeRound`) and follows `getProgress`.
+- A Student saves a draft with `saveDraft`, then `submit` once every other member is rated. Both are refused after the round closes or when the Project is closed.
 
 ## analysis (M6)
 

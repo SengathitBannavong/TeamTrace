@@ -4,7 +4,9 @@ status: proposed
 
 # Close Projects automatically 30 days after the end date
 
-TeamTrace is used for university courses: every Project belongs to a Term and ends with the course. Until now a Project stayed open until the Instructor closed it by hand (FR41), so old Projects kept accepting Tasks, syncs and analysis runs, and the list mixed past and current Terms. The Instructor still needs time after the end date to decide flags (UC18), read explanations (UC19) and close the last Peer Review round. We add Term, Course Code and Class Code to the Project, and a daily job closes every `ACTIVE` Project whose end date is more than 30 days ago. Closing reuses the existing `CLOSED` status (read-only, grouping locked), so every rule that already rejects writes to a closed Project applies without change. Closed Projects are shown as an archive, grouped by Term.
+TeamTrace is used for university courses: every Project belongs to a Term and ends with the course. Until now a Project stayed open until the Instructor closed it by hand (FR41), so old Projects kept accepting Tasks, syncs and analysis runs, and the list mixed past and current Terms. The Instructor still needs time after the end date to decide flags (UC18), read explanations (UC19) and close the last Peer Review round.
+
+We add Term, Course Code and Class Code to the Project, and a daily job closes every `ACTIVE` Project whose end date is more than 30 days ago. Closing reuses the existing `CLOSED` status (read-only, grouping locked), so every rule that already rejects writes to a closed Project applies without change. Closed Projects are shown as an archive, grouped by Term.
 
 ## Considered options
 
