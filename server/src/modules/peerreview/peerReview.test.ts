@@ -183,6 +183,20 @@ describe('Student Peer Review submission (US-44)', () => {
     expect(updated.body.submission.status).toBe('DRAFT');
   });
 
+  it.each([
+    ['minimum score and comment length', 1, 'x'],
+    ['maximum score and comment length', 5, 'x'.repeat(1000)],
+  ])('accepts %s', async (_case, score, comment) => {
+    const res = await saveDraft(reviewerCookie, [
+      { rateeMemberId: memberMemberId, score, comment },
+    ]);
+
+    expect(res.status).toBe(200);
+    expect(res.body.submission.ratings).toEqual([
+      { rateeMemberId: memberMemberId, score, comment },
+    ]);
+  });
+
   it('rejects self-review, duplicate rating, and invalid scores/comments', async () => {
     const self = await saveDraft(reviewerCookie, [
       { rateeMemberId: reviewerMemberId, score: 5, comment: 'Tự đánh giá' },
@@ -199,6 +213,15 @@ describe('Student Peer Review submission (US-44)', () => {
       { rateeMemberId: memberMemberId, score: 6, comment: '' },
     ]);
     expect(invalid.status).toBe(400);
+  });
+
+  it('rejects a Peer Review comment longer than 1000 characters', async () => {
+    const res = await saveDraft(reviewerCookie, [
+      { rateeMemberId: memberMemberId, score: 4, comment: 'x'.repeat(1001) },
+    ]);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('rejects incomplete submissions', async () => {

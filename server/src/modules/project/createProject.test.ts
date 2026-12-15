@@ -118,17 +118,55 @@ describe('POST /api/v1/projects (US-06)', () => {
     expect(res.body.project).toMatchObject({ weights, flagThresholdK: 0.4, minGroupSize: 2 });
   });
 
+  it('accepts Project name, Group size, threshold, and warm-up boundary values', async () => {
+    const cookie = signedIn('INSTRUCTOR').cookie;
+    const shortestName = await create(cookie, { ...valid, name: 'abc' });
+    const longestName = await create(cookie, {
+      ...valid,
+      name: 'x'.repeat(100),
+      minGroupSize: 1,
+      maxGroupSize: 10,
+      flagThresholdK: 0.1,
+      warmUpWeeks: 0,
+    });
+    const upperThresholdAndWarmUp = await create(cookie, {
+      ...valid,
+      name: 'Another valid Project',
+      flagThresholdK: 0.9,
+      warmUpWeeks: 6,
+    });
+
+    expect(shortestName.status).toBe(201);
+    expect(longestName.status).toBe(201);
+    expect(longestName.body.project).toMatchObject({
+      name: 'x'.repeat(100),
+      minGroupSize: 1,
+      maxGroupSize: 10,
+      flagThresholdK: 0.1,
+      warmUpWeeks: 0,
+    });
+    expect(upperThresholdAndWarmUp.status).toBe(201);
+    expect(upperThresholdAndWarmUp.body.project).toMatchObject({
+      flagThresholdK: 0.9,
+      warmUpWeeks: 6,
+    });
+  });
+
   it.each([
     ['end date before start date', { endDate: '2026-09-01' }, 'endDate'],
     ['end date equal to start date', { endDate: '2026-09-07' }, 'endDate'],
+    ['name longer than 100 characters', { name: 'x'.repeat(101) }, 'name'],
     ['min Group size above max', { minGroupSize: 6, maxGroupSize: 4 }, 'minGroupSize'],
     ['min above the default max', { minGroupSize: 6 }, 'minGroupSize'],
+    ['Group size below 1', { minGroupSize: 0 }, 'minGroupSize'],
     [
       'weights not summing to 100',
       { weights: { I1: 25, I2: 15, I3: 15, I4: 15, I5: 10, I6: 10 } },
       'weights',
     ],
     ['k outside 0.1–0.9', { flagThresholdK: 0.95 }, 'flagThresholdK'],
+    ['warm-up period below 0 weeks', { warmUpWeeks: -1 }, 'warmUpWeeks'],
+    ['warm-up period above 6 weeks', { warmUpWeeks: 7 }, 'warmUpWeeks'],
     ['name shorter than 3 characters', { name: 'ab' }, 'name'],
     ['Group size above 10', { maxGroupSize: 11 }, 'maxGroupSize'],
   ])('rejects %s and creates nothing', async (_case, change, field) => {
