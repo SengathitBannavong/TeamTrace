@@ -8,6 +8,7 @@ import {
   type GroupAccess,
   type GroupingState,
   type ProjectPeriod,
+  type ProjectRoster,
   type GroupingLockResult,
   type StudentAssignmentResult,
   type LeaveGroupResult,
@@ -127,6 +128,28 @@ export class InMemoryGroupRepository implements IGroupRepository {
         .map((m) => m.groupId),
     );
     return this.groups.filter((group) => groupIds.has(group.id)).map((group) => ({ ...group }));
+  }
+
+  async findRoster(projectId: string): Promise<ProjectRoster | null> {
+    const project = this.projects.find((p) => p.id === projectId);
+    if (!project) return null;
+    return {
+      status: project.status,
+      startDate: project.period?.startDate ?? new Date(0),
+      instructorUserIds: project.instructorIds ?? [],
+      groups: this.groups
+        .filter((g) => g.projectId === projectId)
+        .map((g) => ({
+          groupId: g.id,
+          members: this.members
+            .filter((m) => m.groupId === g.id)
+            .map((m) => ({
+              memberId: m.id ?? `member-${m.userId}`,
+              userId: m.userId,
+              status: m.active ? ('ACTIVE' as const) : ('LEFT' as const),
+            })),
+        })),
+    };
   }
 
   async findProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {

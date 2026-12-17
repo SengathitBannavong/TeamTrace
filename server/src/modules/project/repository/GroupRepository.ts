@@ -9,6 +9,7 @@ import {
   type GroupAccess,
   type GroupingState,
   type ProjectPeriod,
+  type ProjectRoster,
   GroupLeaderTransferConflictError,
   type GroupingLockResult,
   type StudentAssignmentResult,
@@ -34,6 +35,7 @@ export interface IGroupRepository {
   listGroupsForInstructor(projectId: string, instructorId: string): Promise<GroupSummary[] | null>;
   listMyGroups(userId: string): Promise<GroupSummary[]>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
+  findRoster(projectId: string): Promise<ProjectRoster | null>;
   setGroupingLock(projectId: string, actorId: string, locked: boolean): Promise<GroupingLockResult>;
   assignStudent(
     projectId: string,
@@ -206,6 +208,39 @@ export class PrismaGroupRepository implements IGroupRepository {
       projectId: group.project_id,
       name: group.name,
     }));
+  }
+
+  async findRoster(projectId: string): Promise<ProjectRoster | null> {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        status: true,
+        start_date: true,
+        project_instructor: { select: { user_id: true } },
+        student_group: { select: { id: true } },
+      },
+    });
+    if (!project) return null;
+    // Queried apart: the pulled schema models group_member as one-to-one on student_group.
+    const members = await this.prisma.group_member.findMany({
+      where: { student_group: { project_id: projectId } },
+      select: { id: true, group_id: true, user_id: true, status: true },
+    });
+    return {
+      status: project.status as ProjectRoster['status'],
+      startDate: project.start_date,
+      instructorUserIds: project.project_instructor.map((i) => i.user_id),
+      groups: project.student_group.map((g) => ({
+        groupId: g.id,
+        members: members
+          .filter((m) => m.group_id === g.id)
+          .map((m) => ({
+            memberId: m.id,
+            userId: m.user_id,
+            status: m.status as 'ACTIVE' | 'LEFT',
+          })),
+      })),
+    };
   }
 
   async findProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {

@@ -24,6 +24,17 @@ export type GroupSummary = { id: string; projectId: string; name: string };
 
 export type ProjectPeriod = { startDate: Date; endDate: Date };
 
+// What the analysis needs from a Project: every member (ACTIVE or LEFT) so Indicators stay cumulative (BR-24).
+export type ProjectRoster = {
+  status: GroupingState['status'];
+  startDate: Date;
+  instructorUserIds: string[];
+  groups: {
+    groupId: string;
+    members: { memberId: string; userId: string; status: 'ACTIVE' | 'LEFT' }[];
+  }[];
+};
+
 export type CreatedGroup = {
   id: string;
   projectId: string;
