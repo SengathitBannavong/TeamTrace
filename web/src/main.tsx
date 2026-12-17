@@ -8,6 +8,7 @@ import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { InstructorFeedbackPage } from './pages/instructor/InstructorFeedbackPage';
 import { LoginPage } from './pages/LoginPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { GroupRepositoryPage } from './pages/group/GroupRepositoryPage';
 import { UiKitPage } from './pages/dev/UiKitPage';
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
               <Route index element={<RoleHomeRedirect />} />
+              <Route path="notifications" element={<NotificationsPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="groups/:groupId/repository" element={<GroupRepositoryPage />} />
               <Route path="groups/:groupId/tasks" element={<TaskBoardPage />} />

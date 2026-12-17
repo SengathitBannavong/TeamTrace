@@ -61,10 +61,24 @@ class InMemoryFeedbackRepository implements IFeedbackRepository {
 }
 
 class RecordingNotifications implements INotificationRepository {
-  readonly sent: { userIds: string[]; content: string; link: string }[] = [];
+  readonly sent: { userIds: string[]; type: string; content: string; link: string }[] = [];
 
-  async createForUsers(userIds: string[], content: string, link: string): Promise<void> {
-    this.sent.push({ userIds, content, link });
+  async createForUsers(
+    userIds: string[],
+    type: string,
+    content: string,
+    link: string,
+  ): Promise<void> {
+    this.sent.push({ userIds, type, content, link });
+  }
+  async listForUser(): Promise<never[]> {
+    return [];
+  }
+  async countUnread(): Promise<number> {
+    return 0;
+  }
+  async markRead(): Promise<null> {
+    return null;
   }
 }
 
@@ -183,11 +197,13 @@ describe('Instructor feedback', () => {
     expect(notifications.sent).toEqual([
       {
         userIds: [leaderId, memberId],
+        type: 'INSTRUCTOR_FEEDBACK',
         content: 'Bạn có nhận xét mới từ giảng viên.',
         link: '/student/feedback',
       },
       {
         userIds: [memberId],
+        type: 'INSTRUCTOR_FEEDBACK',
         content: 'Bạn có nhận xét mới từ giảng viên.',
         link: '/student/feedback',
       },

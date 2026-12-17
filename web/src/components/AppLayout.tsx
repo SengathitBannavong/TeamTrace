@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bell, ChevronsUpDown, Menu } from 'lucide-react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Role } from '@/api/auth';
+import { notificationsApi } from '@/api/notifications';
 import { useAuth } from '@/auth/AuthContext';
 import { ROLE_LABEL } from '@/auth/roles';
 import { Avatar } from '@/components/TaskCard';
@@ -58,12 +59,15 @@ function Brand() {
   );
 }
 
-type SidebarProps = { role: Role; name: string; onNavigate?: () => void; onLogout: () => void };
+type SidebarProps = {
+  role: Role;
+  unread: number;
+  name: string;
+  onNavigate?: () => void;
+  onLogout: () => void;
+};
 
-function SidebarContent({ role, name, onNavigate, onLogout }: SidebarProps) {
-  // No notification API yet (SCR-06); wire the real count here when it lands.
-  const unreadNotifications = 0;
-
+function SidebarContent({ role, unread, name, onNavigate, onLogout }: SidebarProps) {
   return (
     <>
       <Brand />
@@ -87,7 +91,7 @@ function SidebarContent({ role, name, onNavigate, onLogout }: SidebarProps) {
             <Bell className="size-4" />
             Thông báo
           </span>
-          <CountBadge count={unreadNotifications} />
+          <CountBadge count={unread} />
         </NavLink>
         <NavLink to="/profile" className={linkClass} onClick={onNavigate}>
           <span className="flex min-w-0 items-center gap-2">
@@ -112,6 +116,18 @@ export function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const { pathname } = useLocation();
+
+  // No polling: the count refreshes on each route change.
+  useEffect(() => {
+    if (!user) return;
+    void notificationsApi
+      .list()
+      .then(({ unreadCount }) => setUnread(unreadCount))
+      .catch(() => undefined);
+  }, [user, pathname]);
+
   if (!user) return null;
 
   async function onLogout() {
@@ -123,7 +139,7 @@ export function AppLayout() {
   return (
     <div className="min-h-screen md:flex">
       <aside className="sticky top-0 hidden h-screen w-(--sidebar-width) shrink-0 flex-col border-r bg-card p-4 md:flex">
-        <SidebarContent role={user.role} name={user.name} onLogout={onLogout} />
+        <SidebarContent role={user.role} unread={unread} name={user.name} onLogout={onLogout} />
       </aside>
       <header className="sticky top-0 z-40 flex items-center gap-2 border-b bg-card px-2 py-2 md:hidden">
         <Button variant="ghost" size="icon" aria-label="Mở menu" onClick={() => setMenuOpen(true)}>
@@ -136,6 +152,7 @@ export function AppLayout() {
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SidebarContent
             role={user.role}
+            unread={unread}
             name={user.name}
             onNavigate={() => setMenuOpen(false)}
             onLogout={onLogout}

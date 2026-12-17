@@ -29,6 +29,7 @@ import { FeedbackService } from './modules/feedback/service/FeedbackService.js';
 import { PrismaFeedbackRepository } from './modules/feedback/repository/FeedbackRepository.js';
 import { NotificationListener } from './modules/identity/service/NotificationListener.js';
 import { PrismaNotificationRepository } from './modules/identity/repository/NotificationRepository.js';
+import { NotificationService } from './modules/identity/service/NotificationService.js';
 import { CoInstructorService } from './modules/project/service/co-instructor.service.js';
 import { PrismaCoInstructorRepository } from './modules/project/repository/co-instructor.repository.js';
 import { PrismaTaskRepository } from './modules/task/repository/TaskRepository.js';
@@ -54,7 +55,8 @@ import { PeerReviewService } from './modules/peerreview/service/PeerReviewServic
 const config = loadConfig();
 const prisma = createPrisma(config.DATABASE_URL);
 const events = new EventBus();
-new NotificationListener(new PrismaNotificationRepository(prisma)).subscribe(events);
+const notificationRepository = new PrismaNotificationRepository(prisma);
+new NotificationListener(notificationRepository).subscribe(events);
 
 const users = new PrismaUserRepository(prisma);
 const hasher = new BcryptPasswordHasher();
@@ -130,6 +132,7 @@ const app = createApp({
   tasks: new TaskService(new PrismaTaskRepository(prisma), groupService, events),
   feedback: feedbackService,
   peerReview: new PeerReviewService(new PrismaPeerReviewRepository(prisma)),
+  notifications: new NotificationService(notificationRepository),
 });
 
 if (githubConfigured) {

@@ -9,6 +9,7 @@ export class NotificationListener {
     events.subscribeAsync<InstructorFeedbackSentEvent>('instructor.feedback.sent', (event) =>
       this.notifications.createForUsers(
         event.recipientUserIds,
+        'INSTRUCTOR_FEEDBACK',
         'Bạn có nhận xét mới từ giảng viên.',
         '/student/feedback',
       ),
