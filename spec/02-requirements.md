@@ -118,6 +118,6 @@ The system must…
 | BR-28 | Suggested Points are for reference only and never used in Indicators; a Task estimated above 5 gets a suggestion to split it into independent Tasks. |
 | BR-29 | A Group Leader sees only objective Indicators I1–I5 of members; never others' flags, Peer Review or Contribution Score. |
 | BR-30 | GitHub sync runs every 6 hours by default and when a repository is first linked; the Instructor can trigger re-analysis manually. |
-| BR-31 | A Group gets the "work concentration" label when one member has I1 ≥ 2.0, or the model finds a high-side outlier (BR-18). |
+| BR-31 | A Group gets the "work concentration" label when one member has I1 ≥ 2.0, or the model finds a high-side outlier (BR-18). A member with I1 ≥ 2.0 is never flagged, by rules or model. |
 | BR-32 | When a Student leaves or is removed, their unfinished Tasks go to the Group Leader, back to To Do, and the Group Leader is notified to reassign them; if the removed Student is the Group Leader, the Instructor appoints a new one first (BR-02). |
 | BR-33 | A Project closes automatically 30 days after its end date; the 30 days are a grace period for flag decisions, explanations and Peer Review. The Instructor can close it earlier. Closing locks grouping and makes the Project read-only (BR-27); the end date can no longer change. |

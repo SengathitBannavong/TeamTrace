@@ -170,7 +170,7 @@ type FlagStatus = 'OPEN' | 'AWAITING_EXPLANATION' | 'CONFIRMED' | 'REJECTED' | '
 type FlagSource = 'RULE' | 'MODEL' | 'RULE_AND_MODEL';
 type AnalysisMode = 'HYBRID' | 'RULES_ONLY_FEW_STUDENTS' | 'RULES_ONLY_MODEL_FAILED';
 type AnalysisTrigger = 'SCHEDULED' | 'MANUAL';
-type GroupLabel = 'INSUFFICIENT_DATA' | 'TOO_EARLY' | 'WORK_CONCENTRATED';
+type GroupLabel = 'INSUFFICIENT_DATA' | 'TOO_EARLY' | 'WORK_CONCENTRATED';   // one per Group, first that applies in this order
 type RunStatus = 'RUNNING' | 'SUCCEEDED' | 'FAILED';
 type IndicatorCode = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6';
 ```
