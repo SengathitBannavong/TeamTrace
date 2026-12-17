@@ -15,6 +15,7 @@ const key = (method, path) => `${method} ${path.split('?')[0].replace(/:[A-Za-z]
 
 function codeRoutes() {
   const files = globSync('server/src/**/controller/*.ts', { cwd: root })
+    .map((file) => file.replaceAll('\\', '/'))
     .filter((f) => !f.endsWith('.test.ts'))
     .sort();
   const routes = [];

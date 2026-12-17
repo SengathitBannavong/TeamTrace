@@ -14,76 +14,76 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-| UC21 | `POST` | `/auth/register` | Guest | [server\src\modules\identity\controller\AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\AuthController.ts) → `register()` |
-| UC01 | `POST` | `/auth/login` | Guest | [server\src\modules\identity\controller\AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\AuthController.ts) → `login()` |
-| UC22 | `POST` | `/auth/logout` | User | [server\src\modules\identity\controller\AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\AuthController.ts) → `logout()` |
-| UC01 | `GET` | `/auth/me` | User | [server\src\modules\identity\controller\AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\AuthController.ts) |
-| UC02 | `PATCH` | `/me` | User | [server\src\modules\identity\controller\UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\UserController.ts) → `updateProfile()` |
-| UC02 | `PUT` | `/me/password` | User | [server\src\modules\identity\controller\UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\UserController.ts) → `changePassword()` |
+| UC21 | `POST` | `/auth/register` | Guest | [AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/AuthController.ts) → `register()` |
+| UC01 | `POST` | `/auth/login` | Guest | [AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/AuthController.ts) → `login()` |
+| UC22 | `POST` | `/auth/logout` | User | [AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/AuthController.ts) → `logout()` |
+| UC01 | `GET` | `/auth/me` | User | [AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/AuthController.ts) |
+| UC02 | `PATCH` | `/me` | User | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `updateProfile()` |
+| UC02 | `PUT` | `/me/password` | User | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `changePassword()` |
 | UC03 | `GET` | `/admin/users?q=&role=` | Admin | ⬜ not built |
-| UC03 | `PATCH` | `/admin/users/:userId/role` | Admin | [server\src\modules\identity\controller\UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\UserController.ts) → `setRole()` |
-| UC03 | `PATCH` | `/admin/users/:userId/lock` | Admin | [server\src\modules\identity\controller\UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\UserController.ts) → `setLocked()` |
-| UC20 | `GET` | `/notifications?unread=` | User | [server\src\modules\identity\controller\NotificationController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\NotificationController.ts) → `list()` |
-| UC20 | `PATCH` | `/notifications/:id/read` | User (owner) | [server\src\modules\identity\controller\NotificationController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\identity\controller\NotificationController.ts) → `markRead()` |
+| UC03 | `PATCH` | `/admin/users/:userId/role` | Admin | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `setRole()` |
+| UC03 | `PATCH` | `/admin/users/:userId/lock` | Admin | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `setLocked()` |
+| UC20 | `GET` | `/notifications?unread=` | User | [NotificationController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/NotificationController.ts) → `list()` |
+| UC20 | `PATCH` | `/notifications/:id/read` | User (owner) | [NotificationController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/NotificationController.ts) → `markRead()` |
 
 ## M2 · Projects and Groups (19/24)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-| UC04 | `POST` | `/projects` | Instructor (role) | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) → `createProject()` |
-| UC04 | `GET` | `/projects` | User | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) → `listForUser()` |
-| UC04 | `GET` | `/projects/:projectId` | Instructor, Project member | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) → `getProject()` |
-| UC04 | `PATCH` | `/projects/:projectId` | Instructor | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) → `updateProject()` |
-| UC04 | `POST` | `/projects/:projectId/close` | Instructor | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) → `closeProject()` |
-| UC04 | `DELETE` | `/projects/:projectId` | Instructor | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) → `deleteProject()` |
+| UC04 | `POST` | `/projects` | Instructor (role) | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) → `createProject()` |
+| UC04 | `GET` | `/projects` | User | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) → `listForUser()` |
+| UC04 | `GET` | `/projects/:projectId` | Instructor, Project member | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) → `getProject()` |
+| UC04 | `PATCH` | `/projects/:projectId` | Instructor | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) → `updateProject()` |
+| UC04 | `POST` | `/projects/:projectId/close` | Instructor | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) → `closeProject()` |
+| UC04 | `DELETE` | `/projects/:projectId` | Instructor | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) → `deleteProject()` |
 | UC04 | `POST` | `/projects/:projectId/join-code` | Instructor | ⬜ not built |
-| UC04 | `POST` | `/projects/:projectId/instructors` | Instructor | [server\src\modules\project\controller\co-instructor.controller.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\co-instructor.controller.ts) → `addInstructor()` |
-| UC04 | `DELETE` | `/projects/:projectId/instructors/:userId` | Instructor | [server\src\modules\project\controller\co-instructor.controller.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\co-instructor.controller.ts) → `removeInstructor()` |
-| UC05 | `POST` | `/projects/join` | Student | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) → `joinByCode()` |
-| UC23 | `PUT` | `/projects/:projectId/grouping-lock` | Instructor | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) |
-| UC23 | `PUT` | `/projects/:projectId/students/:userId/group` | Instructor | [server\src\modules\project\controller\ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\ProjectController.ts) |
+| UC04 | `POST` | `/projects/:projectId/instructors` | Instructor | [co-instructor.controller.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/co-instructor.controller.ts) → `addInstructor()` |
+| UC04 | `DELETE` | `/projects/:projectId/instructors/:userId` | Instructor | [co-instructor.controller.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/co-instructor.controller.ts) → `removeInstructor()` |
+| UC05 | `POST` | `/projects/join` | Student | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) → `joinByCode()` |
+| UC23 | `PUT` | `/projects/:projectId/grouping-lock` | Instructor | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) |
+| UC23 | `PUT` | `/projects/:projectId/students/:userId/group` | Instructor | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) |
 | UC06 | `GET` | `/projects/:projectId/groups` | Instructor, Project member | ⬜ not built |
-| UC06 | `POST` | `/projects/:projectId/groups` | Student (Project member) | [server\src\modules\project\controller\GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\GroupManagementController.ts) → `createGroup()` |
+| UC06 | `POST` | `/projects/:projectId/groups` | Student (Project member) | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `createGroup()` |
 | UC06 | `GET` | `/groups/:groupId` | Instructor, Project member | ⬜ not built |
 | UC06 | `PATCH` | `/groups/:groupId` | Leader | ⬜ not built |
-| UC06 | `PUT` | `/groups/:groupId/leader` | Leader | [server\src\modules\project\controller\GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\GroupManagementController.ts) → `transferLeader()` |
+| UC06 | `PUT` | `/groups/:groupId/leader` | Leader | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `transferLeader()` |
 | UC06 | `DELETE` | `/groups/:groupId` | Leader (only member left) | ⬜ not built |
-| UC24 | `POST` | `/groups/:groupId/join-requests` | Student | [server\src\modules\project\controller\GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\GroupJoinController.ts) → `requestJoin()` |
-| UC24 | `DELETE` | `/join-requests/:requestId` | Student (requester) | [server\src\modules\project\controller\GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\GroupJoinController.ts) → `cancelJoinRequest()` |
-| UC25 | `GET` | `/groups/:groupId/join-requests` | Leader | [server\src\modules\project\controller\GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\GroupJoinController.ts) → `listJoinRequests()` |
-| UC25 | `POST` | `/join-requests/:requestId/approve` | Leader | [server\src\modules\project\controller\GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\GroupJoinController.ts) → `approveJoinRequest()` |
-| UC25 | `POST` | `/join-requests/:requestId/reject` | Leader | [server\src\modules\project\controller\GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\GroupJoinController.ts) → `rejectJoinRequest()` |
-| UC26 | `POST` | `/groups/:groupId/leave` | Member (not Leader) | [server\src\modules\project\controller\GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\project\controller\GroupManagementController.ts) → `leaveGroup()` |
+| UC24 | `POST` | `/groups/:groupId/join-requests` | Student | [GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupJoinController.ts) → `requestJoin()` |
+| UC24 | `DELETE` | `/join-requests/:requestId` | Student (requester) | [GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupJoinController.ts) → `cancelJoinRequest()` |
+| UC25 | `GET` | `/groups/:groupId/join-requests` | Leader | [GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupJoinController.ts) → `listJoinRequests()` |
+| UC25 | `POST` | `/join-requests/:requestId/approve` | Leader | [GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupJoinController.ts) → `approveJoinRequest()` |
+| UC25 | `POST` | `/join-requests/:requestId/reject` | Leader | [GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupJoinController.ts) → `rejectJoinRequest()` |
+| UC26 | `POST` | `/groups/:groupId/leave` | Member (not Leader) | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `leaveGroup()` |
 
 ## M3 · Tasks (11/12)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-| UC09 | `GET` | `/groups/:groupId/tasks` | Member, Instructor | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `listTasks()` |
-| UC09 | `POST` | `/groups/:groupId/tasks` | Leader | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `createTask()` |
-| UC09 | `GET` | `/tasks/:taskId` | Member, Instructor | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `getTask()` |
-| UC09 | `PATCH` | `/tasks/:taskId` | Leader (Task not DONE) | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `updateTask()` |
-| UC09 | `DELETE` | `/tasks/:taskId` | Leader (Task not DONE) | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `deleteTask()` |
+| UC09 | `GET` | `/groups/:groupId/tasks` | Member, Instructor | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `listTasks()` |
+| UC09 | `POST` | `/groups/:groupId/tasks` | Leader | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `createTask()` |
+| UC09 | `GET` | `/tasks/:taskId` | Member, Instructor | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `getTask()` |
+| UC09 | `PATCH` | `/tasks/:taskId` | Leader (Task not DONE) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `updateTask()` |
+| UC09 | `DELETE` | `/tasks/:taskId` | Leader (Task not DONE) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `deleteTask()` |
 | UC28 | `POST` | `/groups/:groupId/tasks/suggest-points` | Leader | ⬜ not built |
-| UC10 | `POST` | `/tasks/:taskId/start` | Assignee | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `startTask()` |
-| UC10 | `POST` | `/tasks/:taskId/submit` | Assignee | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `submitForReview()` |
-| UC27 | `POST` | `/tasks/:taskId/confirm` | Leader (≠ assignee) | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `confirmDone()` |
-| UC27 | `POST` | `/tasks/:taskId/return` | Leader (≠ assignee) | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `returnTask()` |
-| UC11 | `GET` | `/tasks/:taskId/comments` | Member, Instructor | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `listComments()` |
-| UC11 | `POST` | `/tasks/:taskId/comments` | Member | [server\src\modules\task\controller\TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\task\controller\TaskController.ts) → `addComment()` |
+| UC10 | `POST` | `/tasks/:taskId/start` | Assignee | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `startTask()` |
+| UC10 | `POST` | `/tasks/:taskId/submit` | Assignee | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `submitForReview()` |
+| UC27 | `POST` | `/tasks/:taskId/confirm` | Leader (≠ assignee) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `confirmDone()` |
+| UC27 | `POST` | `/tasks/:taskId/return` | Leader (≠ assignee) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `returnTask()` |
+| UC11 | `GET` | `/tasks/:taskId/comments` | Member, Instructor | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `listComments()` |
+| UC11 | `POST` | `/tasks/:taskId/comments` | Member | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `addComment()` |
 
 ## M4 · Git integration (8/13)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-| UC07 | `GET` | `/github/oauth/start` | Student | [server\src\modules\git\controller\GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitAccountController.ts) → `buildAuthorizeUrl()` |
-| UC07 | `GET` | `/github/oauth/callback?code=&state=` | Student | [server\src\modules\git\controller\GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitAccountController.ts) → `completeCallback()` |
-| UC07 | `DELETE` | `/me/github` | Student | [server\src\modules\git\controller\GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitAccountController.ts) → `unlinkAccount()` |
-| UC08 | `GET` | `/groups/:groupId/repository` | Member, Instructor | [server\src\modules\git\controller\GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitController.ts) → `getRepositoryStatus()` |
-| UC08 | `GET` | `/groups/:groupId/repository/candidates` | Leader | [server\src\modules\git\controller\GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitController.ts) → `listCandidates()` |
-| UC08 | `PUT` | `/groups/:groupId/repository` | Leader | [server\src\modules\git\controller\GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitController.ts) → `linkRepository()` |
-| UC08 | `DELETE` | `/groups/:groupId/repository` | Leader | [server\src\modules\git\controller\GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitController.ts) → `unlinkRepository()` |
-| UC15 | `POST` | `/groups/:groupId/repository/sync` | Leader, Instructor | [server\src\modules\git\controller\GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitController.ts) → `syncNow()` |
+| UC07 | `GET` | `/github/oauth/start` | Student | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `buildAuthorizeUrl()` |
+| UC07 | `GET` | `/github/oauth/callback?code=&state=` | Student | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `completeCallback()` |
+| UC07 | `DELETE` | `/me/github` | Student | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `unlinkAccount()` |
+| UC08 | `GET` | `/groups/:groupId/repository` | Member, Instructor | [GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitController.ts) → `getRepositoryStatus()` |
+| UC08 | `GET` | `/groups/:groupId/repository/candidates` | Leader | [GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitController.ts) → `listCandidates()` |
+| UC08 | `PUT` | `/groups/:groupId/repository` | Leader | [GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitController.ts) → `linkRepository()` |
+| UC08 | `DELETE` | `/groups/:groupId/repository` | Leader | [GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitController.ts) → `unlinkRepository()` |
+| UC15 | `POST` | `/groups/:groupId/repository/sync` | Leader, Instructor | [GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitController.ts) → `syncNow()` |
 | UC12 | `GET` | `/groups/:groupId/unattributed-commits` | Member | ⬜ not built |
 | UC12 | `POST` | `/groups/:groupId/email-claims` | Member | ⬜ not built |
 | UC33 | `GET` | `/groups/:groupId/email-claims?status=` | Leader | ⬜ not built |
@@ -94,28 +94,28 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-| UC13 | `POST` | `/projects/:projectId/peer-review-rounds` | Instructor | [server\src\modules\peerreview\controller\PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\peerreview\controller\PeerReviewController.ts) → `openRound()` |
-| UC13 | `GET` | `/projects/:projectId/peer-review-rounds` | Instructor, Project member | [server\src\modules\peerreview\controller\PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\peerreview\controller\PeerReviewController.ts) → `listRounds()` |
-| UC13 | `PATCH` | `/peer-review-rounds/:roundId` | Instructor | [server\src\modules\peerreview\controller\PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\peerreview\controller\PeerReviewController.ts) → `extendRound()` |
-| UC13 | `POST` | `/peer-review-rounds/:roundId/close` | Instructor | [server\src\modules\peerreview\controller\PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\peerreview\controller\PeerReviewController.ts) → `closeRound()` |
-| UC13 | `GET` | `/peer-review-rounds/:roundId/progress` | Instructor | [server\src\modules\peerreview\controller\PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\peerreview\controller\PeerReviewController.ts) → `getProgress()` |
-| UC14 | `GET` | `/peer-review-rounds/:roundId/my-submission` | Student | [server\src\modules\peerreview\controller\PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\peerreview\controller\PeerReviewController.ts) → `getMySubmission()` |
-| UC14 | `PUT` | `/peer-review-rounds/:roundId/my-submission` | Student (round open) | [server\src\modules\peerreview\controller\PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\peerreview\controller\PeerReviewController.ts) → `saveDraft()` |
-| UC14 | `POST` | `/peer-review-rounds/:roundId/my-submission/submit` | Student (round open) | [server\src\modules\peerreview\controller\PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\peerreview\controller\PeerReviewController.ts) → `submit()` |
+| UC13 | `POST` | `/projects/:projectId/peer-review-rounds` | Instructor | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `openRound()` |
+| UC13 | `GET` | `/projects/:projectId/peer-review-rounds` | Instructor, Project member | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `listRounds()` |
+| UC13 | `PATCH` | `/peer-review-rounds/:roundId` | Instructor | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `extendRound()` |
+| UC13 | `POST` | `/peer-review-rounds/:roundId/close` | Instructor | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `closeRound()` |
+| UC13 | `GET` | `/peer-review-rounds/:roundId/progress` | Instructor | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `getProgress()` |
+| UC14 | `GET` | `/peer-review-rounds/:roundId/my-submission` | Student | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `getMySubmission()` |
+| UC14 | `PUT` | `/peer-review-rounds/:roundId/my-submission` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `saveDraft()` |
+| UC14 | `POST` | `/peer-review-rounds/:roundId/my-submission/submit` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `submit()` |
 
 ## M6 · Analysis and Contribution Flags (5/18)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-| UC16 | `GET` | `/analysis-runs/:runId` | Instructor | [server\src\modules\analysis\controller\AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\analysis\controller\AnalysisController.ts) → `getRun()` |
+| UC16 | `GET` | `/analysis-runs/:runId` | Instructor | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getRun()` |
 | UC17 | `GET` | `/projects/:projectId/report` | Instructor | ⬜ not built |
 | UC17 | `GET` | `/groups/:groupId/report` | Instructor, Leader (objective Indicators only) | ⬜ not built |
 | UC17 | `GET` | `/groups/:groupId/members/:memberId/report` | Instructor, that Student | ⬜ not built |
 | UC17 | `GET` | `/groups/:groupId/activity?from=&to=` | Instructor, Member (per day, NFR-13) | ⬜ not built |
-| UC34 | `GET` | `/projects/:projectId/feedback/recipients` | Instructor of the Project | [server\src\modules\feedback\controller\FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\feedback\controller\FeedbackController.ts) → `listRecipients()` |
-| UC34 | `POST` | `/groups/:groupId/feedback` | Instructor of the Project | [server\src\modules\feedback\controller\FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\feedback\controller\FeedbackController.ts) → `send()` |
-| UC34 | `GET` | `/groups/:groupId/feedback` | Instructor, active Group member (only feedback to them or the Group) | [server\src\modules\feedback\controller\FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\feedback\controller\FeedbackController.ts) → `listForGroup()` |
-| UC34 | `GET` | `/me/feedback` | Student (only feedback to them or their Group) | [server\src\modules\feedback\controller\FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\feedback\controller\FeedbackController.ts) → `listMine()` |
+| UC34 | `GET` | `/projects/:projectId/feedback/recipients` | Instructor of the Project | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listRecipients()` |
+| UC34 | `POST` | `/groups/:groupId/feedback` | Instructor of the Project | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `send()` |
+| UC34 | `GET` | `/groups/:groupId/feedback` | Instructor, active Group member (only feedback to them or the Group) | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listForGroup()` |
+| UC34 | `GET` | `/me/feedback` | Student (only feedback to them or their Group) | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listMine()` |
 | UC18 | `GET` | `/projects/:projectId/flags?status=` | Instructor | ⬜ not built |
 | UC18 | `GET` | `/flags/:flagId` | Instructor, flagged Student | ⬜ not built |
 | UC30 | `GET` | `/flags/:flagId/explanation` | Instructor, flagged Student | ⬜ not built |
@@ -130,6 +130,6 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-|  | `POST` | `/projects/:projectId/analysis-runs` |  | [server\src\modules\analysis\controller\AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\analysis\controller\AnalysisController.ts) → `runAnalysis()` |
-|  | `GET` | `/me/github` |  | [server\src\modules\git\controller\GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\git\controller\GitAccountController.ts) → `getAccount()` |
-|  | `GET` | `/health` |  | [server\src\modules\health\controller\HealthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server\src\modules\health\controller\HealthController.ts) → `check()` |
+|  | `POST` | `/projects/:projectId/analysis-runs` |  | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `runAnalysis()` |
+|  | `GET` | `/me/github` |  | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `getAccount()` |
+|  | `GET` | `/health` |  | [HealthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/health/controller/HealthController.ts) → `check()` |
