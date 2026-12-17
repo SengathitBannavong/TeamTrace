@@ -19,8 +19,8 @@ Why rules and a model: a Group of 4–5 is too small for a model inside one Grou
 3. Contribution Score = weighted mean (default weights 25/15/15/15/10/20, BR-20).
 4. Group eligible for flags only after warm-up (2 weeks) and with ≥ 5 Done Tasks (BR-19); otherwise "too early".
 5. Rules (BR-17, k = 0.5): score < k; or ≥ 3 of I1–I4 < k; or score < 1.0 and |I6 − mean(I1–I4)| ≥ 0.5. Score ≥ 1.0 is never flagged.
-6. Model (BR-18): Isolation Forest (npm `isolation-forest`, 100 trees, sample 256) on eligible Students when there are ≥ 20; dropped Indicators enter as 1.0; keep only Students with score < 1.0; high-side outliers → Group "work concentration" label (also when a member has I1 ≥ 2.0, BR-31).
-7. Merge, record source, build the explanation from the deviating Indicators; update the flag lifecycle (BR-21).
+6. Model (BR-18): Isolation Forest (npm `isolation-forest`, 100 trees, sample 256) on eligible Students when there are ≥ 20; dropped Indicators enter as 1.0; anomaly score > 0.5 is an outlier (scikit-learn's `contamination='auto'` cut-off, AS-06); keep only Students with score < 1.0; high-side outliers → Group "work concentration" label (also when a member has I1 ≥ 2.0, BR-31).
+7. Merge, record source, build the explanation from the deviating Indicators (a model flag names the two furthest from Fair Share); update the flag lifecycle (BR-21).
 
 ## Data
 
