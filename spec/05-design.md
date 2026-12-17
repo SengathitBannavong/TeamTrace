@@ -77,11 +77,11 @@ interface IndicatorCalculator {
   code(): IndicatorCode;
   compute(input: AnalysisInput): Map<string, number | null>;   // memberId → multiple of Fair Share; null = no data
 }
-// Strategy: flag detectors (RuleBasedDetector, IsolationForestDetector)
-interface FlagDetector {
-  source(): FlagSource;
-  detect(matrix: IndicatorMatrix): DetectedAnomaly[];
-}
+// Flag detectors over the eligible Students of a Project (BR-19); shared types in analysis/engine/flags.ts
+// EligibleStudent = { memberId, groupId, score, indicators }; DetectedAnomaly = { memberId, source, reasons }
+RuleBasedDetector.detect(students: EligibleStudent[]): DetectedAnomaly[]
+IsolationForestDetector.detect(students: EligibleStudent[]): ModelOutcome   // { mode, flags, workConcentratedGroups, modelAnomaly }
+mergeFlags(ruleFlags: DetectedAnomaly[], modelFlags: DetectedAnomaly[]): DetectedAnomaly[]
 ```
 
 ## 2. Subsystems for external systems
@@ -94,7 +94,7 @@ Each external dependency is wrapped the same way: **Subsystem** (implements the 
 | `subsystem/anomaly` | `IAnomalyDetector { detect(matrix: IndicatorMatrix): AnomalyScore[] }` | `isolation-forest` npm (100 trees, sample 256) | — (tests stub the interface) | `InsufficientDataException` (< 20 eligible Students), `ModelFailedException` → analysis runs rules only, mode recorded |
 | `subsystem/llm` | `ILLMService { suggestPoints(title, description): PointSuggestion }` | LLM provider over HTTPS, 10 s timeout, key from env | `FakeLLMService` | `LLMUnavailableException`, `InvalidSuggestionException` → `PointSuggestion.none()`, form unaffected |
 
-`IsolationForestDetector` (a `FlagDetector`) holds an `IAnomalyDetector` and keeps only Students with Contribution Score < 1.0; high-side outliers become the Group label (BR-18).
+`IsolationForestDetector` holds an `IAnomalyDetector` and keeps only Students with Contribution Score < 1.0; high-side outliers become the Group label (BR-18). It never throws: fewer than 20 eligible Students or any model error returns mode `RULES_ONLY_*` with no model flags (NFR-17).
 
 ## 3. Analysis engine
 
@@ -102,8 +102,8 @@ Each external dependency is wrapped the same way: **Subsystem** (implements the 
 AnalysisEngine.run(input: AnalysisInput): AnalysisOutput      // pure function, runs in AnalysisWorker
   1. per Group: IndicatorCalculator × 6 → drop no-data Indicators, redistribute weights → Contribution Score
   2. Group labels: INSUFFICIENT_DATA (< 3 Indicators), TOO_EARLY (BR-19), WORK_CONCENTRATED (BR-31)
-  3. FlagDetectors: RuleBasedDetector always; IsolationForestDetector when ≥ 20 eligible Students and no error
-  4. merge results, source = RULE | MODEL | RULE_AND_MODEL, explanation text built from the deviating Indicators
+  3. Detectors: RuleBasedDetector always; IsolationForestDetector when ≥ 20 eligible Students and no error
+  4. mergeFlags, source = RULE | MODEL | RULE_AND_MODEL, explanation text built from the deviating Indicators
 ```
 
 `ContributionAnalysisService.runAnalysis` blocks a second RUNNING run for the same Project, gathers `AnalysisInput` through the four query interfaces, calls `AnalysisWorker.execute` (60 s timeout; on worker failure re-runs with rules only, mode `RULES_ONLY_MODEL_FAILED`), saves results, updates the flag lifecycle and publishes `FlagRaisedEvent`.
@@ -179,7 +179,7 @@ type IndicatorCode = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6';
 
 | Pattern | Where | Why |
 |---|---|---|
-| Strategy | `IndicatorCalculator` ×6, `FlagDetector` ×2 | Add or change a formula or detector without touching the engine (NFR-20) |
+| Strategy | `IndicatorCalculator` ×6 | Add or change a formula without touching the engine (NFR-20) |
 | Adapter / Facade | Subsystems (`GitHubSubsystem`, `AnomalyDetectionSubsystem`, `LLMSubsystem`) | Hide Octokit, the model library and the LLM API behind one interface; swap with fakes |
 | Observer | `EventBus` + listeners | Notifications and sync → analysis without module cycles |
 | Repository | `*Repository` over Prisma | Only one layer knows the database |

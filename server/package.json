@@ -30,6 +30,7 @@
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
+    "isolation-forest": "^0.0.9",
     "jsonwebtoken": "^9.0.3",
     "node-cron": "^4.6.0",
     "octokit": "^5.0.7",
