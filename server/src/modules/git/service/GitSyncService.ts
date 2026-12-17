@@ -1,6 +1,6 @@
 import { AppError } from '../../../common/http/errors.js';
 import { EventBus } from '../../../common/event/EventBus.js';
-import { GitSyncCompletedEvent } from '../domain/GitSyncCompletedEvent.js';
+import { GitSyncCompletedEvent } from '../../../common/event/GitSyncCompletedEvent.js';
 import { RepoAccessLostEvent } from '../domain/RepoAccessLostEvent.js';
 import type { SyncRun, SyncTrigger } from '../domain/SyncRun.js';
 import type { SyncTarget } from '../domain/SyncTarget.js';

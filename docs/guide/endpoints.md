@@ -8,7 +8,7 @@ order: 4
 
 Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the routers in `server/src/**/controller/*.ts`. A row with a file is served by the code today; a row without one is specified but not built yet.
 
-**58 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
+**59 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
 
 ## M1 · Users and notifications (10/11)
 
@@ -103,11 +103,11 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC14 | `PUT` | `/peer-review-rounds/:roundId/my-submission` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `saveDraft()` |
 | UC14 | `POST` | `/peer-review-rounds/:roundId/my-submission/submit` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `submit()` |
 
-## M6 · Analysis and Contribution Flags (4/18)
+## M6 · Analysis and Contribution Flags (5/18)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-| UC16 | `GET` | `/analysis-runs/:runId` | Instructor | ⬜ not built |
+| UC16 | `GET` | `/analysis-runs/:runId` | Instructor | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getRun()` |
 | UC17 | `GET` | `/projects/:projectId/report` | Instructor | ⬜ not built |
 | UC17 | `GET` | `/groups/:groupId/report` | Instructor, Leader (objective Indicators only) | ⬜ not built |
 | UC17 | `GET` | `/groups/:groupId/members/:memberId/report` | Instructor, that Student | ⬜ not built |
@@ -126,9 +126,10 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC19 | `GET` | `/me/flags` | Student | ⬜ not built |
 | UC19 | `POST` | `/flags/:flagId/explanations` | Flagged Student (flag `AWAITING_EXPLANATION`) | ⬜ not built |
 
-## Not in spec (2/2)
+## Not in spec (3/3)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
+|  | `POST` | `/projects/:projectId/analysis-runs` |  | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `runAnalysis()` |
 |  | `GET` | `/me/github` |  | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `getAccount()` |
 |  | `GET` | `/health` |  | [HealthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/health/controller/HealthController.ts) → `check()` |

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { EventBus } from '../../common/event/EventBus.js';
 import { FakeGitSource } from '../../subsystem/github/FakeGitSource.js';
 import type { GitChanges } from '../../subsystem/github/IGitSource.js';
-import { GitSyncCompletedEvent } from './domain/GitSyncCompletedEvent.js';
+import { GitSyncCompletedEvent } from '../../common/event/GitSyncCompletedEvent.js';
 import { RepoAccessLostEvent } from './domain/RepoAccessLostEvent.js';
 import type { SyncRun, SyncRunStatus, SyncTrigger } from './domain/SyncRun.js';
 import type { SyncTarget } from './domain/SyncTarget.js';

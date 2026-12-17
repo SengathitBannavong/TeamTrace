@@ -1,4 +1,4 @@
-import type { DomainEvent } from '../../../common/event/DomainEvent.js';
+import type { DomainEvent } from './DomainEvent.js';
 
 export class GitSyncCompletedEvent implements DomainEvent {
   readonly type = 'git.sync.completed';

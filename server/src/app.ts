@@ -26,6 +26,9 @@ import type { ITaskService } from './modules/task/service/TaskService.js';
 import { peerReviewRouter } from './modules/peerreview/controller/PeerReviewController.js';
 import type { IPeerReviewService } from './modules/peerreview/service/PeerReviewService.js';
 
+import { analysisRouter } from './modules/analysis/controller/AnalysisController.js';
+import type { IContributionAnalysisService } from './modules/analysis/service/ContributionAnalysisService.js';
+
 export type AppServices = {
   health: IHealthService;
   auth: IAuthService;
@@ -39,6 +42,7 @@ export type AppServices = {
   feedback?: IFeedbackService;
   peerReview?: IPeerReviewService;
   notifications?: INotificationService;
+  analysis?: IContributionAnalysisService;
 };
 
 export function createApp(services: AppServices) {
@@ -64,6 +68,7 @@ export function createApp(services: AppServices) {
   if (services.feedback) api.use(feedbackRouter(services.feedback, services.auth));
   if (services.peerReview) api.use(peerReviewRouter(services.peerReview, services.auth));
   if (services.notifications) api.use(notificationRouter(services.notifications, services.auth));
+  if (services.analysis) api.use(analysisRouter(services.analysis, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);

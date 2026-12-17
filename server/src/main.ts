@@ -51,6 +51,15 @@ import { GitHubSubsystem } from './subsystem/github/GitHubSubsystem.js';
 import { PrismaPeerReviewRepository } from './modules/peerreview/repository/PeerReviewRepository.js';
 import { PeerReviewService } from './modules/peerreview/service/PeerReviewService.js';
 
+import { PrismaAnalysisRepository } from './modules/analysis/repository/AnalysisRepository.js';
+import { AnalysisTriggerListener } from './modules/analysis/service/AnalysisTriggerListener.js';
+import { ContributionAnalysisService } from './modules/analysis/service/ContributionAnalysisService.js';
+import { PeerReviewQuery } from './modules/peerreview/service/PeerReviewQuery.js';
+import { TaskQuery } from './modules/task/service/TaskQuery.js';
+import { AnomalyDetectionController } from './subsystem/anomaly/AnomalyDetectionController.js';
+import { AnomalyDetectionSubsystem } from './subsystem/anomaly/AnomalyDetectionSubsystem.js';
+import { IsolationForestBoundary } from './subsystem/anomaly/IsolationForestBoundary.js';
+
 // Composition root: the only place that wires concrete classes together.
 const config = loadConfig();
 const prisma = createPrisma(config.DATABASE_URL);
@@ -100,6 +109,27 @@ const githubOAuth: IGitHubOAuth =
     : new UnconfiguredGitHubOAuth();
 const gitSyncRepository = new PrismaGitSyncRepository(prisma);
 const gitSyncService = new GitSyncService(gitSyncRepository, github, events);
+const gitDataQuery = new GitDataQuery(new PrismaGitDataRepository(prisma));
+const taskRepository = new PrismaTaskRepository(prisma);
+const peerReviewRepository = new PrismaPeerReviewRepository(prisma);
+const projectService = new ProjectService(
+  projectRepository,
+  new RandomJoinCodeGenerator(),
+  coInstructorService,
+);
+const analysisRepository = new PrismaAnalysisRepository(prisma);
+await analysisRepository.failInterruptedRuns();
+const analysisService = new ContributionAnalysisService(
+  analysisRepository,
+  groupService,
+  projectService,
+  new TaskQuery(taskRepository),
+  gitDataQuery,
+  new PeerReviewQuery(peerReviewRepository),
+  new AnomalyDetectionSubsystem(new AnomalyDetectionController(new IsolationForestBoundary())),
+  events,
+);
+new AnalysisTriggerListener(analysisService).subscribe(events);
 
 const app = createApp({
   health: new HealthService(new PrismaHealthRepository(prisma)),
@@ -111,17 +141,13 @@ const app = createApp({
   users: userService,
   groupJoin: new GroupJoinService(new PrismaJoinRequestRepository(prisma)),
   groupManagement: groupService,
-  projects: new ProjectService(
-    projectRepository,
-    new RandomJoinCodeGenerator(),
-    coInstructorService,
-  ),
+  projects: projectService,
   git: new GitRepositoryService(
     new PrismaRepositoryLinkRepository(prisma),
     groupService,
     github,
     gitSyncService,
-    new GitDataQuery(new PrismaGitDataRepository(prisma)),
+    gitDataQuery,
   ),
   gitAccount: new GitAccountService(
     new PrismaGitAccountRepository(prisma),
@@ -129,10 +155,11 @@ const app = createApp({
     new GitHubOAuthState(config.JWT_SECRET),
     oauthSettings,
   ),
-  tasks: new TaskService(new PrismaTaskRepository(prisma), groupService, events),
+  tasks: new TaskService(taskRepository, groupService, events),
   feedback: feedbackService,
-  peerReview: new PeerReviewService(new PrismaPeerReviewRepository(prisma)),
+  peerReview: new PeerReviewService(peerReviewRepository),
   notifications: new NotificationService(notificationRepository),
+  analysis: analysisService,
 });
 
 if (githubConfigured) {

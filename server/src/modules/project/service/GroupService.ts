@@ -9,10 +9,11 @@ import {
   type GroupAccess,
   type GroupSummary,
   type ProjectPeriod,
+  type ProjectRoster,
 } from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
-export type { ActiveMember, CreatedGroup, GroupAccess, ProjectPeriod };
+export type { ActiveMember, CreatedGroup, GroupAccess, ProjectPeriod, ProjectRoster };
 export type { GroupSummary };
 export type { GroupRole } from '../domain/Group.js';
 
@@ -25,6 +26,7 @@ export interface IGroupService {
   listGroupsForInstructor(projectId: string, instructorId: string): Promise<GroupSummary[] | null>;
   listMyGroups(userId: string): Promise<GroupSummary[]>;
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
+  getRoster(projectId: string): Promise<ProjectRoster | null>;
   setGroupingLock(
     projectId: string,
     actorId: string,
@@ -62,6 +64,10 @@ export class GroupService implements IGroupService {
 
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {
     return this.groups.findProjectPeriod(projectId);
+  }
+
+  getRoster(projectId: string): Promise<ProjectRoster | null> {
+    return this.groups.findRoster(projectId);
   }
 
   async createGroup(studentId: string, projectId: string, name: string): Promise<CreatedGroup> {
