@@ -1,4 +1,5 @@
 import type { GroupScores } from './contributionScore.js';
+import type { FlagSource } from './flags.js';
 import type { GroupIndicators, IndicatorCode } from './types.js';
 
 export type FlagRule = 'LOW_SCORE' | 'LOW_INDICATORS' | 'PEER_GAP';
@@ -6,7 +7,13 @@ export type FlagRuleConfig = { k: number; warmUpWeeks: number; minTaskDone: numb
 // BR-17, BR-19
 export const DEFAULT_FLAG_RULE_CONFIG: FlagRuleConfig = { k: 0.5, warmUpWeeks: 2, minTaskDone: 5 };
 export type GroupFlagStatus = 'ELIGIBLE' | 'TOO_EARLY' | 'INSUFFICIENT_DATA';
-export type RuleFlag = { memberId: string; score: number; rules: FlagRule[]; explanation: string };
+export type RuleFlag = {
+  memberId: string;
+  source: Extract<FlagSource, 'RULE'>;
+  score: number;
+  rules: FlagRule[];
+  reasons: string[];
+};
 export type GroupRuleResult = { groupId: string; status: GroupFlagStatus; flags: RuleFlag[] };
 
 export const PEER_GAP_MIN = 0.5;
@@ -39,19 +46,19 @@ export function evaluateRules(input: {
     if (score === null || score >= 1 || !values) continue;
 
     const rules: FlagRule[] = [];
-    const parts: string[] = [];
+    const reasons: string[] = [];
 
     if (score < k) {
       rules.push('LOW_SCORE');
-      parts.push(`Luật 1: Contribution Score ${f(score)} < ngưỡng ${f(k)}`);
+      reasons.push(`Contribution Score = ${f(score)} × Fair Share, below threshold ${k}`);
     }
 
     const present = WORK_INDICATORS.filter((c) => values[c] !== null);
     const low = present.filter((c) => (values[c] as number) < k);
     if (low.length >= MIN_LOW_INDICATORS) {
       rules.push('LOW_INDICATORS');
-      const list = low.map((c) => `${c} ${f(values[c] as number)}`).join(', ');
-      parts.push(`Luật 2: ${low.length}/4 chỉ số I1–I4 dưới ngưỡng ${f(k)} (${list})`);
+      const list = low.map((c) => `${c} = ${f(values[c] as number)} × Fair Share`).join(', ');
+      reasons.push(`${low.length} of I1–I4 below threshold ${k}: ${list}`);
     }
 
     const i6 = values.I6;
@@ -60,13 +67,13 @@ export function evaluateRules(input: {
       const gap = Math.abs(i6 - mean);
       if (gap >= PEER_GAP_MIN) {
         rules.push('PEER_GAP');
-        parts.push(
-          `Luật 3: I6 ${f(i6)} lệch ${f(gap)} so với trung bình I1–I4 ${f(mean)} (≥ ${f(PEER_GAP_MIN)})`,
+        reasons.push(
+          `I6 = ${f(i6)} × Fair Share, ${f(gap)} away from the I1–I4 mean ${f(mean)} (at least ${PEER_GAP_MIN})`,
         );
       }
     }
 
-    if (rules.length > 0) flags.push({ memberId, score, rules, explanation: parts.join('; ') });
+    if (rules.length > 0) flags.push({ memberId, source: 'RULE', score, rules, reasons });
   }
 
   return { groupId, status: 'ELIGIBLE', flags };
