@@ -59,7 +59,7 @@ Checked in services (need several rows or tables): weights sum to 100; one Group
 
 - 1NF: weights, Indicator values and flag snapshots are rows (`project_indicator_weight`, `indicator_value`, `flag_event_indicator`), not columns or JSON — adding an Indicator needs no schema change.
 - Derived values are not stored: on-time (`done_at <= deadline`), last sync (view), commit author (view), round status (`closed_at`), explanation author (through the flag).
-- Kept on purpose as history snapshots: `member_score.contribution_score`, `indicator_value.value`, `contribution_flag.explanation`, `flag_event_indicator.value`, `flag_event.contribution_score` (BR-21 "dropped by 0.2"), `git_commit.lines_changed` (after filtering; file lists are never stored, NFR-10).
+- Kept on purpose as history snapshots: `member_score.contribution_score`, `indicator_value.value`, `contribution_flag.explanation`, `flag_event_indicator.value`, `flag_event.contribution_score` (BR-21 "dropped by 0.2"), `contribution_flag.rule_codes` (the rules that fired, sorted and comma-joined, for BR-21 "same reason"; a child table is the 1NF upgrade if rules grow), `git_commit.lines_changed` (after filtering; file lists are never stored, NFR-10).
 
 ## Main indexes
 

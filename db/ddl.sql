@@ -327,6 +327,7 @@ CREATE TABLE contribution_flag (
                   CHECK (status IN ('OPEN', 'AWAITING_EXPLANATION', 'CONFIRMED', 'REJECTED', 'AUTO_CLOSED')),
   source          VARCHAR(15) NOT NULL CHECK (source IN ('RULE', 'MODEL', 'RULE_AND_MODEL')),
   explanation     TEXT NOT NULL,                                        -- generated from Indicators (ADR 0001)
+  rule_codes      VARCHAR(50) NOT NULL DEFAULT '',                      -- sorted FlagRule codes joined by ','; BR-21 "same reason". ponytail: a child table is the 1NF upgrade if rules grow
   version         INTEGER NOT NULL DEFAULT 0,                           -- optimistic lock
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
