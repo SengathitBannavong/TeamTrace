@@ -9,6 +9,8 @@ import { healthRouter } from './modules/health/controller/HealthController.js';
 import type { IHealthService } from './modules/health/service/HealthService.js';
 import { authRouter } from './modules/identity/controller/AuthController.js';
 import { userRouter } from './modules/identity/controller/UserController.js';
+import { notificationRouter } from './modules/identity/controller/NotificationController.js';
+import type { INotificationService } from './modules/identity/service/NotificationService.js';
 import type { IAuthService } from './modules/identity/service/AuthService.js';
 import type { IUserService } from './modules/identity/service/UserService.js';
 import { groupJoinRouter } from './modules/project/controller/GroupJoinController.js';
@@ -36,6 +38,7 @@ export type AppServices = {
   tasks?: ITaskService;
   feedback?: IFeedbackService;
   peerReview?: IPeerReviewService;
+  notifications?: INotificationService;
 };
 
 export function createApp(services: AppServices) {
@@ -60,6 +63,7 @@ export function createApp(services: AppServices) {
   if (services.tasks) api.use(taskRouter(services.tasks, services.auth));
   if (services.feedback) api.use(feedbackRouter(services.feedback, services.auth));
   if (services.peerReview) api.use(peerReviewRouter(services.peerReview, services.auth));
+  if (services.notifications) api.use(notificationRouter(services.notifications, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);
