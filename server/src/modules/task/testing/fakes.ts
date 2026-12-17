@@ -5,6 +5,7 @@ import type {
   TaskSnapshot,
   TaskStatusLogEntry,
 } from '../domain/Task.js';
+import type { TaskComment } from '../domain/TaskComment.js';
 import {
   decodeChanges,
   encodeChanges,
@@ -12,13 +13,15 @@ import {
   type TaskHistoryEntry,
 } from '../domain/TaskHistory.js';
 import type { StatusChange } from '../domain/TaskTransitions.js';
-import type { ITaskRepository, TaskEdit } from '../repository/TaskRepository.js';
+import type { ITaskRepository, NewTaskComment, TaskEdit } from '../repository/TaskRepository.js';
 
 type StoredTask = Omit<Task, 'assignee'> & { assigneeMemberId: string | null; projectId: string };
 
 export class InMemoryTaskRepository implements ITaskRepository {
   readonly rows: StoredTask[] = [];
   readonly logs: (TaskStatusLogEntry & { taskId: string })[] = [];
+  readonly comments: TaskComment[] = [];
+  private commentSequence = 0;
 
   constructor(
     private readonly assigneeOf: (memberId: string) => TaskAssignee | null,
@@ -103,6 +106,26 @@ export class InMemoryTaskRepository implements ITaskRepository {
           ? { ...who, kind: 'EDIT', changes: decodeChanges(entry.reason) }
           : { ...who, kind: 'STATUS', ...entry };
       });
+  }
+
+  async createComment(comment: NewTaskComment): Promise<TaskComment> {
+    const created: TaskComment = {
+      id: crypto.randomUUID(),
+      taskId: comment.taskId,
+      authorId: comment.authorId,
+      authorName: this.nameOf(comment.authorId),
+      content: comment.content,
+      links: [...comment.links],
+      createdAt: new Date(Date.now() + this.commentSequence++),
+    };
+    this.comments.push(created);
+    return created;
+  }
+
+  async listComments(taskId: string): Promise<TaskComment[]> {
+    return this.comments
+      .filter((comment) => comment.taskId === taskId)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
   }
 
   async snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]> {

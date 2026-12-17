@@ -47,6 +47,16 @@ export type TaskHistoryEntry = { actorId: string; actorName: string; changedAt: 
   | { kind: 'EDIT'; changes: TaskChange[] }
 );
 
+export type TaskComment = {
+  id: string;
+  taskId: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+  links: string[];
+  createdAt: string;
+};
+
 export type TaskAction = 'start' | 'submit' | 'confirm' | 'return';
 
 export const taskApi = {
@@ -57,6 +67,12 @@ export const taskApi = {
       body: JSON.stringify(draft),
     }),
   get: (taskId: string) => api<{ task: Task; history: TaskHistoryEntry[] }>(`/tasks/${taskId}`),
+  comments: (taskId: string) => api<{ comments: TaskComment[] }>(`/tasks/${taskId}/comments`),
+  addComment: (taskId: string, input: { content: string; links: string[] }) =>
+    api<{ comment: TaskComment }>(`/tasks/${taskId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   update: (taskId: string, patch: Partial<TaskDraft>) =>
     api<{ task: Task }>(`/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   remove: (taskId: string) => api<void>(`/tasks/${taskId}`, { method: 'DELETE' }),

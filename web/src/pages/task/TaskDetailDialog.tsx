@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { formatDate } from '@/lib/date';
 import { describeHistory, explainTaskError } from '@/lib/task';
+import { TaskComments } from './TaskComments';
 
 type History =
   | { state: 'loading' }
@@ -20,9 +21,15 @@ type TaskDetailDialogProps = {
   task: Task | null;
   onOpenChange: (open: boolean) => void;
   actions?: ReactNode;
+  canComment?: boolean;
 };
 
-export function TaskDetailDialog({ task, onOpenChange, actions }: TaskDetailDialogProps) {
+export function TaskDetailDialog({
+  task,
+  onOpenChange,
+  actions,
+  canComment = false,
+}: TaskDetailDialogProps) {
   return (
     <Dialog open={task !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
@@ -43,6 +50,7 @@ export function TaskDetailDialog({ task, onOpenChange, actions }: TaskDetailDial
               <p className="whitespace-pre-wrap break-words text-sm">{task.description}</p>
             )}
             {actions}
+            <TaskComments key={task.id} taskId={task.id} canComment={canComment} />
             <TaskHistory task={task} />
           </>
         )}

@@ -1,6 +1,6 @@
 # 06 · Database
 
-PostgreSQL 16+ (Neon in production, `postgres:17` locally). The schema is `db/ddl.sql`: 33 tables and 2 views, in 3NF. `db/ddl-check.sql` checks the business constraints and prints `ddl-check: OK`. Prisma reads the schema from the database (`prisma db pull`); we do not hand-write `schema.prisma`, because Prisma cannot express the partial unique indexes and CHECK constraints below.
+PostgreSQL 16+ (Neon in production, `postgres:17` locally). The schema is `db/ddl.sql`: 34 tables and 2 views, in 3NF. `db/ddl-check.sql` checks the business constraints and prints `ddl-check: OK`. Prisma reads the schema from the database (`prisma db pull`); we do not hand-write `schema.prisma`, because Prisma cannot express the partial unique indexes and CHECK constraints below.
 
 ```sh
 docker run -d --name teamtrace-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
@@ -26,7 +26,7 @@ Names: snake_case English. `user` → `app_user`, `group` → `student_group` (S
 | Area | Tables |
 |---|---|
 | Users, Projects, Groups | `app_user`, `project` (term, course code, class code; config merged in: k, warm-up, min Done Tasks, unattributed ratio), `project_instructor`, `project_member` (data notice accepted at), `indicator` (I1–I6 reference rows), `project_indicator_weight`, `student_group`, `group_member` (leader, ACTIVE / LEFT, free-rider), `join_request` |
-| Tasks | `task`, `task_status_log`, `task_comment` |
+| Tasks | `task`, `task_status_log`, `task_comment`, `task_comment_link` |
 | Git | `linked_github_account`, `git_repository`, `sync_run`, `git_commit`, `pull_request`, `pr_review`, `commit_email_claim` |
 | Peer Review | `peer_review_round`, `peer_review_submission`, `peer_rating` |
 | Analysis and flags | `analysis_run`, `group_result` (label), `group_excluded_indicator`, `member_score`, `indicator_value`, `contribution_flag`, `flag_event`, `flag_event_indicator` (snapshot), `explanation` |
@@ -64,5 +64,7 @@ Checked in services (need several rows or tables): weights sum to 100; one Group
 ## Main indexes
 
 `task (group_id, status)` board · `task_status_log (task_id, changed_at)` history and I2 · `git_commit (author_login)`, `(git_repository_id, author_email)` author view and UC12 · `pr_review (reviewer_login)` I5 · `sync_run (git_repository_id, finished_at DESC)` last sync · `analysis_run (project_id, finished_at DESC)` latest results for reports (NFR-01) · `notification (user_id, created_at DESC) WHERE NOT is_read` bell.
+
+`task_comment_link` stores zero or more ordered HTTP(S) links per Task comment; the legacy `task_comment.link` column remains readable for existing rows.
 
 Defaults in `project`: k = 0.50, warm-up = 2 weeks, min Done Tasks = 5, unattributed warning = 0.20 (BR-17, BR-19, BR-26). Default weights 25/15/15/15/10/20 (BR-20) are inserted by the service when a Project is created.

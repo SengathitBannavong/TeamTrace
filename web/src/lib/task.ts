@@ -142,6 +142,8 @@ const FIELD_MESSAGES: Record<string, string> = {
   assigneeMemberId:
     'Người thực hiện không còn là thành viên của nhóm. Hãy tải lại trang và chọn người khác.',
   complexityPoints: 'Complexity Points chỉ được là 1, 2, 3 hoặc 5.',
+  content: 'Bình luận cần có từ 1 đến 2000 ký tự.',
+  links: 'Mỗi link phải là URL HTTP hoặc HTTPS hợp lệ (tối đa 2048 ký tự).',
 };
 
 // UI-R7: every message says the cause and what to do next.

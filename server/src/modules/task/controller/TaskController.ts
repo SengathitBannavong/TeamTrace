@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
+import type { TaskComment } from '../domain/TaskComment.js';
+import { isSafeTaskCommentLink } from '../domain/TaskComment.js';
 import type { ITaskService, Task, TaskHistoryEntry } from '../service/TaskService.js';
 
 const groupParam = z.object({ groupId: z.uuid() });
@@ -31,6 +33,11 @@ const updateBody = z
 
 // spec/07-api.md → POST /tasks/:taskId/return
 const returnBody = z.strictObject({ reason: z.string().trim().min(5).max(500) });
+const commentLink = z.string().trim().max(2048).url().refine(isSafeTaskCommentLink);
+const commentBody = z.strictObject({
+  content: z.string().trim().min(1).max(2000),
+  links: z.array(commentLink).optional().default([]),
+});
 
 const toJson = (task: Task) => ({
   ...task,
@@ -42,6 +49,11 @@ const toJson = (task: Task) => ({
 const historyJson = (entry: TaskHistoryEntry) => ({
   ...entry,
   changedAt: entry.changedAt.toISOString(),
+});
+
+const commentJson = (comment: TaskComment) => ({
+  ...comment,
+  createdAt: comment.createdAt.toISOString(),
 });
 
 // Role and Group relation are checked in the service; the controller only parses and maps.
@@ -98,6 +110,19 @@ export function taskRouter(service: ITaskService, auth: Pick<IAuthService, 'veri
     const { taskId } = taskParam.parse(req.params);
     const { reason } = returnBody.parse(req.body);
     res.json({ task: toJson(await service.returnTask(taskId, sessionUser(res).id, reason)) });
+  });
+
+  router.get('/tasks/:taskId/comments', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    const comments = await service.listComments(taskId, sessionUser(res).id);
+    res.json({ comments: comments.map(commentJson) });
+  });
+
+  router.post('/tasks/:taskId/comments', signedIn, async (req, res) => {
+    const { taskId } = taskParam.parse(req.params);
+    const { content, links } = commentBody.parse(req.body);
+    const comment = await service.addComment(taskId, sessionUser(res).id, content, links);
+    res.status(201).json({ comment: commentJson(comment) });
   });
 
   return router;
