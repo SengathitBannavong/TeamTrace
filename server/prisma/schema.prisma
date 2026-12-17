@@ -82,9 +82,9 @@ model contribution_flag {
   status          String        @default("OPEN") @db.VarChar(22)
   source          String        @db.VarChar(15)
   explanation     String
+  rule_codes      String        @default("") @db.VarChar(50)
   version         Int           @default(0)
   created_at      DateTime      @default(now()) @db.Timestamptz(6)
-  rule_codes      String        @default("") @db.VarChar(50)
   group_member    group_member  @relation(fields: [group_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   analysis_run    analysis_run? @relation(fields: [last_run_id], references: [id], onUpdate: NoAction)
   explanations    explanation[]
