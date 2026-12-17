@@ -1,16 +1,24 @@
-import type { FlagRule, GroupRuleResult, RuleFlag } from './flagRules.js';
+import type { FlagRule, RuleFlag } from './flagRules.js';
+import type { DetectedAnomaly, FlagSource } from './flags.js';
 
 export type FlagStatus = 'OPEN' | 'AWAITING_EXPLANATION' | 'CONFIRMED' | 'REJECTED' | 'AUTO_CLOSED';
 export type ExistingFlag = {
   flagId: string;
   memberId: string;
   status: FlagStatus;
+  source: FlagSource;
   rules: FlagRule[]; // rules that fired when the flag was raised/last updated
   decidedScore: number | null; // Contribution Score stored at CONFIRMED/REJECTED, else null
 };
+export type FlagCandidate = {
+  memberId: string;
+  source: FlagSource;
+  rules: FlagRule[];
+  reasons: string[];
+};
 export type FlagAction =
-  | { type: 'CREATE'; flag: RuleFlag }
-  | { type: 'UPDATE'; flagId: string; flag: RuleFlag }
+  | { type: 'CREATE'; candidate: FlagCandidate; score: number }
+  | { type: 'UPDATE'; flagId: string; candidate: FlagCandidate; score: number }
   | { type: 'AUTO_CLOSE'; flagId: string; memberId: string }
   | {
       type: 'NOTIFY_CHANGED';
@@ -24,36 +32,54 @@ export const RERAISE_DROP = 0.2; // BR-21
 const EPS = 1e-9;
 
 const undecided = (s: FlagStatus) => s === 'OPEN' || s === 'AWAITING_EXPLANATION';
-// BR-21: "same reason" = same rule set (order-insensitive).
-const sameRules = (a: FlagRule[], b: FlagRule[]) =>
-  a.length === b.length && a.every((r) => b.includes(r));
+// BR-21: "same reason" = same source and same rule set (order-insensitive).
+const sameReason = (e: ExistingFlag, c: FlagCandidate) =>
+  e.source === c.source &&
+  e.rules.length === c.rules.length &&
+  e.rules.every((r) => c.rules.includes(r));
+
+// Rule flags keep their rules through mergeFlags; model-only flags have none.
+export function toCandidates(
+  merged: readonly DetectedAnomaly[],
+  ruleFlags: readonly RuleFlag[],
+): FlagCandidate[] {
+  return merged.map(({ memberId, source, reasons }) => ({
+    memberId,
+    source,
+    reasons,
+    rules: ruleFlags.find((f) => f.memberId === memberId)?.rules ?? [],
+  }));
+}
 
 export function reconcileFlags(input: {
-  result: GroupRuleResult;
+  eligible: boolean;
+  candidates: readonly FlagCandidate[];
   scores: Map<string, number | null>;
   existing: ExistingFlag[];
 }): FlagAction[] {
-  const { result, scores, existing } = input;
-  if (result.status !== 'ELIGIBLE') return [];
+  const { eligible, candidates, scores, existing } = input;
+  if (!eligible) return [];
 
   const actions: FlagAction[] = [];
-  const flagged = new Set(result.flags.map((f) => f.memberId));
+  const flagged = new Set(candidates.map((c) => c.memberId));
 
-  for (const flag of result.flags) {
-    const mine = existing.filter((e) => e.memberId === flag.memberId);
+  for (const candidate of candidates) {
+    const score = scores.get(candidate.memberId);
+    if (score == null) continue;
+    const mine = existing.filter((e) => e.memberId === candidate.memberId);
     const open = mine.find((e) => undecided(e.status));
     if (open) {
-      actions.push({ type: 'UPDATE', flagId: open.flagId, flag });
+      actions.push({ type: 'UPDATE', flagId: open.flagId, candidate, score });
       continue;
     }
     if (mine.some((e) => e.status === 'CONFIRMED')) continue;
     const blocked = mine.some(
       (e) =>
         e.status === 'REJECTED' &&
-        sameRules(e.rules, flag.rules) &&
-        (e.decidedScore === null || flag.score > e.decidedScore - RERAISE_DROP + EPS),
+        sameReason(e, candidate) &&
+        (e.decidedScore === null || score > e.decidedScore - RERAISE_DROP + EPS),
     );
-    if (!blocked) actions.push({ type: 'CREATE', flag });
+    if (!blocked) actions.push({ type: 'CREATE', candidate, score });
   }
 
   for (const e of existing) {

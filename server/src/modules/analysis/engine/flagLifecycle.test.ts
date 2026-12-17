@@ -1,45 +1,58 @@
 import { describe, expect, it } from 'vitest';
-import type { FlagRule, GroupFlagStatus, RuleFlag } from './flagRules.js';
-import { reconcileFlags, type ExistingFlag, type FlagStatus } from './flagLifecycle.js';
+import type { FlagRule } from './flagRules.js';
+import { mergeFlags, type FlagSource } from './flags.js';
+import {
+  reconcileFlags,
+  toCandidates,
+  type ExistingFlag,
+  type FlagCandidate,
+  type FlagStatus,
+} from './flagLifecycle.js';
 
-const flag = (memberId: string, score: number, rules: FlagRule[] = ['LOW_SCORE']): RuleFlag => ({
-  memberId,
-  score,
-  rules,
-  explanation: 'x',
-});
+const cand = (
+  memberId: string,
+  rules: FlagRule[] = ['LOW_SCORE'],
+  source: FlagSource = 'RULE',
+): FlagCandidate => ({ memberId, source, rules, reasons: ['x'] });
 
 const ex = (flagId: string, status: FlagStatus, o: Partial<ExistingFlag> = {}): ExistingFlag => ({
   flagId,
   memberId: 'a',
   status,
+  source: 'RULE',
   rules: ['LOW_SCORE'],
   decidedScore: null,
   ...o,
 });
 
+// Candidate scores default to `score`; pass `scores` to override.
 const run = (
-  flags: RuleFlag[],
+  candidates: FlagCandidate[],
   existing: ExistingFlag[],
-  o: { status?: GroupFlagStatus; scores?: [string, number | null][] } = {},
+  o: { eligible?: boolean; score?: number; scores?: [string, number | null][] } = {},
 ) =>
   reconcileFlags({
-    result: { groupId: 'g1', status: o.status ?? 'ELIGIBLE', flags },
-    scores: new Map(o.scores ?? flags.map((f) => [f.memberId, f.score] as [string, number])),
+    eligible: o.eligible ?? true,
+    candidates,
+    scores: new Map(
+      o.scores ?? candidates.map((c) => [c.memberId, o.score ?? 0.4] as [string, number]),
+    ),
     existing,
   });
 
 describe('flag lifecycle (BR-21, BR-22)', () => {
   it('CREATE for a new flag', () => {
-    const f = flag('a', 0.4);
-    expect(run([f], [])).toEqual([{ type: 'CREATE', flag: f }]);
+    const f = cand('a');
+    expect(run([f], [])).toEqual([{ type: 'CREATE', candidate: f, score: 0.4 }]);
   });
 
   it('UPDATE keeps OPEN and AWAITING_EXPLANATION flags', () => {
-    const f = flag('a', 0.4);
-    expect(run([f], [ex('f1', 'OPEN')])).toEqual([{ type: 'UPDATE', flagId: 'f1', flag: f }]);
+    const f = cand('a');
+    expect(run([f], [ex('f1', 'OPEN')])).toEqual([
+      { type: 'UPDATE', flagId: 'f1', candidate: f, score: 0.4 },
+    ]);
     expect(run([f], [ex('f2', 'AWAITING_EXPLANATION')])).toEqual([
-      { type: 'UPDATE', flagId: 'f2', flag: f },
+      { type: 'UPDATE', flagId: 'f2', candidate: f, score: 0.4 },
     ]);
   });
 
@@ -52,40 +65,44 @@ describe('flag lifecycle (BR-21, BR-22)', () => {
     ]);
   });
 
-  it.each<GroupFlagStatus>(['TOO_EARLY', 'INSUFFICIENT_DATA'])('%s returns nothing', (status) => {
-    expect(run([flag('a', 0.4)], [ex('f1', 'OPEN', { memberId: 'b' })], { status })).toEqual([]);
+  it('not eligible (TOO_EARLY / INSUFFICIENT_DATA) returns nothing', () => {
+    expect(run([cand('a')], [ex('f1', 'OPEN', { memberId: 'b' })], { eligible: false })).toEqual(
+      [],
+    );
   });
 
   it('CONFIRMED blocks CREATE', () => {
-    expect(run([flag('a', 0.3)], [ex('f1', 'CONFIRMED', { decidedScore: 0.4 })])).toEqual([]);
+    expect(
+      run([cand('a')], [ex('f1', 'CONFIRMED', { decidedScore: 0.4 })], { score: 0.3 }),
+    ).toEqual([]);
   });
 
   it('REJECTED with same rules blocks at drop 0.19', () => {
     const rejected = ex('f1', 'REJECTED', { decidedScore: 0.6 });
-    expect(run([flag('a', 0.41)], [rejected])).toEqual([]);
+    expect(run([cand('a')], [rejected], { score: 0.41 })).toEqual([]);
   });
 
   it('REJECTED with same rules re-raises at exactly 0.2 drop (epsilon)', () => {
-    const f = flag('a', 0.4);
+    const f = cand('a');
     expect(run([f], [ex('f1', 'REJECTED', { decidedScore: 0.6 })])).toEqual([
-      { type: 'CREATE', flag: f },
+      { type: 'CREATE', candidate: f, score: 0.4 },
     ]);
   });
 
   it('REJECTED with different rules does not block', () => {
-    const f = flag('a', 0.59, ['LOW_SCORE', 'PEER_GAP']);
-    expect(run([f], [ex('f1', 'REJECTED', { decidedScore: 0.6 })])).toEqual([
-      { type: 'CREATE', flag: f },
+    const f = cand('a', ['LOW_SCORE', 'PEER_GAP']);
+    expect(run([f], [ex('f1', 'REJECTED', { decidedScore: 0.6 })], { score: 0.59 })).toEqual([
+      { type: 'CREATE', candidate: f, score: 0.59 },
     ]);
   });
 
   it('rule set comparison ignores order', () => {
     const rejected = ex('f1', 'REJECTED', { decidedScore: 0.6, rules: ['PEER_GAP', 'LOW_SCORE'] });
-    expect(run([flag('a', 0.59, ['LOW_SCORE', 'PEER_GAP'])], [rejected])).toEqual([]);
+    expect(run([cand('a', ['LOW_SCORE', 'PEER_GAP'])], [rejected], { score: 0.59 })).toEqual([]);
   });
 
   it('REJECTED with null decidedScore blocks', () => {
-    expect(run([flag('a', 0.1)], [ex('f1', 'REJECTED')])).toEqual([]);
+    expect(run([cand('a')], [ex('f1', 'REJECTED')], { score: 0.1 })).toEqual([]);
   });
 
   it('all matching REJECTED flags must allow re-raise (lowest decidedScore)', () => {
@@ -93,14 +110,14 @@ describe('flag lifecycle (BR-21, BR-22)', () => {
       ex('f1', 'REJECTED', { decidedScore: 0.6 }),
       ex('f2', 'REJECTED', { decidedScore: 0.5 }),
     ];
-    expect(run([flag('a', 0.4)], rejected)).toEqual([]);
-    expect(run([flag('a', 0.3)], rejected)).toHaveLength(1);
+    expect(run([cand('a')], rejected)).toEqual([]);
+    expect(run([cand('a')], rejected, { score: 0.3 })).toHaveLength(1);
   });
 
   it('NOTIFY_CHANGED at drop 0.2 but not 0.19, once per flag', () => {
     const confirmed = ex('f1', 'CONFIRMED', { decidedScore: 0.6 });
     const scores = (s: number): [string, number][] => [['a', s]];
-    expect(run([flag('a', 0.4)], [confirmed], { scores: scores(0.4) })).toEqual([
+    expect(run([cand('a')], [confirmed], { scores: scores(0.4) })).toEqual([
       { type: 'NOTIFY_CHANGED', flagId: 'f1', memberId: 'a', decidedScore: 0.6, score: 0.4 },
     ]);
     expect(run([], [confirmed], { scores: scores(0.41) })).toEqual([]);
@@ -113,16 +130,16 @@ describe('flag lifecycle (BR-21, BR-22)', () => {
   });
 
   it('AUTO_CLOSED flags are ignored', () => {
-    const f = flag('a', 0.4);
+    const f = cand('a');
     expect(run([f], [ex('f1', 'AUTO_CLOSED', { decidedScore: 0.9 })])).toEqual([
-      { type: 'CREATE', flag: f },
+      { type: 'CREATE', candidate: f, score: 0.4 },
     ]);
     expect(run([], [ex('f1', 'AUTO_CLOSED')])).toEqual([]);
   });
 
   it('orders CREATE/UPDATE, then AUTO_CLOSE, then NOTIFY_CHANGED', () => {
     const out = run(
-      [flag('a', 0.4)],
+      [cand('a')],
       [
         ex('c', 'CONFIRMED', { memberId: 'c', decidedScore: 0.9 }),
         ex('b', 'OPEN', { memberId: 'b' }),
@@ -135,5 +152,42 @@ describe('flag lifecycle (BR-21, BR-22)', () => {
       },
     );
     expect(out.map((a) => a.type)).toEqual(['CREATE', 'AUTO_CLOSE', 'NOTIFY_CHANGED']);
+  });
+
+  it('a different source with the same rules is a new reason, not blocked', () => {
+    const rejected = ex('f1', 'REJECTED', { decidedScore: 0.6 });
+    const c = cand('a', ['LOW_SCORE'], 'RULE_AND_MODEL');
+    expect(run([c], [rejected], { score: 0.59 })).toEqual([
+      { type: 'CREATE', candidate: c, score: 0.59 },
+    ]);
+  });
+
+  it('a model-only candidate (no rules) is created and blocked like any other', () => {
+    const c = cand('a', [], 'MODEL');
+    expect(run([c], [])).toEqual([{ type: 'CREATE', candidate: c, score: 0.4 }]);
+    const rejected = ex('f1', 'REJECTED', { source: 'MODEL', rules: [], decidedScore: 0.5 });
+    expect(run([c], [rejected])).toEqual([]);
+  });
+
+  it('skips a candidate whose score is null', () => {
+    expect(run([cand('a')], [], { scores: [['a', null]] })).toEqual([]);
+  });
+});
+
+describe('toCandidates', () => {
+  it('keeps rules for rule flags and gives model-only flags none', () => {
+    const rule = {
+      memberId: 'a',
+      source: 'RULE' as const,
+      score: 0.4,
+      rules: ['LOW_SCORE' as const],
+      reasons: ['r'],
+    };
+    const model = { memberId: 'b', source: 'MODEL' as const, reasons: ['m'] };
+    const merged = mergeFlags([rule], [{ ...model, memberId: 'a' }, model]);
+    expect(toCandidates(merged, [rule])).toEqual([
+      { memberId: 'a', source: 'RULE_AND_MODEL', rules: ['LOW_SCORE'], reasons: ['r', 'm'] },
+      { memberId: 'b', source: 'MODEL', rules: [], reasons: ['m'] },
+    ]);
   });
 });

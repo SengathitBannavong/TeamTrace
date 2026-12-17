@@ -139,7 +139,7 @@ describe('PEER_GAP (rule 3)', () => {
   });
 });
 
-describe('combined flags and explanation', () => {
+describe('combined flags and reasons', () => {
   it('lists every fired rule in one flag with real numbers', () => {
     const r = run({ I1: 0.25, I2: 0.25, I3: 0.25, I4: 1, I6: 1.5 }, 0.25);
     expect(r.flags).toHaveLength(1);
@@ -147,11 +147,11 @@ describe('combined flags and explanation', () => {
     expect(flag.memberId).toBe('a');
     expect(flag.score).toBe(0.25);
     expect(flag.rules).toEqual(['LOW_SCORE', 'LOW_INDICATORS', 'PEER_GAP']);
-    expect(flag.explanation).toBe(
-      'Luật 1: Contribution Score 0.25 < ngưỡng 0.50; ' +
-        'Luật 2: 3/4 chỉ số I1–I4 dưới ngưỡng 0.50 (I1 0.25, I2 0.25, I3 0.25); ' +
-        'Luật 3: I6 1.50 lệch 1.06 so với trung bình I1–I4 0.44 (≥ 0.50)',
-    );
+    expect(flag.reasons).toEqual([
+      'Contribution Score = 0.25 × Fair Share, below threshold 0.5',
+      '3 of I1–I4 below threshold 0.5: I1 = 0.25 × Fair Share, I2 = 0.25 × Fair Share, I3 = 0.25 × Fair Share',
+      'I6 = 1.50 × Fair Share, 1.06 away from the I1–I4 mean 0.44 (at least 0.5)',
+    ]);
   });
 
   it('omits members with no fired rule', () => {
