@@ -124,6 +124,26 @@ describe('POST /api/v1/projects/:projectId/groups (US-10)', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('accepts Group names at the 1 and 100 character boundaries', async () => {
+    const classmate = signedIn('STUDENT');
+    groups.projects[0].memberIds.push(classmate.id);
+
+    const shortest = await createGroup(student.cookie, 'A');
+    const longest = await createGroup(classmate.cookie, 'G'.repeat(100));
+
+    expect(shortest.status).toBe(201);
+    expect(longest.status).toBe(201);
+    expect(longest.body.group.name).toBe('G'.repeat(100));
+  });
+
+  it('rejects a Group name longer than 100 characters', async () => {
+    const res = await createGroup(student.cookie, 'G'.repeat(101));
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(groups.groups).toHaveLength(0);
+  });
 });
 
 describe('PUT /api/v1/groups/:groupId/leader (US-12)', () => {

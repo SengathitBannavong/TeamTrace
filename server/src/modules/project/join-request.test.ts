@@ -186,6 +186,15 @@ describe('Group join requests', () => {
     expect(repo.requests).toHaveLength(0);
   });
 
+  it('accepts a request when the Group is one member below its maximum size', async () => {
+    repo.context.activeMemberCount = repo.context.maxGroupSize - 1;
+
+    const joinRequest = await service.requestJoin(GROUP_ID, STUDENT_ID);
+
+    expect(joinRequest.status).toBe('PENDING');
+    expect(repo.requests).toHaveLength(1);
+  });
+
   it('rejects join requests and approvals after grouping is locked', async () => {
     repo.context.groupingLocked = true;
 
