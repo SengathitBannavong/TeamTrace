@@ -16,6 +16,7 @@ type NavItem = { to: string; label: string };
 const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
     { to: '/student', label: 'Tổng quan của tôi' },
+    { to: '/student/groups', label: 'Project & Group' },
     { to: '/student/feedback', label: 'Nhận xét từ giảng viên' },
     { to: '/student/peer-review', label: 'Peer Review' },
   ],
