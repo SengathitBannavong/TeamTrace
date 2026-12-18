@@ -172,6 +172,7 @@ export function TaskBoardPage() {
       <TaskFormDialog
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
+        groupId={groupId}
         members={board.members}
         task={editing ?? undefined}
         onSubmit={(draft) => (editing ? update(editing, draft) : Promise.resolve())}
@@ -194,6 +195,7 @@ export function TaskBoardPage() {
       <TaskFormDialog
         open={creating}
         onOpenChange={setCreating}
+        groupId={groupId}
         members={board.members}
         onSubmit={create}
       />

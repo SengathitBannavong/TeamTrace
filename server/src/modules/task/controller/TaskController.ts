@@ -4,6 +4,7 @@ import { authenticate, sessionUser } from '../../../common/http/AuthMiddleware.j
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { TaskComment } from '../domain/TaskComment.js';
 import { isSafeTaskCommentLink } from '../domain/TaskComment.js';
+import type { IPointSuggestionService } from '../service/PointSuggestionService.js';
 import type { ITaskService, Task, TaskHistoryEntry } from '../service/TaskService.js';
 
 const groupParam = z.object({ groupId: z.uuid() });
@@ -31,6 +32,12 @@ const updateBody = z
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Nothing to change' });
 
+// spec/07-api.md → POST /groups/:groupId/tasks/suggest-points
+const suggestBody = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(2000).optional().default(''),
+});
+
 // spec/07-api.md → POST /tasks/:taskId/return
 const returnBody = z.strictObject({ reason: z.string().trim().min(5).max(500) });
 const commentLink = z.string().trim().max(2048).url().refine(isSafeTaskCommentLink);
@@ -57,7 +64,11 @@ const commentJson = (comment: TaskComment) => ({
 });
 
 // Role and Group relation are checked in the service; the controller only parses and maps.
-export function taskRouter(service: ITaskService, auth: Pick<IAuthService, 'verifyToken'>): Router {
+export function taskRouter(
+  service: ITaskService,
+  auth: Pick<IAuthService, 'verifyToken'>,
+  pointSuggestions?: IPointSuggestionService,
+): Router {
   const router = Router();
   const signedIn = authenticate(auth);
 
@@ -72,6 +83,15 @@ export function taskRouter(service: ITaskService, auth: Pick<IAuthService, 'veri
     const task = await service.createTask(groupId, sessionUser(res).id, createBody.parse(req.body));
     res.status(201).json({ task: toJson(task) });
   });
+
+  // Not registered when the LLM is off, so the route answers 404 (spec/07-api.md).
+  if (pointSuggestions) {
+    router.post('/groups/:groupId/tasks/suggest-points', signedIn, async (req, res) => {
+      const { groupId } = groupParam.parse(req.params);
+      const input = suggestBody.parse(req.body);
+      res.json(await pointSuggestions.suggest(groupId, sessionUser(res).id, input));
+    });
+  }
 
   router.get('/tasks/:taskId', signedIn, async (req, res) => {
     const { taskId } = taskParam.parse(req.params);

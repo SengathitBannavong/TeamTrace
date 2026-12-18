@@ -23,8 +23,12 @@ UC28 lets a Group Leader press "Suggest points" in the Task form and get Complex
 - Changing provider means changing only `LLMBoundary` and the prompt in `LLMSubsystemController`.
 - `FakeLLMService` is used in tests and when the feature is off.
 - If the LLM is unavailable, every core feature still works; no other use case depends on UC28.
-- Provider and model are not chosen yet. Decide when post-MVP work starts, based on price per request and latency, and record it here.
+- Provider and model: see Note 2026-12-18.
 
 ## Note 2026-12-15
 
 UC28 / FR45 moved from post-MVP into scope (Should, sprint S3). The decision above is unchanged; the provider and model are still to be recorded here when US-45 starts.
+
+## Note 2026-12-18
+
+Provider: any OpenAI-compatible Chat Completions endpoint, chosen by environment, so whoever holds the API key can pick any compatible provider. `LLMBoundary` calls `POST ${LLM_BASE_URL}/chat/completions` with plain `fetch` (no new dependency), `Authorization: Bearer ${LLM_API_KEY}`, `response_format: json_object`, a low temperature and `AbortSignal.timeout(LLM_TIMEOUT_MS)`. The model is set by `LLM_MODEL`. The feature is off unless `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` are all set: the endpoint answers 404 and the web hides the button.

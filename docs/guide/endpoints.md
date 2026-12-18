@@ -8,7 +8,7 @@ order: 4
 
 Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the routers in `server/src/**/controller/*.ts`. A row with a file is served by the code today; a row without one is specified but not built yet.
 
-**70 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
+**71 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
 
 ## M1 · Users and notifications (10/11)
 
@@ -55,7 +55,7 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC25 | `POST` | `/join-requests/:requestId/reject` | Leader | [GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupJoinController.ts) → `rejectJoinRequest()` |
 | UC26 | `POST` | `/groups/:groupId/leave` | Member (not Leader) | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `leaveGroup()` |
 
-## M3 · Tasks (11/12)
+## M3 · Tasks (12/12)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
@@ -64,7 +64,7 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC09 | `GET` | `/tasks/:taskId` | Member, Instructor | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `getTask()` |
 | UC09 | `PATCH` | `/tasks/:taskId` | Leader (Task not DONE) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `updateTask()` |
 | UC09 | `DELETE` | `/tasks/:taskId` | Leader (Task not DONE) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `deleteTask()` |
-| UC28 | `POST` | `/groups/:groupId/tasks/suggest-points` | Leader | ⬜ not built |
+| UC28 | `POST` | `/groups/:groupId/tasks/suggest-points` | Leader | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) |
 | UC10 | `POST` | `/tasks/:taskId/start` | Assignee | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `startTask()` |
 | UC10 | `POST` | `/tasks/:taskId/submit` | Assignee | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `submitForReview()` |
 | UC27 | `POST` | `/tasks/:taskId/confirm` | Leader (≠ assignee) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `confirmDone()` |

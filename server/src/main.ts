@@ -62,6 +62,11 @@ import { AnomalyDetectionController } from './subsystem/anomaly/AnomalyDetection
 import { AnomalyDetectionSubsystem } from './subsystem/anomaly/AnomalyDetectionSubsystem.js';
 import { IsolationForestBoundary } from './subsystem/anomaly/IsolationForestBoundary.js';
 
+import { LLMBoundary } from './subsystem/llm/LLMBoundary.js';
+import { LLMSubsystem } from './subsystem/llm/LLMSubsystem.js';
+import { LLMSubsystemController } from './subsystem/llm/LLMSubsystemController.js';
+import { PointSuggestionService } from './modules/task/service/PointSuggestionService.js';
+
 // Composition root: the only place that wires concrete classes together.
 const config = loadConfig();
 const prisma = createPrisma(config.DATABASE_URL);
@@ -158,6 +163,23 @@ const app = createApp({
     oauthSettings,
   ),
   tasks: new TaskService(taskRepository, groupService, events),
+  // UC28 is on only when an API key, endpoint and model are configured.
+  pointSuggestions:
+    config.LLM_API_KEY && config.LLM_BASE_URL && config.LLM_MODEL
+      ? new PointSuggestionService(
+          new LLMSubsystem(
+            new LLMSubsystemController(
+              new LLMBoundary(
+                config.LLM_API_KEY,
+                config.LLM_BASE_URL,
+                config.LLM_MODEL,
+                config.LLM_TIMEOUT_MS,
+              ),
+            ),
+          ),
+          groupService,
+        )
+      : undefined,
   feedback: feedbackService,
   peerReview: new PeerReviewService(peerReviewRepository),
   notifications: new NotificationService(notificationRepository),

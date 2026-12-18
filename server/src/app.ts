@@ -22,6 +22,7 @@ import type { IGroupService } from './modules/project/service/GroupService.js';
 import { projectRouter } from './modules/project/controller/ProjectController.js';
 import type { IProjectService } from './modules/project/service/ProjectService.js';
 import { taskRouter } from './modules/task/controller/TaskController.js';
+import type { IPointSuggestionService } from './modules/task/service/PointSuggestionService.js';
 import type { ITaskService } from './modules/task/service/TaskService.js';
 import { peerReviewRouter } from './modules/peerreview/controller/PeerReviewController.js';
 import type { IPeerReviewService } from './modules/peerreview/service/PeerReviewService.js';
@@ -41,6 +42,7 @@ export type AppServices = {
   git?: IGitRepositoryService;
   gitAccount?: IGitAccountService;
   tasks?: ITaskService;
+  pointSuggestions?: IPointSuggestionService;
   feedback?: IFeedbackService;
   peerReview?: IPeerReviewService;
   notifications?: INotificationService;
@@ -67,7 +69,7 @@ export function createApp(services: AppServices) {
   if (services.projects) {
     api.use(projectRouter(services.projects, services.auth, services.groupManagement));
   }
-  if (services.tasks) api.use(taskRouter(services.tasks, services.auth));
+  if (services.tasks) api.use(taskRouter(services.tasks, services.auth, services.pointSuggestions));
   if (services.feedback) api.use(feedbackRouter(services.feedback, services.auth));
   if (services.peerReview) api.use(peerReviewRouter(services.peerReview, services.auth));
   if (services.notifications) api.use(notificationRouter(services.notifications, services.auth));
