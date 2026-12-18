@@ -27,6 +27,8 @@ export interface IGroupService {
   listMyGroups(userId: string): Promise<GroupSummary[]>;
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   getRoster(projectId: string): Promise<ProjectRoster | null>;
+  /** BR-22: the Instructor's confirmation marks the Student; reopening clears it. */
+  setFreeRider(memberId: string, value: boolean): Promise<void>;
   setGroupingLock(
     projectId: string,
     actorId: string,
@@ -68,6 +70,10 @@ export class GroupService implements IGroupService {
 
   getRoster(projectId: string): Promise<ProjectRoster | null> {
     return this.groups.findRoster(projectId);
+  }
+
+  setFreeRider(memberId: string, value: boolean): Promise<void> {
+    return this.groups.setFreeRider(memberId, value);
   }
 
   async createGroup(studentId: string, projectId: string, name: string): Promise<CreatedGroup> {

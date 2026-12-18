@@ -36,6 +36,7 @@ export interface IGroupRepository {
   listMyGroups(userId: string): Promise<GroupSummary[]>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   findRoster(projectId: string): Promise<ProjectRoster | null>;
+  setFreeRider(memberId: string, value: boolean): Promise<void>;
   setGroupingLock(projectId: string, actorId: string, locked: boolean): Promise<GroupingLockResult>;
   assignStudent(
     projectId: string,
@@ -208,6 +209,13 @@ export class PrismaGroupRepository implements IGroupRepository {
       projectId: group.project_id,
       name: group.name,
     }));
+  }
+
+  async setFreeRider(memberId: string, value: boolean): Promise<void> {
+    await this.prisma.group_member.update({
+      where: { id: memberId },
+      data: { is_free_rider: value },
+    });
   }
 
   async findRoster(projectId: string): Promise<ProjectRoster | null> {
