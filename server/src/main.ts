@@ -34,6 +34,7 @@ import { CoInstructorService } from './modules/project/service/co-instructor.ser
 import { PrismaCoInstructorRepository } from './modules/project/repository/co-instructor.repository.js';
 import { PrismaTaskRepository } from './modules/task/repository/TaskRepository.js';
 import { TaskService } from './modules/task/service/TaskService.js';
+import { ProjectCloseScheduler } from './infrastructure/scheduler/ProjectCloseScheduler.js';
 import {
   SyncScheduler,
   startSyncSchedulerAfterRecovery,
@@ -186,6 +187,8 @@ const app = createApp({
   analysis: analysisService,
   flags: new FlagReviewService(new PrismaFlagRepository(prisma), groupService, events),
 });
+
+await new ProjectCloseScheduler(projectService).start();
 
 if (githubConfigured) {
   const scheduler = new SyncScheduler(config.SYNC_CRON, gitSyncService);

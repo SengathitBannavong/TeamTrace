@@ -13,6 +13,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ApiError } from '@/api/client';
+import { ProjectFormDialog } from '@/components/ProjectFormDialog';
+import { ProjectSectionList } from '@/components/ProjectSectionList';
+import { formatDate } from '@/lib/date';
 
 export function InstructorHomePage() {
   const { user } = useAuth();
@@ -21,6 +24,13 @@ export function InstructorHomePage() {
   const [error, setError] = useState<string | null>(null);
   const [deleteProject, setDeleteProject] = useState<StudentProject | null>(null);
   const [confirmationName, setConfirmationName] = useState('');
+  // null: closed; 'new': create; a Project: edit it.
+  const [formFor, setFormFor] = useState<StudentProject | 'new' | null>(null);
+
+  function saved(project: StudentProject) {
+    setProjects((current) => [project, ...current.filter((item) => item.id !== project.id)]);
+    setFormFor(null);
+  }
 
   useEffect(() => {
     let active = true;
@@ -66,9 +76,12 @@ export function InstructorHomePage() {
 
   return (
     <div className="space-y-4">
-      <header>
-        <h1 className="mb-1 text-xl font-semibold">Trang giảng viên</h1>
-        <p className="text-sm text-muted-foreground">Xin chào, {user?.name}.</p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="mb-1 text-xl font-semibold">Trang giảng viên</h1>
+          <p className="text-sm text-muted-foreground">Xin chào, {user?.name}.</p>
+        </div>
+        <Button onClick={() => setFormFor('new')}>Tạo Project</Button>
       </header>
       {error && (
         <p role="alert" className="rounded-md bg-danger-bg p-3 text-sm text-danger-fg">
@@ -78,8 +91,9 @@ export function InstructorHomePage() {
       {loading ? (
         <p className="text-sm text-muted-foreground">Đang tải Project…</p>
       ) : (
-        <ul className="space-y-3">
-          {projects.map((project) => (
+        <ProjectSectionList
+          projects={projects}
+          renderItem={(project) => (
             <li
               key={project.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
@@ -87,7 +101,13 @@ export function InstructorHomePage() {
               <div>
                 <h2 className="font-semibold">{project.name}</h2>
                 <p className="text-sm text-muted-foreground">
-                  {project.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã đóng'}
+                  {project.courseCode} · Lớp {project.classCode} · {formatDate(project.startDate)} –{' '}
+                  {formatDate(project.endDate)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {project.status === 'ACTIVE'
+                    ? `Đang hoạt động · tự đóng ngày ${formatDate(project.closesAt)}`
+                    : 'Đã đóng'}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -95,9 +115,14 @@ export function InstructorHomePage() {
                   <Link to={`/instructor/projects/${project.id}`}>Xem tổng quan</Link>
                 </Button>
                 {project.status === 'ACTIVE' && (
-                  <Button variant="outline" onClick={() => void closeProject(project)}>
-                    Đóng Project
-                  </Button>
+                  <>
+                    <Button variant="outline" onClick={() => setFormFor(project)}>
+                      Sửa
+                    </Button>
+                    <Button variant="outline" onClick={() => void closeProject(project)}>
+                      Đóng Project
+                    </Button>
+                  </>
                 )}
                 <Button
                   variant="destructive"
@@ -110,8 +135,16 @@ export function InstructorHomePage() {
                 </Button>
               </div>
             </li>
-          ))}
-        </ul>
+          )}
+        />
+      )}
+
+      {formFor !== null && (
+        <ProjectFormDialog
+          project={formFor === 'new' ? undefined : formFor}
+          onClose={() => setFormFor(null)}
+          onSaved={saved}
+        />
       )}
 
       <Dialog

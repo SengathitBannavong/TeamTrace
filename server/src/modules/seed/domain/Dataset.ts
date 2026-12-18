@@ -14,6 +14,9 @@ export type SeedUser = {
 export type SeedProject = {
   id: string;
   name: string;
+  term: string;
+  courseCode: string;
+  classCode: string;
   startDate: Date;
   endDate: Date;
   joinCode: string;

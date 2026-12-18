@@ -1,0 +1,62 @@
+import type { NewProjectInput, StudentProject } from '@/api/projects';
+
+export type TermGroup = { term: string; projects: StudentProject[] };
+export type ProjectSections = { active: TermGroup[]; archived: TermGroup[] };
+
+// FR46: "Đang diễn ra" and "Lưu trữ", each grouped by Term with the newest Term first.
+export function sectionProjects(projects: StudentProject[]): ProjectSections {
+  return {
+    active: groupByTerm(projects.filter((p) => p.status === 'ACTIVE')),
+    archived: groupByTerm(projects.filter((p) => p.status === 'CLOSED')),
+  };
+}
+
+function groupByTerm(projects: StudentProject[]): TermGroup[] {
+  const byTerm = new Map<string, StudentProject[]>();
+  for (const project of projects) {
+    byTerm.set(project.term, [...(byTerm.get(project.term) ?? []), project]);
+  }
+  return [...byTerm.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([term, items]) => ({ term, projects: items }));
+}
+
+// 20261 → "Học kỳ 1 (2026–2027)": the school year starts in the Term's year.
+export function termLabel(term: string): string {
+  const m = /^(\d{4})([1-3])$/.exec(term);
+  if (!m) return term;
+  const year = Number(m[1]);
+  return `Học kỳ ${m[2]} (${year}–${year + 1})`;
+}
+
+// UC04: the create form starts on the current Term. Term 1 from August, 2 from January, 3 from June.
+export function currentTerm(today: Date): string {
+  const year = today.getFullYear();
+  const month = today.getMonth() + 1;
+  if (month >= 8) return `${year}1`;
+  return month >= 6 ? `${year - 1}3` : `${year - 1}2`;
+}
+
+export type ProjectFormErrors = Partial<Record<keyof NewProjectInput, string>>;
+
+// Same rules as POST /projects, so most mistakes show before the request.
+export function validateProjectForm(form: NewProjectInput): ProjectFormErrors {
+  const errors: ProjectFormErrors = {};
+  const name = form.name.trim();
+  if (name.length < 3 || name.length > 100) errors.name = 'Tên Project dài 3–100 ký tự.';
+  if (!/^\d{4}[1-3]$/.test(form.term.trim())) {
+    errors.term = 'Học kỳ có dạng YYYYS, S từ 1 đến 3 (ví dụ 20261).';
+  }
+  if (!/^[A-Z0-9]{2,20}$/.test(form.courseCode.trim().toUpperCase())) {
+    errors.courseCode = 'Mã học phần gồm 2–20 chữ hoặc số (ví dụ IT4490).';
+  }
+  if (!/^[A-Za-z0-9]{1,20}$/.test(form.classCode.trim())) {
+    errors.classCode = 'Mã lớp gồm 1–20 chữ hoặc số (ví dụ 157240).';
+  }
+  if (!form.startDate) errors.startDate = 'Chọn ngày bắt đầu.';
+  if (!form.endDate) errors.endDate = 'Chọn ngày kết thúc.';
+  else if (form.startDate && form.endDate <= form.startDate) {
+    errors.endDate = 'Ngày kết thúc phải sau ngày bắt đầu.';
+  }
+  return errors;
+}

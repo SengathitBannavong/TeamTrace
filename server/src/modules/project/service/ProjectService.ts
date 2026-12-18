@@ -1,9 +1,11 @@
 import { AppError } from '../../../common/http/errors.js';
 import {
+  autoCloseCutoff,
   DEFAULT_SETTINGS,
   JoinCodeTakenError,
-  type AnalysisSettingsChange,
+  sortForList,
   type IndicatorWeights,
+  type ProjectChange,
   type ProjectConfig,
   type ProjectDetail,
 } from '../domain/ProjectConfig.js';
@@ -12,10 +14,13 @@ import type { CoInstructor } from '../domain/co-instructor.js';
 import type { ICoInstructorService } from './co-instructor.service.js';
 import type { IJoinCodeGenerator } from './JoinCodeGenerator.js';
 
-export type { AnalysisSettingsChange, IndicatorWeights, ProjectConfig, ProjectDetail };
+export type { IndicatorWeights, ProjectChange, ProjectConfig, ProjectDetail };
 
 export type CreateProjectInput = {
   name: string;
+  term: string;
+  courseCode: string;
+  classCode: string;
   startDate: Date;
   endDate: Date;
   minGroupSize?: number;
@@ -31,7 +36,7 @@ export interface IProjectService {
   updateProject(
     instructorId: string,
     projectId: string,
-    change: AnalysisSettingsChange,
+    change: ProjectChange,
   ): Promise<ProjectDetail>;
   listForUser(userId: string): Promise<ProjectDetail[]>;
   getProject(userId: string, projectId: string): Promise<ProjectDetail>;
@@ -40,6 +45,8 @@ export interface IProjectService {
   getConfig(projectId: string): Promise<ProjectConfig>;
   closeProject(instructorId: string, projectId: string): Promise<ProjectDetail>;
   deleteProject(instructorId: string, projectId: string, confirmationName: string): Promise<void>;
+  /** BR-33: closes Projects past the 30-day grace period. @returns how many were closed */
+  closeExpiredProjects(): Promise<number>;
 }
 
 // spec/07-api.md → Errors: a Project the caller may not know about is reported as missing.
@@ -53,12 +60,16 @@ export class ProjectService implements IProjectService {
     private readonly projects: IProjectRepository,
     private readonly joinCodes: IJoinCodeGenerator,
     private readonly coInstructors: ICoInstructorService,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   async createProject(instructorId: string, input: CreateProjectInput): Promise<ProjectDetail> {
     const d = DEFAULT_SETTINGS;
     const settings = {
       name: input.name,
+      term: input.term,
+      courseCode: input.courseCode,
+      classCode: input.classCode,
       startDate: input.startDate,
       endDate: input.endDate,
       minGroupSize: input.minGroupSize ?? d.minGroupSize,
@@ -97,21 +108,31 @@ export class ProjectService implements IProjectService {
   async updateProject(
     instructorId: string,
     projectId: string,
-    change: AnalysisSettingsChange,
+    change: ProjectChange,
   ): Promise<ProjectDetail> {
     const project = await this.projects.findById(projectId);
     if (!project || !(await this.projects.isInstructor(projectId, instructorId))) {
       throw projectNotFound();
     }
-    // BR-27: a closed Project is read-only.
+    // BR-27, BR-33: a closed Project is read-only, its end date included.
     if (project.status === 'CLOSED') {
       throw new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
     }
-    return this.projects.updateAnalysisSettings(projectId, change);
+    if (change.endDate && change.endDate <= project.startDate) {
+      throw new AppError('VALIDATION_ERROR', 'End date must be after start date', {
+        fields: [{ path: ['endDate'], message: 'End date must be after start date' }],
+      });
+    }
+    return this.projects.updateSettings(projectId, change);
   }
 
-  listForUser(userId: string): Promise<ProjectDetail[]> {
-    return this.projects.listForUser(userId);
+  async listForUser(userId: string): Promise<ProjectDetail[]> {
+    return sortForList(await this.projects.listForUser(userId));
+  }
+
+  // Idempotent: only ACTIVE Projects are touched, so running it again changes nothing.
+  closeExpiredProjects(): Promise<number> {
+    return this.projects.closeEndedBefore(autoCloseCutoff(this.now()));
   }
 
   async getProject(userId: string, projectId: string): Promise<ProjectDetail> {

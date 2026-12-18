@@ -2,9 +2,9 @@ import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
 import {
   INDICATOR_CODES,
   JoinCodeTakenError,
-  type AnalysisSettingsChange,
   type IndicatorWeights,
   type NewProject,
+  type ProjectChange,
   type ProjectConfig,
   type ProjectDetail,
   type ProjectStatus,
@@ -20,8 +20,10 @@ export interface IProjectRepository {
   isProjectMember(projectId: string, userId: string): Promise<boolean>;
   /** @returns false when the user is already a member */
   addMember(projectId: string, userId: string): Promise<boolean>;
-  updateAnalysisSettings(projectId: string, change: AnalysisSettingsChange): Promise<ProjectDetail>;
+  updateSettings(projectId: string, change: ProjectChange): Promise<ProjectDetail>;
   closeProject(projectId: string): Promise<ProjectDetail>;
+  /** Closes every ACTIVE Project with end_date < cutoff; already closed ones are untouched. @returns how many closed */
+  closeEndedBefore(cutoff: Date): Promise<number>;
   deleteProject(projectId: string): Promise<boolean>;
   findConfig(projectId: string): Promise<ProjectConfig | null>;
 }
@@ -35,6 +37,9 @@ const toWeights = (rows: ProjectRow['project_indicator_weight']) =>
 const toDetail = (row: ProjectRow): ProjectDetail => ({
   id: row.id,
   name: row.name,
+  term: row.term,
+  courseCode: row.course_code,
+  classCode: row.class_code,
   startDate: row.start_date,
   endDate: row.end_date,
   minGroupSize: row.min_group_size,
@@ -55,6 +60,9 @@ export class PrismaProjectRepository implements IProjectRepository {
       const row = await this.prisma.project.create({
         data: {
           name: project.name,
+          term: project.term,
+          course_code: project.courseCode,
+          class_code: project.classCode,
           start_date: project.startDate,
           end_date: project.endDate,
           min_group_size: project.minGroupSize,
@@ -146,9 +154,9 @@ export class PrismaProjectRepository implements IProjectRepository {
     }
   }
 
-  async updateAnalysisSettings(
+  async updateSettings(
     projectId: string,
-    { weights, flagThresholdK }: AnalysisSettingsChange,
+    { weights, flagThresholdK, term, courseCode, classCode, endDate }: ProjectChange,
   ): Promise<ProjectDetail> {
     const row = await this.prisma.$transaction(async (tx) => {
       if (weights) {
@@ -162,7 +170,13 @@ export class PrismaProjectRepository implements IProjectRepository {
       }
       return tx.project.update({
         where: { id: projectId },
-        data: { flag_threshold_k: flagThresholdK },
+        data: {
+          flag_threshold_k: flagThresholdK,
+          term,
+          course_code: courseCode,
+          class_code: classCode,
+          end_date: endDate,
+        },
         include: WITH_WEIGHTS,
       });
     });
@@ -176,6 +190,14 @@ export class PrismaProjectRepository implements IProjectRepository {
       include: WITH_WEIGHTS,
     });
     return toDetail(row);
+  }
+
+  async closeEndedBefore(cutoff: Date): Promise<number> {
+    const { count } = await this.prisma.project.updateMany({
+      where: { status: 'ACTIVE', end_date: { lt: cutoff } },
+      data: { status: 'CLOSED', grouping_locked: true },
+    });
+    return count;
   }
 
   async deleteProject(projectId: string): Promise<boolean> {

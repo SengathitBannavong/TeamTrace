@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
+import { closingDate } from '../domain/ProjectConfig.js';
 import type { IProjectService, ProjectDetail } from '../service/ProjectService.js';
 import type { IGroupService } from '../service/GroupService.js';
 import { coInstructorRouter } from './co-instructor.controller.js';
@@ -21,6 +22,7 @@ const toJson = (p: ProjectDetail) => ({
   ...p,
   startDate: isoDay(p.startDate),
   endDate: isoDay(p.endDate),
+  closesAt: isoDay(closingDate(p.endDate)),
 });
 
 export function projectRouter(
