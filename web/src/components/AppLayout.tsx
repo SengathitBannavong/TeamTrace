@@ -12,25 +12,15 @@ import { cn } from 'cn';
 
 type NavItem = { to: string; label: string };
 
-// Targets other than the role home are placeholders until those screens exist;
-// an unknown path falls back to the role home.
+// Only screens that exist: whoever builds a new screen adds its entry in the same PR (#151).
 const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
     { to: '/student', label: 'Tổng quan của tôi' },
-    { to: '/student/group', label: 'Nhóm' },
     { to: '/student/feedback', label: 'Nhận xét từ giảng viên' },
-    { to: '/student/contribution', label: 'Đóng góp' },
-    { to: '/student/peer-review', label: 'Peer Review' },
-    { to: '/student/unknown-commits', label: 'Commit chưa xác định' },
   ],
   INSTRUCTOR: [
-    { to: '/instructor/projects', label: 'Dự án của tôi' },
     { to: '/instructor', label: 'Dashboard' },
     { to: '/instructor/feedback', label: 'Nhận xét' },
-    { to: '/instructor/flags', label: 'Contribution Flag' },
-    { to: '/instructor/groups', label: 'Phân nhóm' },
-    { to: '/instructor/peer-review', label: 'Đợt Peer Review' },
-    { to: '/instructor/settings', label: 'Cài đặt Project' },
   ],
   ADMIN: [{ to: '/admin', label: 'Quản lý tài khoản' }],
 };
