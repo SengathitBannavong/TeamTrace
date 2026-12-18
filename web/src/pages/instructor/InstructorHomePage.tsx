@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ApiError } from '@/api/client';
+import { Link } from 'react-router';
 
 export function InstructorHomePage() {
   const { user } = useAuth();
@@ -90,6 +91,9 @@ export function InstructorHomePage() {
                 </p>
               </div>
               <div className="flex gap-2">
+                <Button asChild variant="outline">
+                  <Link to={`/instructor/projects/${project.id}`}>Xem tổng quan</Link>
+                </Button>
                 {project.status === 'ACTIVE' && (
                   <Button variant="outline" onClick={() => void closeProject(project)}>
                     Đóng Project

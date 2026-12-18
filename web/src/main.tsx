@@ -6,6 +6,8 @@ import { RequireAuth, RoleHomeRedirect } from './auth/RequireAuth';
 import { AppLayout } from './components/AppLayout';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
+import { InstructorProjectPage } from './pages/instructor/InstructorProjectPage';
+import { InstructorGroupPage } from './pages/instructor/InstructorGroupPage';
 import { InstructorFeedbackPage } from './pages/instructor/InstructorFeedbackPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -38,6 +40,11 @@ createRoot(document.getElementById('root')!).render(
               </Route>
               <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
                 <Route path="instructor" element={<InstructorHomePage />} />
+                <Route path="instructor/projects/:projectId" element={<InstructorProjectPage />} />
+                <Route
+                  path="instructor/projects/:projectId/groups/:groupId"
+                  element={<InstructorGroupPage />}
+                />
                 <Route path="instructor/feedback" element={<InstructorFeedbackPage />} />
               </Route>
               <Route element={<RequireAuth roles={['ADMIN']} />}>
