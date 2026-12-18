@@ -52,7 +52,7 @@ try {
     `\nSeeded ${manifest.projects.length} Projects (seed ${manifest.seed}). ` +
       `Indicators above are a preview from analysis/engine; nothing of them is stored.\n` +
       `Labels: ${labelsFile}\n` +
-      `Sign in as instructor@${SEED_EMAIL_DOMAIN} or student01…@${SEED_EMAIL_DOMAIN}, ` +
+      `Sign in as admin@${SEED_EMAIL_DOMAIN}, instructor@${SEED_EMAIL_DOMAIN} or student01…@${SEED_EMAIL_DOMAIN}, ` +
       `password "${DEMO_PASSWORD}".`,
   );
 } finally {

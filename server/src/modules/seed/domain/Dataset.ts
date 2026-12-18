@@ -6,7 +6,7 @@ export type SeedUser = {
   id: string;
   name: string;
   email: string;
-  role: 'STUDENT' | 'INSTRUCTOR';
+  role: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN';
   githubUserId: number | null;
   githubLogin: string | null;
 };

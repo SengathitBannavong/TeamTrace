@@ -62,7 +62,7 @@ npm run seed             # same data every time; another dataset: npm run seed -
 
 What it writes: accounts, Projects (10 and 8 weeks in, so past warm-up), Groups with a Group Leader, Tasks with their status history, Linked GitHub Accounts, commits, pull requests and reviews as the sync would store them, and two closed Peer Review rounds. It writes **no** Indicators, Contribution Scores, analysis runs or flags: those come only from the analysis (UC16) reading these events. Running it again replaces the earlier seed data (accounts on `@seed.teamtrace.test` and their Projects); other data is not touched. It refuses to run with `NODE_ENV=production`.
 
-Sign in with password `teamtrace-demo` as `instructor@seed.teamtrace.test` (Instructor of both Projects) or `student01@seed.teamtrace.test` … `student38@seed.teamtrace.test`.
+Sign in with password `teamtrace-demo` as `admin@seed.teamtrace.test` (Admin), `instructor@seed.teamtrace.test` (Instructor of both Projects) or `student01@seed.teamtrace.test` … `student38@seed.teamtrace.test`.
 
 **Labels.** Each Student's behaviour is written to `server/seed-labels.json` (git-ignored), never to the database, so an Instructor reviewing flags in a demo is not biased by them. The command also prints, per Student, the Indicators and Contribution Score computed by `analysis/engine` from the generated events, as a preview; nothing of it is stored.
 
