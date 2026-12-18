@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, Route, Routes } from 'react-router';
 import { AuthProvider } from './auth/AuthContext';
 import { RequireAuth, RoleHomeRedirect } from './auth/RequireAuth';
 import { AppLayout } from './components/AppLayout';
@@ -8,6 +8,7 @@ import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { InstructorFeedbackPage } from './pages/instructor/InstructorFeedbackPage';
 import { LoginPage } from './pages/LoginPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { GroupRepositoryPage } from './pages/group/GroupRepositoryPage';
@@ -42,9 +43,9 @@ createRoot(document.getElementById('root')!).render(
               <Route element={<RequireAuth roles={['ADMIN']} />}>
                 <Route path="admin" element={<AdminHomePage />} />
               </Route>
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
