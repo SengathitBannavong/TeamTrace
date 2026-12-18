@@ -33,6 +33,11 @@ export class RecordingEvents extends EventBus {
     this.published.push(event);
     super.publish(event);
   }
+
+  override async publishAsync<E extends DomainEvent>(event: E): Promise<void> {
+    this.published.push(event);
+    await super.publishAsync(event);
+  }
 }
 
 // One Project with one Group: a Leader, two members, an Instructor and an outsider.
