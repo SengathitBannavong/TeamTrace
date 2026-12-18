@@ -35,7 +35,7 @@ export type ProjectReport = {
   groups: ReportGroup[];
 };
 
-export type GroupReport = Omit<ReportGroup, never> & {
+export type GroupReport = ReportGroup & {
   analysisRun: AnalysisRunSummary | null;
   notice: string;
   missingData?: string[];
@@ -57,13 +57,19 @@ export type AnalysisRun = {
 
 export type Sourced<T> = { data: T; isMock: boolean };
 
-// #148 (report endpoints) is not merged yet: in dev a missing route (404) falls back to mock data.
+// #148 (report endpoints) is not merged yet: in dev a missing route falls back to mock data;
+// a real 404 (not your Project) still shows the error.
 // Remove this function and the report.mock.ts import once #148 lands.
 async function withDevMock<T>(real: () => Promise<T>, mock: () => T): Promise<Sourced<T>> {
   try {
     return { data: await real(), isMock: false };
   } catch (err) {
-    if (import.meta.env.DEV && err instanceof ApiError && err.status === 404) {
+    if (
+      import.meta.env.DEV &&
+      err instanceof ApiError &&
+      err.status === 404 &&
+      /route not found/i.test(err.message)
+    ) {
       return { data: mock(), isMock: true };
     }
     throw err;
