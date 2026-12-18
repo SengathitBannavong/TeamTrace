@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { StatCard } from '@/components/StatCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Toaster } from '@/components/ui/sonner';
 import { formatDate } from '@/lib/date';
 import { isRoundOpen, isoToLocalInput, localInputToIso } from '@/lib/peerReview';
 
@@ -211,6 +212,7 @@ export function InstructorPeerReviewPage() {
 
   return (
     <div className="space-y-6">
+      <Toaster />
       <header>
         <h1 className="text-xl font-semibold">Peer Review</h1>
         <p className="mt-1 text-sm text-muted-foreground">

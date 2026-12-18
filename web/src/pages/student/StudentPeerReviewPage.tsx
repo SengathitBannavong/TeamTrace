@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Toaster } from '@/components/ui/sonner';
 import { formatDate } from '@/lib/date';
 import {
   COMMENT_MAX,
@@ -126,7 +127,14 @@ export function StudentPeerReviewPage() {
 
   async function onSaveDraft() {
     setBusy(true);
-    if (await saveDraft()) toast.success('Đã lưu nháp.');
+    if (await saveDraft()) {
+      const skipped = rateeIds.length - completeRatings(rateeIds, drafts).length;
+      toast.success(
+        skipped > 0
+          ? `Đã lưu nháp. ${skipped} đánh giá chưa đủ điểm và nhận xét nên chưa được lưu.`
+          : 'Đã lưu nháp.',
+      );
+    }
     setBusy(false);
   }
 
@@ -159,6 +167,7 @@ export function StudentPeerReviewPage() {
 
   return (
     <div className="space-y-6">
+      <Toaster />
       <header>
         <h1 className="text-xl font-semibold">Peer Review</h1>
         <p className="mt-1 text-sm text-muted-foreground">
