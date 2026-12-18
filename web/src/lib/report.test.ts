@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { ReportGroup, ReportMember } from '@/api/report';
-import { countOpenFlags, groupLabelText, isExcluded, isRunFinished, maxActivity } from './report';
+import type { ReportGroup, ReportMember, SourceTask } from '@/api/report';
+import {
+  countOpenFlags,
+  flagState,
+  groupLabelText,
+  indicatorSource,
+  isDoneOnTime,
+  isExcluded,
+  isRunFinished,
+  maxActivity,
+  shortSha,
+  tasksForIndicator,
+} from './report';
 
 const member = (status?: NonNullable<ReportMember['flag']>['status']): ReportMember => ({
   memberId: 'm',
@@ -45,5 +56,53 @@ describe('isExcluded / maxActivity', () => {
   it('never returns less than 1', () => {
     expect(maxActivity([])).toBe(1);
     expect(maxActivity([{ commits: 4, tasksDone: 2, reviews: 7 }])).toBe(7);
+  });
+});
+
+const task = (over: Partial<SourceTask>): SourceTask => ({
+  id: 't',
+  title: 'Task',
+  complexityPoints: 3,
+  deadline: '2026-10-10T00:00:00Z',
+  status: 'IN_PROGRESS',
+  doneAt: null,
+  ...over,
+});
+
+describe('member report sources', () => {
+  it('maps every Indicator to the data it is computed from', () => {
+    expect(['I1', 'I2', 'I3', 'I4', 'I5', 'I6'].map((k) => indicatorSource(k as never))).toEqual([
+      'tasks',
+      'tasks',
+      'commits',
+      'commits',
+      'reviews',
+      'peerReviews',
+    ]);
+  });
+
+  it('lists Done Tasks for I1 and Done or overdue Tasks for I2', () => {
+    const done = task({ id: 'done', status: 'DONE', doneAt: '2026-10-09T00:00:00Z' });
+    const overdue = task({ id: 'overdue', deadline: '2026-10-01T00:00:00Z' });
+    const open = task({ id: 'open' });
+    const now = new Date('2026-10-05T00:00:00Z');
+    expect(tasksForIndicator('I1', [done, overdue, open], now).map((t) => t.id)).toEqual(['done']);
+    expect(tasksForIndicator('I2', [done, overdue, open], now).map((t) => t.id)).toEqual([
+      'done',
+      'overdue',
+    ]);
+    expect(tasksForIndicator('I3', [done], now)).toEqual([]);
+  });
+
+  it('tells on-time from late Tasks', () => {
+    expect(isDoneOnTime(task({ status: 'DONE', doneAt: '2026-10-09T00:00:00Z' }))).toBe(true);
+    expect(isDoneOnTime(task({ status: 'DONE', doneAt: '2026-10-11T00:00:00Z' }))).toBe(false);
+    expect(isDoneOnTime(task({}))).toBe(false);
+  });
+
+  it('shortens a SHA and maps flag statuses, leaving AUTO_CLOSED without a badge', () => {
+    expect(shortSha('0123456789abcdef')).toBe('0123456');
+    expect(flagState('AWAITING_EXPLANATION')).toBe('awaiting');
+    expect(flagState('AUTO_CLOSED')).toBeNull();
   });
 });

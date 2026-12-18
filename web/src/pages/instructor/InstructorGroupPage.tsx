@@ -118,7 +118,16 @@ export function InstructorGroupPage() {
                 {data.members.map((m) => (
                   <li key={m.memberId} className="rounded-xl border bg-card p-4">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium">{m.name}</span>
+                      {report?.isMock ? (
+                        <span className="font-medium">{m.name}</span>
+                      ) : (
+                        <Link
+                          to={`/instructor/projects/${data.projectId ?? projectId}/groups/${groupId}/members/${m.memberId}`}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {m.name}
+                        </Link>
+                      )}
                       <span className="flex items-center gap-2 text-sm">
                         {m.contributionScore !== null && (
                           <span className="font-mono">

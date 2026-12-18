@@ -1,11 +1,13 @@
 import type { PrismaClient } from '../../../common/persistence/prisma.js';
 import { AppError } from '../../../common/http/errors.js';
 import type { AnalysisRun, AnalysisTrigger, SavedRun } from '../domain/AnalysisRun.js';
+import type { MemberFlag, MemberResult } from '../domain/MemberReport.js';
 import type { AnalysisOutput } from '../engine/analysisEngine.js';
 import type { ExistingFlag, FlagStatus } from '../engine/flagLifecycle.js';
 import type { FlagRule } from '../engine/flagRules.js';
-import type { FlagSource } from '../engine/flags.js';
-import { INDICATOR_CODES } from '../engine/types.js';
+import type { AnalysisMode, FlagSource } from '../engine/flags.js';
+import type { GroupLabel } from '../engine/groupLabels.js';
+import { INDICATOR_CODES, type IndicatorCode } from '../engine/types.js';
 
 export interface IAnalysisRepository {
   /** @throws AppError ALREADY_RUNNING when the Project has a RUNNING run */
@@ -19,6 +21,13 @@ export interface IAnalysisRepository {
   saveRun(runId: string, projectId: string, output: AnalysisOutput): Promise<SavedRun>;
   failRun(runId: string, error: string): Promise<void>;
   failInterruptedRuns(): Promise<number>;
+  /** @returns null when the Project has no SUCCEEDED run yet */
+  findMemberResult(
+    projectId: string,
+    groupId: string,
+    memberId: string,
+  ): Promise<MemberResult | null>;
+  listMemberFlags(memberId: string): Promise<MemberFlag[]>;
 }
 
 const UNDECIDED = ['OPEN', 'AWAITING_EXPLANATION'];
@@ -239,6 +248,80 @@ export class PrismaAnalysisRepository implements IAnalysisRepository {
     await this.prisma.analysis_run.update({
       where: { id: runId },
       data: { status: 'FAILED', error, finished_at: new Date() },
+    });
+  }
+
+  // NFR-01: the report reads stored results of the latest SUCCEEDED run, never recomputes.
+  async findMemberResult(
+    projectId: string,
+    groupId: string,
+    memberId: string,
+  ): Promise<MemberResult | null> {
+    const run = await this.prisma.analysis_run.findFirst({
+      where: { project_id: projectId, status: 'SUCCEEDED' },
+      orderBy: { finished_at: 'desc' },
+    });
+    if (!run) return null;
+    const [group, excluded, score, values] = await Promise.all([
+      this.prisma.group_result.findFirst({
+        where: { analysis_run_id: run.id, group_id: groupId },
+      }),
+      this.prisma.group_excluded_indicator.findMany({
+        where: { analysis_run_id: run.id, group_id: groupId },
+        orderBy: { indicator_code: 'asc' },
+      }),
+      this.prisma.member_score.findFirst({
+        where: { analysis_run_id: run.id, group_member_id: memberId },
+      }),
+      this.prisma.indicator_value.findMany({
+        where: { analysis_run_id: run.id, group_member_id: memberId },
+      }),
+    ]);
+    return {
+      run: {
+        id: run.id,
+        finishedAt: run.finished_at ?? run.started_at,
+        mode: run.mode as AnalysisMode,
+      },
+      groupLabel: (group?.label ?? null) as GroupLabel | null,
+      excludedIndicators: excluded.map((e) => e.indicator_code as IndicatorCode),
+      contributionScore: score ? Number(score.contribution_score) : null,
+      indicators: Object.fromEntries(
+        values.map((v) => [v.indicator_code as IndicatorCode, Number(v.value)]),
+      ),
+    };
+  }
+
+  async listMemberFlags(memberId: string): Promise<MemberFlag[]> {
+    const flags = await this.prisma.contribution_flag.findMany({
+      where: { group_member_id: memberId },
+      orderBy: { created_at: 'desc' },
+      include: {
+        flag_event: {
+          where: { actor_id: { not: null } },
+          orderBy: { occurred_at: 'desc' },
+          take: 1,
+          include: { app_user: { select: { name: true } } },
+        },
+      },
+    });
+    return flags.map((flag) => {
+      const decision = flag.flag_event[0];
+      return {
+        id: flag.id,
+        status: flag.status as FlagStatus,
+        source: flag.source as FlagSource,
+        explanation: flag.explanation,
+        createdAt: flag.created_at,
+        decision: decision
+          ? {
+              status: decision.to_status as FlagStatus,
+              actorName: decision.app_user?.name ?? null,
+              reason: decision.reason,
+              occurredAt: decision.occurred_at,
+            }
+          : null,
+      };
     });
   }
 
