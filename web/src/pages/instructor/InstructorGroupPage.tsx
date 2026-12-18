@@ -7,8 +7,8 @@ import {
   getGroupReport,
   type GroupActivity,
   type GroupReport,
-  type Sourced,
 } from '@/api/report';
+import type { Sourced } from '@/api/missingApi';
 import { AiNotice } from '@/components/AiNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { FlagBadge } from '@/components/FlagBadge';

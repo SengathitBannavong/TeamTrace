@@ -2,13 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
-import {
-  getProjectReport,
-  getRun,
-  runAnalysis,
-  type ProjectReport,
-  type Sourced,
-} from '@/api/report';
+import { getProjectReport, getRun, runAnalysis, type ProjectReport } from '@/api/report';
+import type { Sourced } from '@/api/missingApi';
 import { AiNotice } from '@/components/AiNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { MockBanner } from '@/components/MockBanner';

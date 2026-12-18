@@ -1,4 +1,5 @@
-import { api, ApiError } from './client';
+import { api } from './client';
+import { withMissingApiMock } from './missingApi';
 import { mockGroupActivity, mockGroupReport, mockProjectReport } from './report.mock';
 
 export type IndicatorKey = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6';
@@ -55,42 +56,24 @@ export type AnalysisRun = {
   newFlags: number;
 };
 
-export type Sourced<T> = { data: T; isMock: boolean };
-
-// #148 (report endpoints) is not merged yet: in dev a missing route falls back to mock data;
-// a real 404 (not your Project) still shows the error.
-// Remove this function and the report.mock.ts import once #148 lands.
-async function withDevMock<T>(real: () => Promise<T>, mock: () => T): Promise<Sourced<T>> {
-  try {
-    return { data: await real(), isMock: false };
-  } catch (err) {
-    if (
-      import.meta.env.DEV &&
-      err instanceof ApiError &&
-      err.status === 404 &&
-      /route not found/i.test(err.message)
-    ) {
-      return { data: mock(), isMock: true };
-    }
-    throw err;
-  }
-}
-
+// MISS-API: using mock this time: report endpoints are built in #148.
 export const getProjectReport = (projectId: string) =>
-  withDevMock(() => api<ProjectReport>(`/projects/${projectId}/report`), mockProjectReport);
+  withMissingApiMock(() => api<ProjectReport>(`/projects/${projectId}/report`), mockProjectReport);
 
+// MISS-API: using mock this time
 export const getGroupReport = (groupId: string) =>
-  withDevMock(
+  withMissingApiMock(
     () => api<GroupReport>(`/groups/${groupId}/report`),
     () => mockGroupReport(groupId),
   );
 
+// MISS-API: using mock this time
 export const getGroupActivity = (groupId: string, from?: string, to?: string) => {
   const q = new URLSearchParams();
   if (from) q.set('from', from);
   if (to) q.set('to', to);
   const qs = q.size ? `?${q}` : '';
-  return withDevMock(
+  return withMissingApiMock(
     () => api<GroupActivity>(`/groups/${groupId}/activity${qs}`),
     mockGroupActivity,
   );
