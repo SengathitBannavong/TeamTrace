@@ -27,6 +27,8 @@ import { peerReviewRouter } from './modules/peerreview/controller/PeerReviewCont
 import type { IPeerReviewService } from './modules/peerreview/service/PeerReviewService.js';
 
 import { analysisRouter } from './modules/analysis/controller/AnalysisController.js';
+import { flagRouter } from './modules/analysis/controller/FlagController.js';
+import type { IFlagReviewService } from './modules/analysis/service/FlagReviewService.js';
 import type { IContributionAnalysisService } from './modules/analysis/service/ContributionAnalysisService.js';
 
 export type AppServices = {
@@ -43,6 +45,7 @@ export type AppServices = {
   peerReview?: IPeerReviewService;
   notifications?: INotificationService;
   analysis?: IContributionAnalysisService;
+  flags?: IFlagReviewService;
 };
 
 export function createApp(services: AppServices) {
@@ -69,6 +72,7 @@ export function createApp(services: AppServices) {
   if (services.peerReview) api.use(peerReviewRouter(services.peerReview, services.auth));
   if (services.notifications) api.use(notificationRouter(services.notifications, services.auth));
   if (services.analysis) api.use(analysisRouter(services.analysis, services.auth));
+  if (services.flags) api.use(flagRouter(services.flags, services.auth));
   app.use('/api/v1', api);
 
   app.use(notFound);

@@ -130,6 +130,8 @@ export class InMemoryGroupRepository implements IGroupRepository {
     return this.groups.filter((group) => groupIds.has(group.id)).map((group) => ({ ...group }));
   }
 
+  async setFreeRider(): Promise<void> {}
+
   async findRoster(projectId: string): Promise<ProjectRoster | null> {
     const project = this.projects.find((p) => p.id === projectId);
     if (!project) return null;

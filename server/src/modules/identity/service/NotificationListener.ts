@@ -1,5 +1,8 @@
 import type { EventBus } from '../../../common/event/EventBus.js';
+import type { ExplanationRequestedEvent } from '../../../common/event/ExplanationRequestedEvent.js';
+import type { ExplanationSubmittedEvent } from '../../../common/event/ExplanationSubmittedEvent.js';
 import type { FlagDataChangedEvent } from '../../../common/event/FlagDataChangedEvent.js';
+import type { FlagDecidedEvent } from '../../../common/event/FlagDecidedEvent.js';
 import type { FlagRaisedEvent } from '../../../common/event/FlagRaisedEvent.js';
 import type { InstructorFeedbackSentEvent } from '../../../common/event/InstructorFeedbackSentEvent.js';
 import type { TaskCommentCreatedEvent } from '../../../common/event/TaskCommentCreatedEvent.js';
@@ -38,6 +41,32 @@ export class NotificationListener {
         event.instructorUserIds,
         'FLAG_DATA_CHANGED',
         `Dữ liệu của ${event.changedFlags} cờ đã xác nhận thay đổi đáng kể, hãy xem lại.`,
+        '/instructor',
+      ),
+    );
+    events.subscribeAsync<FlagDecidedEvent>('analysis.flag.decided', (event) =>
+      this.notifications.createForUsers(
+        [event.studentUserId],
+        'FLAG_DECIDED',
+        event.decision === 'CONFIRMED'
+          ? 'Giảng viên đã xác nhận cờ đóng góp của bạn.'
+          : 'Giảng viên đã bác bỏ cờ đóng góp của bạn.',
+        '/student',
+      ),
+    );
+    events.subscribeAsync<ExplanationRequestedEvent>('analysis.explanation.requested', (event) =>
+      this.notifications.createForUsers(
+        [event.studentUserId],
+        'EXPLANATION_REQUESTED',
+        'Giảng viên yêu cầu bạn giải trình về cờ đóng góp.',
+        '/student',
+      ),
+    );
+    events.subscribeAsync<ExplanationSubmittedEvent>('analysis.explanation.submitted', (event) =>
+      this.notifications.createForUsers(
+        event.instructorUserIds,
+        'EXPLANATION_SUBMITTED',
+        `${event.studentName} đã gửi giải trình cho cờ đóng góp.`,
         '/instructor',
       ),
     );
