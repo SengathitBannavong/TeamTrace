@@ -16,11 +16,15 @@ type NavItem = { to: string; label: string };
 const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
     { to: '/student', label: 'Tổng quan của tôi' },
+    { to: '/student/groups', label: 'Project & Group' },
     { to: '/student/feedback', label: 'Nhận xét từ giảng viên' },
+    { to: '/student/peer-review', label: 'Peer Review' },
   ],
   INSTRUCTOR: [
     { to: '/instructor', label: 'Dashboard' },
     { to: '/instructor/feedback', label: 'Nhận xét' },
+    { to: '/instructor/grouping', label: 'Phân nhóm' },
+    { to: '/instructor/peer-review', label: 'Peer Review' },
   ],
   ADMIN: [{ to: '/admin', label: 'Quản lý tài khoản' }],
 };
