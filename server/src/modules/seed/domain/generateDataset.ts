@@ -97,6 +97,16 @@ export function generateDataset({ seed = DEFAULT_SEED, now, plan = DEMO_PLAN }: 
   ctx.data.users.push(instructor);
 
   plan.forEach((p, i) => addProject(ctx, p, i, instructor.id));
+
+  // Added last so the ids of the generated Projects stay the same for a given seed.
+  ctx.data.users.push({
+    id: ctx.rng.uuid(),
+    name: 'Quản trị viên Demo',
+    email: `admin@${SEED_EMAIL_DOMAIN}`,
+    role: 'ADMIN',
+    githubUserId: null,
+    githubLogin: null,
+  });
   return ctx.data;
 }
 

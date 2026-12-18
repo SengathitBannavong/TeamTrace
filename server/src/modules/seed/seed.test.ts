@@ -70,6 +70,11 @@ describe('generateDataset: scenarios (ADR 0002)', () => {
     expect(students.every((u) => u.githubLogin && u.githubUserId)).toBe(true);
     expect(new Set(students.map((u) => u.githubLogin)).size).toBe(students.length);
   });
+
+  it('has exactly one Admin so the admin page can be demoed (#170)', () => {
+    const admins = data.users.filter((u) => u.role === 'ADMIN');
+    expect(admins.map((u) => u.email)).toEqual([`admin@${SEED_EMAIL_DOMAIN}`]);
+  });
 });
 
 describe('generateDataset: rows satisfy db/ddl.sql and the business rules', () => {
