@@ -478,16 +478,27 @@ model task {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model task_comment {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  task_id    String   @db.Uuid
-  author_id  String   @db.Uuid
-  content    String
-  link       String?  @db.VarChar(500)
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  app_user   app_user @relation(fields: [author_id], references: [id], onUpdate: NoAction)
-  task       task     @relation(fields: [task_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  task_id           String              @db.Uuid
+  author_id         String              @db.Uuid
+  content           String
+  link              String?             @db.VarChar(500)
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  app_user          app_user            @relation(fields: [author_id], references: [id], onUpdate: NoAction)
+  task              task                @relation(fields: [task_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  task_comment_link task_comment_link[]
 
   @@index([task_id, created_at], map: "ix_task_comment_task")
+}
+
+model task_comment_link {
+  task_comment_id String       @db.Uuid
+  position        Int          @db.SmallInt
+  url             String       @db.VarChar(2048)
+  created_at      DateTime     @default(now()) @db.Timestamptz(6)
+  task_comment    task_comment @relation(fields: [task_comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([task_comment_id, position])
 }
 
 model task_status_log {

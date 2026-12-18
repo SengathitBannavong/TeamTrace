@@ -2,12 +2,21 @@ import type { EventBus } from '../../../common/event/EventBus.js';
 import type { FlagDataChangedEvent } from '../../../common/event/FlagDataChangedEvent.js';
 import type { FlagRaisedEvent } from '../../../common/event/FlagRaisedEvent.js';
 import type { InstructorFeedbackSentEvent } from '../../../common/event/InstructorFeedbackSentEvent.js';
+import type { TaskCommentCreatedEvent } from '../../../common/event/TaskCommentCreatedEvent.js';
 import type { INotificationRepository } from '../repository/NotificationRepository.js';
 
 export class NotificationListener {
   constructor(private readonly notifications: INotificationRepository) {}
 
   subscribe(events: Pick<EventBus, 'subscribeAsync'>): void {
+    events.subscribeAsync<TaskCommentCreatedEvent>('task.comment.created', (event) =>
+      this.notifications.createForUsers(
+        event.recipientUserIds,
+        'TASK_COMMENT',
+        `${event.authorName} đã bình luận trong Task "${event.taskTitle}": ${event.preview}`,
+        `/groups/${event.groupId}/tasks?taskId=${event.taskId}`,
+      ),
+    );
     events.subscribeAsync<InstructorFeedbackSentEvent>('instructor.feedback.sent', (event) =>
       this.notifications.createForUsers(
         event.recipientUserIds,

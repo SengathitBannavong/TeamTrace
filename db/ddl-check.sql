@@ -1,6 +1,6 @@
 -- Smoke test of the business constraints in ddl.sql. Run after ddl.sql; expected errors are caught, anything else RAISEs.
 DO $$
-DECLARE u1 UUID; u2 UUID; p UUID; g UUID; m1 UUID; m2 UUID; r UUID;
+DECLARE u1 UUID; u2 UUID; p UUID; g UUID; m1 UUID; m2 UUID; t UUID; c UUID;
 BEGIN
   INSERT INTO app_user(name,email,password_hash) VALUES ('A','a@x','h') RETURNING id INTO u1;
   INSERT INTO app_user(name,email,password_hash) VALUES ('B','b@x','h') RETURNING id INTO u2;
@@ -15,6 +15,15 @@ BEGIN
         RAISE EXCEPTION 'FAIL: points 4'; EXCEPTION WHEN check_violation THEN END;
   BEGIN INSERT INTO task(group_id,title,deadline,complexity_points,status) VALUES (g,'t',now(),3,'DONE');
         RAISE EXCEPTION 'FAIL: DONE without done_at'; EXCEPTION WHEN check_violation THEN END;
+  INSERT INTO task(group_id,title,deadline,complexity_points) VALUES (g,'Commented task',now(),3)
+    RETURNING id INTO t;
+  INSERT INTO task_comment(task_id,author_id,content) VALUES (t,u1,'Review these links')
+    RETURNING id INTO c;
+  INSERT INTO task_comment_link(task_comment_id,position,url)
+    VALUES (c,0,'https://example.com/one'),(c,1,'https://example.com/two');
+  IF (SELECT count(*) FROM task_comment_link WHERE task_comment_id = c) <> 2 THEN
+    RAISE EXCEPTION 'FAIL: multiple Task comment links';
+  END IF;
   INSERT INTO contribution_flag(group_member_id,source,explanation) VALUES (m2,'RULE','I1 = 0.2');
   BEGIN INSERT INTO contribution_flag(group_member_id,source,explanation) VALUES (m2,'MODEL','x');
         RAISE EXCEPTION 'FAIL: 2 undecided flags'; EXCEPTION WHEN unique_violation THEN END;

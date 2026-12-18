@@ -8,6 +8,7 @@ import type {
   TaskStatus,
   TaskStatusLogEntry,
 } from '../domain/Task.js';
+import type { TaskComment } from '../domain/TaskComment.js';
 import {
   decodeChanges,
   encodeChanges,
@@ -25,6 +26,13 @@ export type TaskEdit = {
   at: Date;
 };
 
+export type NewTaskComment = {
+  taskId: string;
+  authorId: string;
+  content: string;
+  links: string[];
+};
+
 export interface ITaskRepository {
   create(task: NewTask): Promise<Task>;
   listByGroup(groupId: string): Promise<Task[]>;
@@ -34,6 +42,8 @@ export interface ITaskRepository {
   /** @returns null when the Task is gone or became DONE meanwhile (BR-11) */
   update(edit: TaskEdit): Promise<Task | null>;
   historyOf(taskId: string): Promise<TaskHistoryEntry[]>;
+  createComment(comment: NewTaskComment): Promise<TaskComment>;
+  listComments(taskId: string): Promise<TaskComment[]>;
   /** @returns false when the Task is gone or became DONE meanwhile (BR-11) */
   delete(taskId: string): Promise<boolean>;
   snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]>;
@@ -71,6 +81,17 @@ type LogRow = {
   actor_id: string;
   changed_at: Date;
   reason: string | null;
+};
+
+type CommentRow = {
+  id: string;
+  task_id: string;
+  author_id: string;
+  content: string;
+  link: string | null;
+  created_at: Date;
+  app_user: { name: string };
+  task_comment_link: { url: string }[];
 };
 
 const toTask = (row: TaskRow): Task => ({
@@ -223,6 +244,62 @@ export class PrismaTaskRepository implements ITaskRepository {
         ? { ...who, kind: 'EDIT', changes: decodeChanges(entry.reason) }
         : { ...who, kind: 'STATUS', ...entry };
     });
+  }
+
+  async createComment(comment: NewTaskComment): Promise<TaskComment> {
+    const row = await this.prisma.task_comment.create({
+      data: {
+        task_id: comment.taskId,
+        author_id: comment.authorId,
+        content: comment.content,
+        task_comment_link: {
+          create: comment.links.map((url, position) => ({ url, position })),
+        },
+      },
+      select: {
+        id: true,
+        task_id: true,
+        author_id: true,
+        content: true,
+        link: true,
+        created_at: true,
+        app_user: { select: { name: true } },
+        task_comment_link: { select: { url: true }, orderBy: { position: 'asc' } },
+      },
+    });
+    return this.toComment(row);
+  }
+
+  async listComments(taskId: string): Promise<TaskComment[]> {
+    const rows = await this.prisma.task_comment.findMany({
+      where: { task_id: taskId },
+      select: {
+        id: true,
+        task_id: true,
+        author_id: true,
+        content: true,
+        link: true,
+        created_at: true,
+        app_user: { select: { name: true } },
+        task_comment_link: { select: { url: true }, orderBy: { position: 'asc' } },
+      },
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => this.toComment(row));
+  }
+
+  private toComment(row: CommentRow): TaskComment {
+    const links = row.task_comment_link.map(({ url }) => url);
+    if (row.link && !links.includes(row.link)) links.unshift(row.link);
+    return {
+      id: row.id,
+      taskId: row.task_id,
+      authorId: row.author_id,
+      authorName: row.app_user.name,
+      content: row.content,
+      links,
+      createdAt: row.created_at,
+    };
   }
 
   async snapshotsOfProject(projectId: string): Promise<TaskSnapshot[]> {

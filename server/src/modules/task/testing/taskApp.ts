@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../../app.js';
+import { EventBus } from '../../../common/event/EventBus.js';
 import type { DomainEvent } from '../../../common/event/DomainEvent.js';
 import { SESSION_COOKIE } from '../../../common/http/AuthMiddleware.js';
 import { HealthService } from '../../health/service/HealthService.js';
@@ -22,10 +23,12 @@ export const PERIOD = {
 
 export const NOW = new Date('2026-10-12T03:00:00Z');
 
-export class RecordingEvents {
+export class RecordingEvents extends EventBus {
   readonly published: DomainEvent[] = [];
-  publish(event: DomainEvent): void {
+
+  override publish<E extends DomainEvent>(event: E): void {
     this.published.push(event);
+    super.publish(event);
   }
 }
 

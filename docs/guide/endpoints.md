@@ -8,7 +8,7 @@ order: 4
 
 Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the routers in `server/src/**/controller/*.ts`. A row with a file is served by the code today; a row without one is specified but not built yet.
 
-**59 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
+**61 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
 
 ## M1 · Users and notifications (10/11)
 
@@ -55,7 +55,7 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC25 | `POST` | `/join-requests/:requestId/reject` | Leader | [GroupJoinController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupJoinController.ts) → `rejectJoinRequest()` |
 | UC26 | `POST` | `/groups/:groupId/leave` | Member (not Leader) | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `leaveGroup()` |
 
-## M3 · Tasks (9/12)
+## M3 · Tasks (11/12)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
@@ -69,8 +69,8 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC10 | `POST` | `/tasks/:taskId/submit` | Assignee | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `submitForReview()` |
 | UC27 | `POST` | `/tasks/:taskId/confirm` | Leader (≠ assignee) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `confirmDone()` |
 | UC27 | `POST` | `/tasks/:taskId/return` | Leader (≠ assignee) | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `returnTask()` |
-| UC11 | `GET` | `/tasks/:taskId/comments` | Member, Instructor | ⬜ not built |
-| UC11 | `POST` | `/tasks/:taskId/comments` | Member | ⬜ not built |
+| UC11 | `GET` | `/tasks/:taskId/comments` | Member, Instructor | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `listComments()` |
+| UC11 | `POST` | `/tasks/:taskId/comments` | Member | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `addComment()` |
 
 ## M4 · Git integration (8/13)
 

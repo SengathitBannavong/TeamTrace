@@ -186,6 +186,10 @@ Body `{ title, description, deadline, complexityPoints, assigneeMemberId }`. Rul
 ### POST `/groups/:groupId/tasks/suggest-points` (UC28)
 Body `{ title, description }` — only these go to the LLM. → `200 { suggestion: { points, overFive, reason, splitParts } }`, or `200 { suggestion: null, message }` on timeout (10 s), quota, 5xx or invalid output. 400 without title; 403 not Leader; 404 when the feature is off. Nothing stored (BR-28). Rate limit 10 requests / minute / user.
 
+### GET `/tasks/:taskId/comments` · POST `/tasks/:taskId/comments` (UC11, FR14)
+
+`GET` returns `{ comments: [{ id, taskId, authorId, authorName, content, links, createdAt }] }` in chronological order; requires an active Group member or an Instructor of the Project. `POST` accepts `{ content, links? }`, where trimmed `content` is 1–2000 characters and each of the optional `links` is a valid HTTP(S) URL no longer than 2048 characters. It returns `201 { comment }`. The server verifies active membership from the Task's Group; an Instructor may read but cannot comment. Closed Projects are read-only. New comments publish a notification to the assignee and Group Leader, excluding the author and duplicate recipients, with a link to the Task. Notification failures are logged and do not roll back the saved comment.
+
 ### POST `/groups/:groupId/repository/sync` (UC15 manual)
 → `202 { syncRunId, status: "RUNNING" }`. 404 no linked repository; 409 `ALREADY_RUNNING`. GET `/groups/:groupId/repository` → `{ fullName, linkStatus, lastSyncedAt, lastRun: { status, error }, unattributedRatio }`.
 

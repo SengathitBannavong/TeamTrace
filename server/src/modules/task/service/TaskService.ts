@@ -1,4 +1,5 @@
 import type { EventBus } from '../../../common/event/EventBus.js';
+import { TaskCommentCreatedEvent } from '../../../common/event/TaskCommentCreatedEvent.js';
 import { AppError } from '../../../common/http/errors.js';
 import type {
   ActiveMember,
@@ -7,6 +8,7 @@ import type {
   IGroupService,
 } from '../../project/service/GroupService.js';
 import type { ComplexityPoints, Task } from '../domain/Task.js';
+import { isSafeTaskCommentLink, type TaskComment } from '../domain/TaskComment.js';
 import {
   TaskAssignedEvent,
   TaskReassignedEvent,
@@ -46,6 +48,13 @@ export interface ITaskService {
   submitForReview(taskId: string, actorId: string): Promise<Task>;
   confirmDone(taskId: string, actorId: string): Promise<Task>;
   returnTask(taskId: string, actorId: string, reason: string): Promise<Task>;
+  listComments(taskId: string, actorId: string): Promise<TaskComment[]>;
+  addComment(
+    taskId: string,
+    actorId: string,
+    content: string,
+    links: string[],
+  ): Promise<TaskComment>;
 }
 
 type TaskGroups = Pick<IGroupService, 'getGroupAccess' | 'listActiveMembers' | 'getProjectPeriod'>;
@@ -73,7 +82,7 @@ export class TaskService implements ITaskService {
   constructor(
     private readonly tasks: ITaskRepository,
     private readonly groups: TaskGroups,
-    private readonly events: Pick<EventBus, 'publish'>,
+    private readonly events: Pick<EventBus, 'publish' | 'publishAsync'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -106,6 +115,59 @@ export class TaskService implements ITaskService {
   async getTask(taskId: string, actorId: string): Promise<TaskDetail> {
     const { task } = await this.loadTask(taskId, actorId, false);
     return { task, history: await this.tasks.historyOf(taskId) };
+  }
+
+  async listComments(taskId: string, actorId: string): Promise<TaskComment[]> {
+    await this.loadTask(taskId, actorId, false);
+    return this.tasks.listComments(taskId);
+  }
+
+  async addComment(
+    taskId: string,
+    actorId: string,
+    content: string,
+    links: string[],
+  ): Promise<TaskComment> {
+    const { task, access } = await this.loadTask(taskId, actorId, true);
+    if (access.role === 'INSTRUCTOR') throw forbidden();
+
+    const cleanedContent = content.trim();
+    if (cleanedContent.length < 1 || cleanedContent.length > 2000) {
+      throw invalid('content', 'Comment must contain 1 to 2000 characters');
+    }
+    const cleanedLinks = links.map((link) => link.trim());
+    if (cleanedLinks.some((link) => link.length > 2048 || !isSafeTaskCommentLink(link))) {
+      throw invalid('links', 'Links must be valid HTTP or HTTPS URLs');
+    }
+
+    const members = await this.groups.listActiveMembers(task.groupId);
+    const author = members.find((member) => member.userId === actorId);
+    const leader = members.find((member) => member.isLeader);
+    const recipientUserIds = [
+      ...new Set(
+        [task.assignee?.userId, leader?.userId].filter(
+          (userId): userId is string => Boolean(userId) && userId !== actorId,
+        ),
+      ),
+    ];
+    const comment = await this.tasks.createComment({
+      taskId,
+      authorId: actorId,
+      content: cleanedContent,
+      links: cleanedLinks,
+    });
+    await this.events.publishAsync(
+      new TaskCommentCreatedEvent(
+        task.id,
+        task.groupId,
+        task.title,
+        actorId,
+        author?.name ?? actorId,
+        cleanedContent.slice(0, 120),
+        recipientUserIds,
+      ),
+    );
+    return comment;
   }
 
   async updateTask(taskId: string, actorId: string, patch: Partial<TaskDraft>): Promise<Task> {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { taskApi, type Task, type TaskAction, type TaskBoard, type TaskDraft } from '@/api/task';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -28,11 +28,12 @@ type Load =
 
 export function TaskBoardPage() {
   const { groupId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [creating, setCreating] = useState(false);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [returning, setReturning] = useState<Task | null>(null);
-  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(() => searchParams.get('taskId'));
   const [editing, setEditing] = useState<Task | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
 
@@ -153,6 +154,7 @@ export function TaskBoardPage() {
       <TaskDetailDialog
         task={viewing}
         onOpenChange={(open) => !open && setViewingId(null)}
+        canComment={board.viewer.memberId !== null}
         actions={
           viewing &&
           canManage(viewing, board.viewer) && (

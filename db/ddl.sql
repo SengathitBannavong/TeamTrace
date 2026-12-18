@@ -1,5 +1,5 @@
 -- TeamTrace — physical model (PostgreSQL 16+)
--- Source: logical model, 33 tables in 3NF (spec/06-database.md). Run: psql -f db/ddl.sql
+-- Source: logical model, 34 tables in 3NF (spec/06-database.md). Run: psql -f db/ddl.sql
 -- Conventions: UUID primary keys, TIMESTAMPTZ for instants, VARCHAR/TEXT + CHECK instead of ENUM
 -- (adding a value needs no ALTER TYPE).
 
@@ -147,6 +147,14 @@ CREATE TABLE task_comment (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX ix_task_comment_task ON task_comment (task_id, created_at);
+
+CREATE TABLE task_comment_link (
+  task_comment_id UUID NOT NULL REFERENCES task_comment(id) ON DELETE CASCADE,
+  position        SMALLINT NOT NULL CHECK (position >= 0),
+  url             VARCHAR(2048) NOT NULL CHECK (length(url) BETWEEN 1 AND 2048),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (task_comment_id, position)
+);
 
 -- ============ Git ============
 

@@ -2,11 +2,14 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { EventBus } from '../../common/event/EventBus.js';
+import { TaskCommentCreatedEvent } from '../../common/event/TaskCommentCreatedEvent.js';
 import { SESSION_COOKIE } from '../../common/http/AuthMiddleware.js';
 import { AppError, errorHandler } from '../../common/http/errors.js';
 import { notificationRouter } from './controller/NotificationController.js';
 import type { INotificationRepository, Notification } from './repository/NotificationRepository.js';
 import type { IAuthService, User } from './service/AuthService.js';
+import { NotificationListener } from './service/NotificationListener.js';
 import { NotificationService } from './service/NotificationService.js';
 
 const alice = '00000000-0000-4000-8000-000000000001';
@@ -16,13 +19,21 @@ const n2 = '00000000-0000-4000-8000-0000000000a2';
 const n3 = '00000000-0000-4000-8000-0000000000a3';
 
 class InMemoryNotifications implements INotificationRepository {
+  readonly created: { userIds: string[]; type: string; content: string; link: string }[] = [];
   rows: (Notification & { userId: string })[] = [
     row(n1, alice, false, '2026-12-01T10:00:00Z'),
     row(n2, alice, true, '2026-12-02T10:00:00Z'),
     row(n3, bob, false, '2026-12-03T10:00:00Z'),
   ];
 
-  async createForUsers(): Promise<void> {}
+  async createForUsers(
+    userIds: string[],
+    type: string,
+    content: string,
+    link: string,
+  ): Promise<void> {
+    this.created.push({ userIds, type, content, link });
+  }
 
   async listForUser(userId: string, unreadOnly: boolean): Promise<Notification[]> {
     return this.rows
@@ -79,6 +90,32 @@ function setup() {
 const as = (id: string) => `${SESSION_COOKIE}=${id}`;
 
 describe('Notifications', () => {
+  it('creates a Task comment notification with a Task destination', async () => {
+    const notifications = new InMemoryNotifications();
+    const events = new EventBus();
+    new NotificationListener(notifications).subscribe(events);
+    await events.publishAsync(
+      new TaskCommentCreatedEvent(
+        'task-1',
+        'group-1',
+        'Task title',
+        alice,
+        'Mai Member',
+        'Comment preview',
+        [bob],
+      ),
+    );
+
+    expect(notifications.created).toEqual([
+      {
+        userIds: [bob],
+        type: 'TASK_COMMENT',
+        content: 'Mai Member đã bình luận trong Task "Task title": Comment preview',
+        link: '/groups/group-1/tasks?taskId=task-1',
+      },
+    ]);
+  });
+
   it('lists only the caller own notifications, newest first, with the unread count', async () => {
     const res = await request(setup()).get('/api/v1/notifications').set('Cookie', as(alice));
     expect(res.status).toBe(200);
