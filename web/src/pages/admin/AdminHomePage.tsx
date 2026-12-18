@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
+import { MockBanner } from '@/components/MockBanner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,7 +46,7 @@ export function AdminHomePage() {
   const [role, setRole] = useState<Role | ''>('');
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [notBuilt, setNotBuilt] = useState(false);
+  const [isMock, setIsMock] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [lockTarget, setLockTarget] = useState<ManagedUser | null>(null);
@@ -61,17 +62,16 @@ export function AdminHomePage() {
     let active = true;
     adminApi
       .listUsers(q, role)
-      .then(({ users: listed }) => {
+      .then(({ data, isMock: mocked }) => {
         if (!active) return;
-        setUsers(listed);
-        setNotBuilt(false);
+        setUsers(data.users);
+        setIsMock(mocked);
         setError(null);
       })
       .catch((err: unknown) => {
         if (!active) return;
         setUsers([]);
-        if (err instanceof ApiError && err.status === 404) setNotBuilt(true);
-        else setError(errorMessage(err, 'Không thể tải danh sách tài khoản.'));
+        setError(errorMessage(err, 'Không thể tải danh sách tài khoản.'));
       })
       .finally(() => {
         if (active) setLoadedKey(`${q}|${role}`);
@@ -156,12 +156,9 @@ export function AdminHomePage() {
         </p>
       )}
 
-      {notBuilt ? (
-        <EmptyState
-          title="Chưa có danh sách tài khoản"
-          description="Máy chủ chưa hỗ trợ xem danh sách tài khoản. Vui lòng quay lại sau."
-        />
-      ) : loading ? (
+      {isMock && <MockBanner />}
+
+      {loading ? (
         <p className="text-sm text-muted-foreground">Đang tải tài khoản…</p>
       ) : users.length === 0 && !error ? (
         <EmptyState title="Không có tài khoản phù hợp" />
