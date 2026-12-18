@@ -47,7 +47,7 @@ First round (scikit-learn, 200 simulated Projects of 4–5 members, only 2 of 6 
 
 Findings: the raw model flagged 57 % of members carrying their Group; keeping only the below-Fair-Share side brought that to 0 % and precision from 0.28 to 0.47 (now in ADR 0001). The model catches "many tiny commits" (70 % vs 4 % for rules). Both flag documentation roles often (rules 66 %, model 45 %) with Git-only Indicators — the reason for six Indicators from three sources.
 
-Limits: behaviours, parameters and labels were set by one person, so the numbers measure agreement with those assumptions, not evidence about real students. The final round re-runs on event-level data with all six Indicators, 20 validation and 20 test Projects, reported per Group kind, and compares npm `isolation-forest` with scikit-learn on the same data (ADR 0004). Task T35.
+Limits: behaviours, parameters and labels were set by one person, so the numbers measure agreement with those assumptions, not evidence about real students. The final round re-runs on event-level data with all six Indicators, 20 validation and 20 test Projects, reported per Group kind, and compares npm `isolation-forest` with scikit-learn on the same data (ADR 0004). Task T35. Results, reproducible with `npm run evaluate -w server`: [docs/qa/T35-model-evaluation.md](../docs/qa/T35-model-evaluation.md) (HYBRID meets NFR-24 on the test set; documentation roles are the main false flags).
 
 ## Fallback
 
