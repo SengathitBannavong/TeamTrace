@@ -8,7 +8,7 @@ order: 4
 
 Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the routers in `server/src/**/controller/*.ts`. A row with a file is served by the code today; a row without one is specified but not built yet.
 
-**62 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
+**71 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
 
 ## M1 · Users and notifications (10/11)
 
@@ -103,7 +103,7 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC14 | `PUT` | `/peer-review-rounds/:roundId/my-submission` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `saveDraft()` |
 | UC14 | `POST` | `/peer-review-rounds/:roundId/my-submission/submit` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `submit()` |
 
-## M6 · Analysis and Contribution Flags (5/18)
+## M6 · Analysis and Contribution Flags (14/18)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
@@ -116,15 +116,15 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC34 | `POST` | `/groups/:groupId/feedback` | Instructor of the Project | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `send()` |
 | UC34 | `GET` | `/groups/:groupId/feedback` | Instructor, active Group member (only feedback to them or the Group) | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listForGroup()` |
 | UC34 | `GET` | `/me/feedback` | Student (only feedback to them or their Group) | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listMine()` |
-| UC18 | `GET` | `/projects/:projectId/flags?status=` | Instructor | ⬜ not built |
-| UC18 | `GET` | `/flags/:flagId` | Instructor, flagged Student | ⬜ not built |
-| UC30 | `GET` | `/flags/:flagId/explanation` | Instructor, flagged Student | ⬜ not built |
-| UC18 | `POST` | `/flags/:flagId/confirm` | Instructor | ⬜ not built |
-| UC18 | `POST` | `/flags/:flagId/reject` | Instructor | ⬜ not built |
-| UC18 | `POST` | `/flags/:flagId/reopen` | Instructor | ⬜ not built |
-| UC32 | `POST` | `/flags/:flagId/request-explanation` | Instructor | ⬜ not built |
-| UC19 | `GET` | `/me/flags` | Student | ⬜ not built |
-| UC19 | `POST` | `/flags/:flagId/explanations` | Flagged Student (flag `AWAITING_EXPLANATION`) | ⬜ not built |
+| UC18 | `GET` | `/projects/:projectId/flags?status=` | Instructor | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `listFlags()` |
+| UC18 | `GET` | `/flags/:flagId` | Instructor, flagged Student | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `getFlag()` |
+| UC30 | `GET` | `/flags/:flagId/explanation` | Instructor, flagged Student | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `getExplanation()` |
+| UC18 | `POST` | `/flags/:flagId/confirm` | Instructor | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `confirmFlag()` |
+| UC18 | `POST` | `/flags/:flagId/reject` | Instructor | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `rejectFlag()` |
+| UC18 | `POST` | `/flags/:flagId/reopen` | Instructor | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `reopenFlag()` |
+| UC32 | `POST` | `/flags/:flagId/request-explanation` | Instructor | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `requestExplanation()` |
+| UC19 | `GET` | `/me/flags` | Student | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `listForStudent()` |
+| UC19 | `POST` | `/flags/:flagId/explanations` | Flagged Student (flag `AWAITING_EXPLANATION`) | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `submitExplanation()` |
 
 ## Not in spec (3/3)
 

@@ -52,6 +52,8 @@ import { PrismaPeerReviewRepository } from './modules/peerreview/repository/Peer
 import { PeerReviewService } from './modules/peerreview/service/PeerReviewService.js';
 
 import { PrismaAnalysisRepository } from './modules/analysis/repository/AnalysisRepository.js';
+import { PrismaFlagRepository } from './modules/analysis/repository/FlagRepository.js';
+import { FlagReviewService } from './modules/analysis/service/FlagReviewService.js';
 import { AnalysisTriggerListener } from './modules/analysis/service/AnalysisTriggerListener.js';
 import { ContributionAnalysisService } from './modules/analysis/service/ContributionAnalysisService.js';
 import { PeerReviewQuery } from './modules/peerreview/service/PeerReviewQuery.js';
@@ -182,6 +184,7 @@ const app = createApp({
   peerReview: new PeerReviewService(peerReviewRepository),
   notifications: new NotificationService(notificationRepository),
   analysis: analysisService,
+  flags: new FlagReviewService(new PrismaFlagRepository(prisma), groupService, events),
 });
 
 if (githubConfigured) {
