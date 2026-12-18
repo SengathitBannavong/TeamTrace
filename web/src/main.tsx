@@ -8,6 +8,8 @@ import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { InstructorPeerReviewPage } from './pages/instructor/InstructorPeerReviewPage';
 import { InstructorFeedbackPage } from './pages/instructor/InstructorFeedbackPage';
+import { InstructorGroupPage } from './pages/instructor/InstructorGroupPage';
+import { InstructorProjectPage } from './pages/instructor/InstructorProjectPage';
 import { InstructorGroupingPage } from './pages/instructor/InstructorGroupingPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -47,6 +49,11 @@ createRoot(document.getElementById('root')!).render(
               <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
                 <Route path="instructor" element={<InstructorHomePage />} />
                 <Route path="instructor/feedback" element={<InstructorFeedbackPage />} />
+                <Route path="instructor/projects/:projectId" element={<InstructorProjectPage />} />
+                <Route
+                  path="instructor/projects/:projectId/groups/:groupId"
+                  element={<InstructorGroupPage />}
+                />
                 <Route path="instructor/grouping" element={<InstructorGroupingPage />} />
                 <Route path="instructor/peer-review" element={<InstructorPeerReviewPage />} />
               </Route>
