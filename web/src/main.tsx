@@ -11,9 +11,11 @@ import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { ProjectGroupsPage } from './pages/group/ProjectGroupsPage';
 import { GroupRepositoryPage } from './pages/group/GroupRepositoryPage';
 import { UiKitPage } from './pages/dev/UiKitPage';
 import { StudentHomePage } from './pages/student/StudentHomePage';
+import { StudentGroupsPage } from './pages/student/StudentGroupsPage';
 import { StudentFeedbackPage } from './pages/student/StudentFeedbackPage';
 import { TaskBoardPage } from './pages/task/TaskBoardPage';
 import './index.css';
@@ -34,6 +36,8 @@ createRoot(document.getElementById('root')!).render(
               {import.meta.env.DEV && <Route path="dev/ui" element={<UiKitPage />} />}
               <Route element={<RequireAuth roles={['STUDENT']} />}>
                 <Route path="student" element={<StudentHomePage />} />
+                <Route path="student/groups" element={<StudentGroupsPage />} />
+                <Route path="student/projects/:projectId/groups" element={<ProjectGroupsPage />} />
                 <Route path="student/feedback" element={<StudentFeedbackPage />} />
               </Route>
               <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
