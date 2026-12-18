@@ -8,6 +8,7 @@ import {
   type GroupLeaderTransferResult,
   type GroupAccess,
   type GroupSummary,
+  type MemberProfile,
   type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
@@ -16,7 +17,7 @@ import type { IGroupRepository } from '../repository/GroupRepository.js';
 
 export type { ProjectGroup };
 export type { ActiveMember, CreatedGroup, GroupAccess, ProjectPeriod, ProjectRoster };
-export type { GroupSummary };
+export type { GroupSummary, MemberProfile };
 export type { GroupRole } from '../domain/Group.js';
 
 export interface IGroupService {
@@ -31,6 +32,7 @@ export interface IGroupService {
   listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null>;
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   getRoster(projectId: string): Promise<ProjectRoster | null>;
+  getMemberProfile(memberId: string): Promise<MemberProfile | null>;
   /** BR-22: the Instructor's confirmation marks the Student; reopening clears it. */
   setFreeRider(memberId: string, value: boolean): Promise<void>;
   setGroupingLock(
@@ -78,6 +80,10 @@ export class GroupService implements IGroupService {
 
   getRoster(projectId: string): Promise<ProjectRoster | null> {
     return this.groups.findRoster(projectId);
+  }
+
+  getMemberProfile(memberId: string): Promise<MemberProfile | null> {
+    return this.groups.findMemberProfile(memberId);
   }
 
   setFreeRider(memberId: string, value: boolean): Promise<void> {

@@ -9,6 +9,7 @@ import type {
   ClosedRoundRatingSnapshot,
   IPeerReviewRepository,
   ProjectRoundContext,
+  ReceivedPeerReview,
   RoundContext,
 } from '../repository/PeerReviewRepository.js';
 
@@ -152,6 +153,27 @@ export class InMemoryPeerReviewRepository implements IPeerReviewRepository {
             score: rating.score,
           })),
         ),
+    );
+  }
+
+  getReceivedReviews(rateeMemberId: string): Promise<ReceivedPeerReview[]> {
+    return Promise.resolve(
+      this.submissions
+        .filter((submission) => submission.status === 'SUBMITTED')
+        .flatMap((submission) => {
+          const closedAt = this.rounds.find((r) => r.id === submission.roundId)?.closedAt;
+          if (!closedAt) return [];
+          return submission.ratings
+            .filter((rating) => rating.rateeMemberId === rateeMemberId)
+            .map((rating) => ({
+              roundId: submission.roundId,
+              roundClosedAt: closedAt,
+              reviewerMemberId: submission.reviewerMemberId,
+              reviewerName: submission.reviewerMemberId,
+              score: rating.score,
+              comment: rating.comment,
+            }));
+        }),
     );
   }
 

@@ -42,6 +42,21 @@ export type ProjectRoster = {
   }[];
 };
 
+// BR-06: the report shows when the Student joined this Group.
+export type MemberProfile = {
+  memberId: string;
+  userId: string;
+  name: string;
+  email: string;
+  groupId: string;
+  groupName: string;
+  projectId: string;
+  isLeader: boolean;
+  status: 'ACTIVE' | 'LEFT';
+  joinedAt: Date;
+  leftAt: Date | null;
+};
+
 export type CreatedGroup = {
   id: string;
   projectId: string;

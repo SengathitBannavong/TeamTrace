@@ -39,6 +39,7 @@ interface ITaskService {
 }
 interface ITaskQuery {
   getTasksForAnalysis(projectId: string): Promise<TaskSnapshot[]>;   // with status history
+  getMemberTasks(groupId: string, memberId: string): Promise<MemberTask[]>;   // UC17 source data
 }
 
 // SS4 Git Integration
@@ -50,11 +51,13 @@ interface IGitDataQuery {
   getCommits(projectId: string): Promise<CommitSnapshot[]>;  // authors resolved, filtered
   getPullRequests(projectId: string): Promise<PullRequestSnapshot[]>;
   getReviews(projectId: string): Promise<ReviewSnapshot[]>;
+  getMemberActivity(groupId: string, userId: string): Promise<MemberGitActivity>;   // UC17 source data, per day
 }
 
 // SS5 Peer Review
 interface IPeerReviewQuery {
   getClosedRoundRatings(projectId: string): Promise<PeerRatingSnapshot[]>;   // closed rounds only
+  getReceivedReviews(rateeMemberId: string): Promise<ReceivedPeerReview[]>;  // closed rounds, named; Instructor only
 }
 
 // SS6 Contribution Analysis

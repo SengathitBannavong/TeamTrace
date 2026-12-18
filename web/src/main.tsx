@@ -9,6 +9,7 @@ import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { InstructorPeerReviewPage } from './pages/instructor/InstructorPeerReviewPage';
 import { InstructorFeedbackPage } from './pages/instructor/InstructorFeedbackPage';
 import { InstructorGroupPage } from './pages/instructor/InstructorGroupPage';
+import { InstructorStudentPage } from './pages/instructor/InstructorStudentPage';
 import { InstructorProjectPage } from './pages/instructor/InstructorProjectPage';
 import { InstructorGroupingPage } from './pages/instructor/InstructorGroupingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -53,6 +54,10 @@ createRoot(document.getElementById('root')!).render(
                 <Route
                   path="instructor/projects/:projectId/groups/:groupId"
                   element={<InstructorGroupPage />}
+                />
+                <Route
+                  path="instructor/projects/:projectId/groups/:groupId/members/:memberId"
+                  element={<InstructorStudentPage />}
                 />
                 <Route path="instructor/grouping" element={<InstructorGroupingPage />} />
                 <Route path="instructor/peer-review" element={<InstructorPeerReviewPage />} />
