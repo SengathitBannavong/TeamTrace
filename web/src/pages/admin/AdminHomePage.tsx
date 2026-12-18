@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Toaster } from '@/components/ui/sonner';
 import { applyUpdated, canManage } from '@/lib/admin';
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -120,6 +121,7 @@ export function AdminHomePage() {
 
   return (
     <div className="space-y-6">
+      <Toaster />
       <header>
         <h1 className="text-xl font-semibold">Quản lý tài khoản</h1>
         <p className="mt-1 text-sm text-muted-foreground">
