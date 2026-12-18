@@ -22,6 +22,7 @@ const NAV: Record<Role, NavItem[]> = {
   INSTRUCTOR: [
     { to: '/instructor', label: 'Dashboard' },
     { to: '/instructor/feedback', label: 'Nhận xét' },
+    { to: '/instructor/grouping', label: 'Phân nhóm' },
     { to: '/instructor/peer-review', label: 'Peer Review' },
   ],
   ADMIN: [{ to: '/admin', label: 'Quản lý tài khoản' }],
