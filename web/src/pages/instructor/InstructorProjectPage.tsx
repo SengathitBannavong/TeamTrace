@@ -100,9 +100,14 @@ export function InstructorProjectPage() {
             {run ? `Phân tích gần nhất: ${formatDate(run.finishedAt)}` : 'Chưa có phân tích'}
           </p>
         </div>
-        <Button onClick={() => void reanalyze()} disabled={running || loading}>
-          {running ? 'Đang phân tích…' : 'Phân tích lại'}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link to={`/instructor/projects/${projectId}/flags`}>Contribution Flag</Link>
+          </Button>
+          <Button onClick={() => void reanalyze()} disabled={running || loading}>
+            {running ? 'Đang phân tích…' : 'Phân tích lại'}
+          </Button>
+        </div>
       </header>
 
       {report?.isMock && <MockBanner />}

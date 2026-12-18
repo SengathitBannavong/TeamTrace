@@ -8,6 +8,8 @@ import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { InstructorPeerReviewPage } from './pages/instructor/InstructorPeerReviewPage';
 import { InstructorFeedbackPage } from './pages/instructor/InstructorFeedbackPage';
+import { InstructorFlagPage } from './pages/instructor/InstructorFlagPage';
+import { InstructorFlagsPage } from './pages/instructor/InstructorFlagsPage';
 import { InstructorGroupPage } from './pages/instructor/InstructorGroupPage';
 import { InstructorStudentPage } from './pages/instructor/InstructorStudentPage';
 import { InstructorProjectPage } from './pages/instructor/InstructorProjectPage';
@@ -54,6 +56,14 @@ createRoot(document.getElementById('root')!).render(
                 <Route
                   path="instructor/projects/:projectId/groups/:groupId"
                   element={<InstructorGroupPage />}
+                />
+                <Route
+                  path="instructor/projects/:projectId/flags"
+                  element={<InstructorFlagsPage />}
+                />
+                <Route
+                  path="instructor/projects/:projectId/flags/:flagId"
+                  element={<InstructorFlagPage />}
                 />
                 <Route
                   path="instructor/projects/:projectId/groups/:groupId/members/:memberId"
