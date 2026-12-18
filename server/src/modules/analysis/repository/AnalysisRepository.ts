@@ -2,6 +2,7 @@ import type { PrismaClient } from '../../../common/persistence/prisma.js';
 import { AppError } from '../../../common/http/errors.js';
 import type { AnalysisRun, AnalysisTrigger, SavedRun } from '../domain/AnalysisRun.js';
 import type { MemberFlag, MemberResult } from '../domain/MemberReport.js';
+import type { ProjectResults, ReportFlag } from '../domain/Report.js';
 import type { AnalysisOutput } from '../engine/analysisEngine.js';
 import type { ExistingFlag, FlagStatus } from '../engine/flagLifecycle.js';
 import type { FlagRule } from '../engine/flagRules.js';
@@ -28,6 +29,10 @@ export interface IAnalysisRepository {
     memberId: string,
   ): Promise<MemberResult | null>;
   listMemberFlags(memberId: string): Promise<MemberFlag[]>;
+  /** @returns null when the Project has no SUCCEEDED run yet */
+  findProjectResults(projectId: string): Promise<ProjectResults | null>;
+  /** The latest flag of each member that the system has not closed, keyed by member id. */
+  listCurrentFlags(projectId: string): Promise<Map<string, ReportFlag>>;
 }
 
 const UNDECIDED = ['OPEN', 'AWAITING_EXPLANATION'];
@@ -323,6 +328,77 @@ export class PrismaAnalysisRepository implements IAnalysisRepository {
           : null,
       };
     });
+  }
+
+  async findProjectResults(projectId: string): Promise<ProjectResults | null> {
+    const run = await this.prisma.analysis_run.findFirst({
+      where: { project_id: projectId, status: 'SUCCEEDED' },
+      orderBy: { finished_at: 'desc' },
+    });
+    if (!run) return null;
+    const [groups, excluded, scores, values] = await Promise.all([
+      this.prisma.group_result.findMany({ where: { analysis_run_id: run.id } }),
+      this.prisma.group_excluded_indicator.findMany({
+        where: { analysis_run_id: run.id },
+        orderBy: { indicator_code: 'asc' },
+      }),
+      this.prisma.member_score.findMany({ where: { analysis_run_id: run.id } }),
+      this.prisma.indicator_value.findMany({ where: { analysis_run_id: run.id } }),
+    ]);
+    const results: ProjectResults = {
+      run: {
+        id: run.id,
+        finishedAt: run.finished_at ?? run.started_at,
+        mode: run.mode as AnalysisMode,
+      },
+      groups: new Map(
+        groups.map((g) => [
+          g.group_id,
+          {
+            label: (g.label ?? null) as GroupLabel | null,
+            excludedIndicators: excluded
+              .filter((e) => e.group_id === g.group_id)
+              .map((e) => e.indicator_code as IndicatorCode),
+          },
+        ]),
+      ),
+      members: new Map(),
+    };
+    const memberOf = (memberId: string) => {
+      let member = results.members.get(memberId);
+      if (!member) {
+        member = { contributionScore: null, indicators: {} };
+        results.members.set(memberId, member);
+      }
+      return member;
+    };
+    for (const s of scores)
+      memberOf(s.group_member_id).contributionScore = Number(s.contribution_score);
+    for (const v of values) {
+      memberOf(v.group_member_id).indicators[v.indicator_code as IndicatorCode] = Number(v.value);
+    }
+    return results;
+  }
+
+  async listCurrentFlags(projectId: string): Promise<Map<string, ReportFlag>> {
+    const flags = await this.prisma.contribution_flag.findMany({
+      where: {
+        status: { not: 'AUTO_CLOSED' },
+        group_member: { student_group: { project_id: projectId } },
+      },
+      orderBy: { created_at: 'desc' },
+      select: { id: true, group_member_id: true, status: true, source: true },
+    });
+    const current = new Map<string, ReportFlag>();
+    for (const flag of flags) {
+      if (current.has(flag.group_member_id)) continue;
+      current.set(flag.group_member_id, {
+        id: flag.id,
+        status: flag.status as FlagStatus,
+        source: flag.source as FlagSource,
+      });
+    }
+    return current;
   }
 
   // A run still RUNNING at startup died with the previous process and would block the Project forever.

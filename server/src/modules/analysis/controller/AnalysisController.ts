@@ -7,8 +7,10 @@ import type { IContributionAnalysisService } from '../service/ContributionAnalys
 const projectIdParam = z.object({ projectId: z.uuid() });
 const runIdParam = z.object({ runId: z.uuid() });
 const memberParams = z.object({ groupId: z.uuid(), memberId: z.uuid() });
+const groupIdParam = z.object({ groupId: z.uuid() });
+const activityQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() });
 
-// spec/07-api.md names this ReportController; it grows into the report endpoints in T60.
+// spec/07-api.md names this ReportController.
 export function analysisRouter(
   service: IContributionAnalysisService,
   auth: Pick<IAuthService, 'verifyToken'>,
@@ -37,6 +39,26 @@ export function analysisRouter(
       finishedAt: run.finishedAt,
       newFlags: run.newFlags,
     });
+  });
+
+  router.get('/projects/:projectId/report', signedIn, async (req, res) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    res.json(await service.getReport(projectId, sessionUser(res).id));
+  });
+
+  router.get('/groups/:groupId/report', signedIn, async (req, res) => {
+    const { groupId } = groupIdParam.parse(req.params);
+    res.json(await service.getGroupReport(groupId, sessionUser(res).id));
+  });
+
+  router.get('/groups/:groupId/activity', signedIn, async (req, res) => {
+    const { groupId } = groupIdParam.parse(req.params);
+    const range = activityQuery.parse(req.query);
+    res.json(await service.getActivity(groupId, sessionUser(res).id, range));
+  });
+
+  router.get('/me/reports', signedIn, requireRole('STUDENT'), async (_req, res) => {
+    res.json({ reports: await service.listMyReports(sessionUser(res).id) });
   });
 
   router.get('/groups/:groupId/members/:memberId/report', signedIn, async (req, res) => {

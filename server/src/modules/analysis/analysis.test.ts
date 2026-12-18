@@ -88,6 +88,12 @@ class FakeAnalysisRepository implements IAnalysisRepository {
   async listMemberFlags() {
     return [];
   }
+  async findProjectResults() {
+    return null;
+  }
+  async listCurrentFlags() {
+    return new Map();
+  }
 }
 
 const task = (n: number, assigneeUserId: string, done: boolean): TaskSnapshot => ({
@@ -153,6 +159,9 @@ function setup(overrides: { status?: 'ACTIVE' | 'CLOSED' } = {}) {
     {
       getRoster: async (p) => (p === projectId ? roster : null),
       getMemberProfile: async () => null,
+      getReportRoster: async () => null,
+      getGroupAccess: async () => null,
+      listMyGroups: async () => [],
     },
     {
       getConfig: async () => ({

@@ -8,12 +8,10 @@ import {
   type GroupActivity,
   type GroupReport,
 } from '@/api/report';
-import type { Sourced } from '@/api/missingApi';
 import { AiNotice } from '@/components/AiNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { FlagBadge } from '@/components/FlagBadge';
 import { IndicatorBar } from '@/components/IndicatorBar';
-import { MockBanner } from '@/components/MockBanner';
 import { Toaster } from '@/components/ui/sonner';
 import { formatDate } from '@/lib/date';
 import type { FlagState } from '@/lib/flag';
@@ -32,8 +30,8 @@ function errorMessage(err: unknown, fallback: string) {
 
 export function InstructorGroupPage() {
   const { projectId = '', groupId = '' } = useParams();
-  const [report, setReport] = useState<Sourced<GroupReport> | null>(null);
-  const [activity, setActivity] = useState<Sourced<GroupActivity> | null>(null);
+  const [report, setReport] = useState<GroupReport | null>(null);
+  const [activity, setActivity] = useState<GroupActivity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -60,9 +58,9 @@ export function InstructorGroupPage() {
     };
   }, [groupId]);
 
-  const data = report?.data;
+  const data = report;
   const k = data?.flagThresholdK ?? DEFAULT_K;
-  const days = activity?.data.days ?? [];
+  const days = activity?.days ?? [];
   const peak = maxActivity(days);
 
   return (
@@ -85,7 +83,6 @@ export function InstructorGroupPage() {
         )}
       </header>
 
-      {(report?.isMock || activity?.isMock) && <MockBanner />}
       <AiNotice />
 
       {loading ? (
@@ -97,11 +94,7 @@ export function InstructorGroupPage() {
           {!data.analysisRun && (
             <EmptyState
               title="Chưa có phân tích"
-              description={
-                data.missingData?.length
-                  ? `Dữ liệu còn thiếu: ${data.missingData.join('; ')}.`
-                  : 'Group này chưa có kết quả phân tích. Hãy chạy phân tích ở trang Project.'
-              }
+              description="Group này chưa có kết quả phân tích. Hãy chạy phân tích ở trang Project."
             />
           )}
           {data.excludedIndicators.length > 0 && (
@@ -118,16 +111,12 @@ export function InstructorGroupPage() {
                 {data.members.map((m) => (
                   <li key={m.memberId} className="rounded-xl border bg-card p-4">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      {report?.isMock ? (
-                        <span className="font-medium">{m.name}</span>
-                      ) : (
-                        <Link
-                          to={`/instructor/projects/${data.projectId ?? projectId}/groups/${groupId}/members/${m.memberId}`}
-                          className="font-medium text-primary hover:underline"
-                        >
-                          {m.name}
-                        </Link>
-                      )}
+                      <Link
+                        to={`/instructor/projects/${data.projectId}/groups/${groupId}/members/${m.memberId}`}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {m.name}
+                      </Link>
                       <span className="flex items-center gap-2 text-sm">
                         {m.contributionScore !== null && (
                           <span className="font-mono">

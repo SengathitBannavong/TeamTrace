@@ -12,12 +12,13 @@ import {
   type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
+  type ReportRoster,
 } from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
 export type { ProjectGroup };
 export type { ActiveMember, CreatedGroup, GroupAccess, ProjectPeriod, ProjectRoster };
-export type { GroupSummary, MemberProfile };
+export type { GroupSummary, MemberProfile, ReportRoster };
 export type { GroupRole } from '../domain/Group.js';
 
 export interface IGroupService {
@@ -32,6 +33,7 @@ export interface IGroupService {
   listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null>;
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   getRoster(projectId: string): Promise<ProjectRoster | null>;
+  getReportRoster(projectId: string): Promise<ReportRoster | null>;
   getMemberProfile(memberId: string): Promise<MemberProfile | null>;
   /** BR-22: the Instructor's confirmation marks the Student; reopening clears it. */
   setFreeRider(memberId: string, value: boolean): Promise<void>;
@@ -80,6 +82,10 @@ export class GroupService implements IGroupService {
 
   getRoster(projectId: string): Promise<ProjectRoster | null> {
     return this.groups.findRoster(projectId);
+  }
+
+  getReportRoster(projectId: string): Promise<ReportRoster | null> {
+    return this.groups.findReportRoster(projectId);
   }
 
   getMemberProfile(memberId: string): Promise<MemberProfile | null> {

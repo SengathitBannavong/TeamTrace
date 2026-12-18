@@ -8,7 +8,7 @@ order: 4
 
 Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the routers in `server/src/**/controller/*.ts`. A row with a file is served by the code today; a row without one is specified but not built yet.
 
-**74 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
+**78 of 87 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
 
 ## M1 · Users and notifications (11/11)
 
@@ -103,15 +103,16 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC14 | `PUT` | `/peer-review-rounds/:roundId/my-submission` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `saveDraft()` |
 | UC14 | `POST` | `/peer-review-rounds/:roundId/my-submission/submit` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `submit()` |
 
-## M6 · Analysis and Contribution Flags (15/18)
+## M6 · Analysis and Contribution Flags (19/19)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
 | UC16 | `GET` | `/analysis-runs/:runId` | Instructor | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getRun()` |
-| UC17 | `GET` | `/projects/:projectId/report` | Instructor | ⬜ not built |
-| UC17 | `GET` | `/groups/:groupId/report` | Instructor, Leader (objective Indicators only) | ⬜ not built |
+| UC17 | `GET` | `/projects/:projectId/report` | Instructor | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getReport()` |
+| UC17 | `GET` | `/groups/:groupId/report` | Instructor, Leader (objective Indicators only) | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getGroupReport()` |
 | UC17 | `GET` | `/groups/:groupId/members/:memberId/report` | Instructor, that Student | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getMemberReport()` |
-| UC17 | `GET` | `/groups/:groupId/activity?from=&to=` | Instructor, Member (per day, NFR-13) | ⬜ not built |
+| UC17 | `GET` | `/groups/:groupId/activity?from=&to=` | Instructor, Member (per day, NFR-13) | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getActivity()` |
+| UC17 | `GET` | `/me/reports` | Student | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `listMyReports()` |
 | UC34 | `GET` | `/projects/:projectId/feedback/recipients` | Instructor of the Project | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listRecipients()` |
 | UC34 | `POST` | `/groups/:groupId/feedback` | Instructor of the Project | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `send()` |
 | UC34 | `GET` | `/groups/:groupId/feedback` | Instructor, active Group member (only feedback to them or the Group) | [FeedbackController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/feedback/controller/FeedbackController.ts) → `listForGroup()` |

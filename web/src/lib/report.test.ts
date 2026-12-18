@@ -16,6 +16,7 @@ import {
 const member = (status?: NonNullable<ReportMember['flag']>['status']): ReportMember => ({
   memberId: 'm',
   name: 'n',
+  isLeader: false,
   contributionScore: 1,
   indicators: {},
   flag: status ? { id: 'f', status, source: 'RULE' } : null,

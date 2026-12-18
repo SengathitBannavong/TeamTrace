@@ -82,12 +82,17 @@ function setup(options: { analysed?: boolean } = {}) {
     findMemberResult: async (_p, _g, memberId) =>
       options.analysed === false || memberId !== alice ? null : result,
     listMemberFlags: async (memberId) => (memberId === alice ? [flag] : []),
+    findProjectResults: async () => null,
+    listCurrentFlags: async () => new Map(),
   };
   return new ContributionAnalysisService(
     runs,
     {
       getRoster: async (p) => (p === projectId ? roster : null),
       getMemberProfile: async (m) => profiles.find((p) => p.memberId === m) ?? null,
+      getReportRoster: async () => null,
+      getGroupAccess: async () => null,
+      listMyGroups: async () => [],
     },
     {
       getConfig: async () => ({

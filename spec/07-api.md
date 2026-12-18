@@ -147,6 +147,7 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC17 | GET | `/groups/:groupId/report` | ReportController.groupReport | ContributionAnalysisService.getGroupReport | Instructor, Leader (objective Indicators only) |
 | UC17 | GET | `/groups/:groupId/members/:memberId/report` | ReportController.memberReport | ContributionAnalysisService.getMemberReport | Instructor, that Student |
 | UC17 | GET | `/groups/:groupId/activity?from=&to=` | ReportController.activity | ContributionAnalysisService.getActivity | Instructor, Member (per day, NFR-13) |
+| UC17 | GET | `/me/reports` | ReportController.myReports | ContributionAnalysisService.listMyReports | Student |
 | UC34 | GET | `/projects/:projectId/feedback/recipients` | FeedbackController.listRecipients | FeedbackService.listRecipients | Instructor of the Project |
 | UC34 | POST | `/groups/:groupId/feedback` | FeedbackController.send | FeedbackService.send | Instructor of the Project |
 | UC34 | GET | `/groups/:groupId/feedback` | FeedbackController.listForGroup | FeedbackService.listForGroup | Instructor, active Group member (only feedback to them or the Group) |
@@ -220,7 +221,13 @@ Body `{ title, description }` — only these go to the LLM. → `200 { suggestio
   }]
 }
 ```
-Reads the latest SUCCEEDED run only; never calls GitHub or the model (NFR-01). The Leader's Group report drops `contributionScore`, `flag` and I6 of others.
+Reads the latest SUCCEEDED run only; never calls GitHub or the model (NFR-01). Every report also carries `missingData` (why there are no Indicators yet, empty after a successful run) and `flagThresholdK`. Members are the active members of each Group; each has `isLeader` and the latest `flag` the system has not auto-closed, or `null`. Before the first SUCCEEDED run `analysisRun` is `null`, `missingData` says so and Indicators are empty. Access: Project Instructors; a Student of the Project gets 403, anyone else 404.
+
+`GET /groups/:groupId/report` returns one Group in the same shape (`groupId, name, label, excludedIndicators, members`) plus `analysisRun, notice, missingData, flagThresholdK, projectId, projectName`. The Leader's Group report drops `contributionScore`, `flag` and I6 of others, filtered on the server (BR-29); the Leader's own row is complete. Another member gets 403; anyone outside the Group or its Project 404.
+
+`GET /groups/:groupId/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` → `{ from, to, days: [{ date: "2026-12-08", commits, tasksDone, reviews }] }`, one entry per day of the range, days in Asia/Ho_Chi_Minh, no times (NFR-13). Merge commits do not count (BR-26). The range defaults to the Project start up to today (or the Project end); before the Project starts the default gives `days: []`. An explicit `from` after `to`, or more than 400 days → 400. Access: Instructors and active members of the Group; others 404.
+
+`GET /me/reports` → `{ reports: [{ projectId, projectName, groupId, groupName, memberId, isLeader }] }`: the Student's active Group memberships, so the Student page knows which member report to open (US-36) and the Leader which Group report (US-37).
 
 ### GET `/groups/:groupId/members/:memberId/report` (UC17, FR27)
 ```json
