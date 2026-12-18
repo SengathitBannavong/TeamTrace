@@ -11,6 +11,9 @@ import { FakeHasher, InMemoryUserRepository } from '../../identity/testing/fakes
 import { GroupService } from '../../project/service/GroupService.js';
 import { InMemoryGroupRepository } from '../../project/testing/groupFakes.js';
 import type { TaskStatus } from '../domain/Task.js';
+import { FakeLLMService } from '../../../subsystem/llm/FakeLLMService.js';
+import type { ILLMService } from '../../../subsystem/llm/ILLMService.js';
+import { PointSuggestionService } from '../service/PointSuggestionService.js';
 import { TaskService } from '../service/TaskService.js';
 import { InMemoryTaskRepository } from './fakes.js';
 
@@ -33,7 +36,8 @@ export class RecordingEvents extends EventBus {
 }
 
 // One Project with one Group: a Leader, two members, an Instructor and an outsider.
-export function buildTaskApp() {
+// llm: null switches the LLM feature off (UC28 answers 404).
+export function buildTaskApp(llm: ILLMService | null = new FakeLLMService()) {
   const users = new InMemoryUserRepository();
   const tokens = new JwtTokenService('test-secret-that-is-at-least-32-characters', 8);
   const groups = new InMemoryGroupRepository();
@@ -107,6 +111,9 @@ export function buildTaskApp() {
     auth: new AuthService(users, hasher, tokens),
     users: new UserService(users, hasher),
     tasks: new TaskService(tasks, new GroupService(groups), events, () => NOW),
+    pointSuggestions: llm
+      ? new PointSuggestionService(llm, new GroupService(groups), () => NOW.getTime())
+      : undefined,
   });
 
   return {

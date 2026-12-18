@@ -15,6 +15,11 @@ const schema = z.object({
   GITHUB_OAUTH_CLIENT_ID: z.string().optional(),
   GITHUB_OAUTH_CLIENT_SECRET: z.string().optional(),
   GITHUB_OAUTH_CALLBACK_URL: z.url().optional(),
+  // US-45: empty values (as in .env.example) mean the LLM feature is off.
+  LLM_API_KEY: z.string().optional(),
+  LLM_BASE_URL: z.string().optional(),
+  LLM_MODEL: z.string().optional(),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 });
 
 export type Config = z.infer<typeof schema>;

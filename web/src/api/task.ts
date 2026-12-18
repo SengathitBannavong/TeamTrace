@@ -57,6 +57,14 @@ export type TaskComment = {
   createdAt: string;
 };
 
+export type PointSuggestion = {
+  points: ComplexityPoints | null;
+  overFive: boolean;
+  reason: string;
+  splitParts: string[];
+};
+export type SuggestResult = { suggestion: PointSuggestion } | { suggestion: null; message: string };
+
 export type TaskAction = 'start' | 'submit' | 'confirm' | 'return';
 
 export const taskApi = {
@@ -65,6 +73,11 @@ export const taskApi = {
     api<{ task: Task }>(`/groups/${groupId}/tasks`, {
       method: 'POST',
       body: JSON.stringify(draft),
+    }),
+  suggestPoints: (groupId: string, input: { title: string; description: string }) =>
+    api<SuggestResult>(`/groups/${groupId}/tasks/suggest-points`, {
+      method: 'POST',
+      body: JSON.stringify(input),
     }),
   get: (taskId: string) => api<{ task: Task; history: TaskHistoryEntry[] }>(`/tasks/${taskId}`),
   comments: (taskId: string) => api<{ comments: TaskComment[] }>(`/tasks/${taskId}/comments`),

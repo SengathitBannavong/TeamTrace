@@ -1,5 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import type { GroupMember, Task, TaskDraft } from '@/api/task';
+import { ApiError } from '@/api/client';
+import {
+  taskApi,
+  type GroupMember,
+  type SuggestResult,
+  type Task,
+  type TaskDraft,
+} from '@/api/task';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -32,6 +39,7 @@ import {
 type TaskFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  groupId: string;
   members: GroupMember[];
   task?: Task;
   onSubmit: (draft: TaskDraft) => Promise<void>;
@@ -63,6 +71,7 @@ const formOf = (task?: Task): TaskForm =>
 export function TaskFormDialog({
   open,
   onOpenChange,
+  groupId,
   members,
   task,
   onSubmit,
@@ -78,6 +87,7 @@ export function TaskFormDialog({
         </DialogHeader>
         {open && (
           <TaskFormBody
+            groupId={groupId}
             members={members}
             initial={formOf(task)}
             submitLabel={task ? 'Lưu thay đổi' : 'Tạo Task'}
@@ -91,6 +101,7 @@ export function TaskFormDialog({
 }
 
 type TaskFormBodyProps = {
+  groupId: string;
   members: GroupMember[];
   initial: TaskForm;
   submitLabel: string;
@@ -98,11 +109,44 @@ type TaskFormBodyProps = {
   onSubmit: (draft: TaskDraft) => Promise<void>;
 };
 
-function TaskFormBody({ members, initial, submitLabel, onCancel, onSubmit }: TaskFormBodyProps) {
+function TaskFormBody({
+  groupId,
+  members,
+  initial,
+  submitLabel,
+  onCancel,
+  onSubmit,
+}: TaskFormBodyProps) {
   const [form, setForm] = useState<TaskForm>(initial);
   const [errors, setErrors] = useState<TaskFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // UC28: suggestion is for reference only; 404 means the feature is off, so hide the button.
+  const [suggestOff, setSuggestOff] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestion, setSuggestion] = useState<SuggestResult | null>(null);
+
+  async function suggestPoints() {
+    setSuggesting(true);
+    setSuggestion(null);
+    try {
+      setSuggestion(
+        await taskApi.suggestPoints(groupId, {
+          title: form.title.trim(),
+          description: form.description.trim(),
+        }),
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) setSuggestOff(true);
+      else
+        setSuggestion({
+          suggestion: null,
+          message: 'Không thể gợi ý lúc này, vui lòng tự chọn điểm.',
+        });
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   const set = <K extends keyof TaskForm>(key: K, value: TaskForm[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -209,6 +253,41 @@ function TaskFormBody({ members, initial, submitLabel, onCancel, onSubmit }: Tas
           ))}
         </div>
         <FieldError message={errors.complexityPoints} />
+        {!suggestOff && (
+          <div className="space-y-1.5 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={suggesting || form.title.trim() === ''}
+              onClick={() => void suggestPoints()}
+            >
+              {suggesting ? 'Đang gợi ý…' : 'Gợi ý điểm'}
+            </Button>
+            {suggestion?.suggestion === null && (
+              <p className="text-sm text-muted-foreground">{suggestion.message}</p>
+            )}
+            {suggestion?.suggestion && (
+              <div className="space-y-1 text-sm">
+                {suggestion.suggestion.overFive ? (
+                  <p>Nên tách thành: {suggestion.suggestion.splitParts.join('; ')}</p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span>Gợi ý: {suggestion.suggestion.points} điểm</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => set('complexityPoints', suggestion.suggestion!.points)}
+                    >
+                      Dùng điểm này
+                    </Button>
+                  </div>
+                )}
+                <p className="text-muted-foreground">{suggestion.suggestion.reason}</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {serverError && (
         <p role="alert" className="text-sm text-danger-fg">
