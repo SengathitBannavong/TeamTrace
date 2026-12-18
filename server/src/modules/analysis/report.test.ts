@@ -82,7 +82,7 @@ function access(group: string, userId: string): GroupAccess | null {
   return roster.instructorUserIds.includes(userId) ? { ...base, role: 'INSTRUCTOR' } : null;
 }
 
-function setup(options: { analysed?: boolean } = {}) {
+function setup(options: { analysed?: boolean; now?: Date } = {}) {
   const runs: IAnalysisRepository = {
     startRun: () => Promise.reject(new Error('unused')),
     findRun: async () => null,
@@ -152,7 +152,7 @@ function setup(options: { analysed?: boolean } = {}) {
     { getClosedRoundRatings: async () => [], getReceivedReviews: async () => [] },
     { detect: () => [] },
     new EventBus(),
-    () => NOW,
+    () => options.now ?? NOW,
   );
 }
 
@@ -252,6 +252,15 @@ describe('ContributionAnalysisService.getActivity', () => {
     expect(activity.from).toBe('2026-09-01');
     expect(activity.to).toBe('2026-09-20');
     expect(activity.days).toHaveLength(20);
+  });
+
+  it('returns no days before the Project starts instead of failing', async () => {
+    const service = setup({ now: new Date('2026-08-20T05:00:00Z') });
+    expect(await service.getActivity(groupId, instructorId, {})).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-01',
+      days: [],
+    });
   });
 
   it('rejects a reversed range and hides the Group from outsiders', async () => {

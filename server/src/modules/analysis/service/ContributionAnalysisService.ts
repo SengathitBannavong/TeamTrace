@@ -197,6 +197,8 @@ export class ContributionAnalysisService implements IContributionAnalysisService
     const end = dayInVietnam(period.endDate);
     const from = range.from ?? dayInVietnam(period.startDate);
     const to = range.to ?? (today < end ? today : end);
+    // A Project created ahead of term has no activity yet; the default range must not fail the page.
+    if (!range.from && !range.to && to < from) return { from, to: from, days: [] };
     const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
     if (days < 1 || days > MAX_ACTIVITY_DAYS) {
       throw new AppError(

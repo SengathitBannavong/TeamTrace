@@ -225,7 +225,7 @@ Reads the latest SUCCEEDED run only; never calls GitHub or the model (NFR-01). E
 
 `GET /groups/:groupId/report` returns one Group in the same shape (`groupId, name, label, excludedIndicators, members`) plus `analysisRun, notice, missingData, flagThresholdK, projectId, projectName`. The Leader's Group report drops `contributionScore`, `flag` and I6 of others, filtered on the server (BR-29); the Leader's own row is complete. Another member gets 403; anyone outside the Group or its Project 404.
 
-`GET /groups/:groupId/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` → `{ from, to, days: [{ date: "2026-12-08", commits, tasksDone, reviews }] }`, one entry per day of the range, days in Asia/Ho_Chi_Minh, no times (NFR-13). Merge commits do not count (BR-26). The range defaults to the Project start up to today (or the Project end); `from` after `to` or more than 400 days → 400. Access: Instructors and active members of the Group; others 404.
+`GET /groups/:groupId/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` → `{ from, to, days: [{ date: "2026-12-08", commits, tasksDone, reviews }] }`, one entry per day of the range, days in Asia/Ho_Chi_Minh, no times (NFR-13). Merge commits do not count (BR-26). The range defaults to the Project start up to today (or the Project end); before the Project starts the default gives `days: []`. An explicit `from` after `to`, or more than 400 days → 400. Access: Instructors and active members of the Group; others 404.
 
 `GET /me/reports` → `{ reports: [{ projectId, projectName, groupId, groupName, memberId, isLeader }] }`: the Student's active Group memberships, so the Student page knows which member report to open (US-36) and the Leader which Group report (US-37).
 
