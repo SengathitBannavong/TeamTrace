@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Toaster } from '@/components/ui/sonner';
 import { groupingErrorMessage, moveTargets } from '@/lib/grouping';
 
 type MoveTarget = { userId: string; name: string; fromGroupId: string };
@@ -106,6 +107,7 @@ export function InstructorGroupingPage() {
 
   return (
     <div className="space-y-6">
+      <Toaster />
       <header>
         <h1 className="text-xl font-semibold">Phân nhóm</h1>
         <p className="mt-1 text-sm text-muted-foreground">
