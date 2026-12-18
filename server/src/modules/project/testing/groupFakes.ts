@@ -11,6 +11,7 @@ import {
   type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
+  type ReportRoster,
   type GroupingLockResult,
   type StudentAssignmentResult,
   type LeaveGroupResult,
@@ -172,6 +173,33 @@ export class InMemoryGroupRepository implements IGroupRepository {
             .map((m) => ({
               memberId: m.id ?? `member-${m.userId}`,
               userId: m.userId,
+              status: m.active ? ('ACTIVE' as const) : ('LEFT' as const),
+            })),
+        })),
+    };
+  }
+
+  async findReportRoster(projectId: string): Promise<ReportRoster | null> {
+    const project = this.projects.find((p) => p.id === projectId);
+    if (!project) return null;
+    return {
+      projectId,
+      projectName: projectId,
+      startDate: project.period?.startDate ?? new Date(0),
+      endDate: project.period?.endDate ?? new Date(0),
+      instructorUserIds: project.instructorIds ?? [],
+      groups: this.groups
+        .filter((g) => g.projectId === projectId)
+        .map((g) => ({
+          groupId: g.id,
+          name: g.name,
+          members: this.members
+            .filter((m) => m.groupId === g.id)
+            .map((m) => ({
+              memberId: m.id ?? `member-${m.userId}`,
+              userId: m.userId,
+              name: m.name ?? m.userId,
+              isLeader: m.isLeader,
               status: m.active ? ('ACTIVE' as const) : ('LEFT' as const),
             })),
         })),

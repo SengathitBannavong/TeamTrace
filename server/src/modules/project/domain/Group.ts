@@ -42,6 +42,26 @@ export type ProjectRoster = {
   }[];
 };
 
+// UC17: the names the report shows next to the stored results.
+export type ReportRoster = {
+  projectId: string;
+  projectName: string;
+  startDate: Date;
+  endDate: Date;
+  instructorUserIds: string[];
+  groups: {
+    groupId: string;
+    name: string;
+    members: {
+      memberId: string;
+      userId: string;
+      name: string;
+      isLeader: boolean;
+      status: 'ACTIVE' | 'LEFT';
+    }[];
+  }[];
+};
+
 // BR-06: the report shows when the Student joined this Group.
 export type MemberProfile = {
   memberId: string;

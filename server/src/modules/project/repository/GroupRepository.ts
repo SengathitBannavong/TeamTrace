@@ -12,6 +12,7 @@ import {
   type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
+  type ReportRoster,
   GroupLeaderTransferConflictError,
   type GroupingLockResult,
   type StudentAssignmentResult,
@@ -40,6 +41,7 @@ export interface IGroupRepository {
   listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   findRoster(projectId: string): Promise<ProjectRoster | null>;
+  findReportRoster(projectId: string): Promise<ReportRoster | null>;
   findMemberProfile(memberId: string): Promise<MemberProfile | null>;
   setFreeRider(memberId: string, value: boolean): Promise<void>;
   setGroupingLock(projectId: string, actorId: string, locked: boolean): Promise<GroupingLockResult>;
@@ -321,6 +323,52 @@ export class PrismaGroupRepository implements IGroupRepository {
           .map((m) => ({
             memberId: m.id,
             userId: m.user_id,
+            status: m.status as 'ACTIVE' | 'LEFT',
+          })),
+      })),
+    };
+  }
+
+  async findReportRoster(projectId: string): Promise<ReportRoster | null> {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        name: true,
+        start_date: true,
+        end_date: true,
+        project_instructor: { select: { user_id: true } },
+        student_group: { select: { id: true, name: true }, orderBy: { name: 'asc' } },
+      },
+    });
+    if (!project) return null;
+    const members = await this.prisma.group_member.findMany({
+      where: { student_group: { project_id: projectId } },
+      select: {
+        id: true,
+        group_id: true,
+        user_id: true,
+        is_leader: true,
+        status: true,
+        app_user: { select: { name: true } },
+      },
+      orderBy: { app_user: { name: 'asc' } },
+    });
+    return {
+      projectId,
+      projectName: project.name,
+      startDate: project.start_date,
+      endDate: project.end_date,
+      instructorUserIds: project.project_instructor.map((i) => i.user_id),
+      groups: project.student_group.map((g) => ({
+        groupId: g.id,
+        name: g.name,
+        members: members
+          .filter((m) => m.group_id === g.id)
+          .map((m) => ({
+            memberId: m.id,
+            userId: m.user_id,
+            name: m.app_user.name,
+            isLeader: m.is_leader,
             status: m.status as 'ACTIVE' | 'LEFT',
           })),
       })),

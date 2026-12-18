@@ -5,14 +5,28 @@ import { FlagRaisedEvent } from '../../../common/event/FlagRaisedEvent.js';
 import type { IAnomalyDetector } from '../../../subsystem/anomaly/IAnomalyDetector.js';
 import type { IGitDataQuery } from '../../git/service/GitDataQuery.js';
 import type { IPeerReviewQuery } from '../../peerreview/service/PeerReviewQuery.js';
-import type { IGroupService, ProjectRoster } from '../../project/service/GroupService.js';
+import type {
+  IGroupService,
+  ProjectRoster,
+  ReportRoster,
+} from '../../project/service/GroupService.js';
 import type { IProjectService } from '../../project/service/ProjectService.js';
 import type { ITaskQuery } from '../../task/service/TaskQuery.js';
 import type { AnalysisRun, AnalysisTrigger } from '../domain/AnalysisRun.js';
 import type { MemberReport } from '../domain/MemberReport.js';
+import type {
+  GroupActivity,
+  GroupReport,
+  MyReport,
+  ProjectReport,
+  ProjectResults,
+  ReportFlag,
+  ReportGroup,
+} from '../domain/Report.js';
 import { runAnalysis } from '../engine/analysisEngine.js';
 import type { IAnalysisRepository } from '../repository/AnalysisRepository.js';
 import { buildGroupActivity } from './analysisInput.js';
+import { countActivityPerDay, dayInVietnam } from './reportActivity.js';
 
 export interface IContributionAnalysisService {
   runAnalysis(
@@ -22,9 +36,19 @@ export interface IContributionAnalysisService {
   ): Promise<AnalysisRun>;
   getRun(runId: string, viewerId: string): Promise<AnalysisRun>;
   getMemberReport(groupId: string, memberId: string, viewerId: string): Promise<MemberReport>;
+  getReport(projectId: string, viewerId: string): Promise<ProjectReport>;
+  getGroupReport(groupId: string, viewerId: string): Promise<GroupReport>;
+  getActivity(
+    groupId: string,
+    viewerId: string,
+    range: { from?: string; to?: string },
+  ): Promise<GroupActivity>;
+  listMyReports(userId: string): Promise<MyReport[]>;
 }
 
 export const REPORT_NOTICE = 'A flag is a request for review, not a conclusion';
+export const NO_ANALYSIS_YET = 'No analysis has succeeded for this Project yet';
+const MAX_ACTIVITY_DAYS = 400;
 
 export interface IAnalysisEventPublisher {
   publishAsync(event: DomainEvent): Promise<void>;
@@ -33,7 +57,10 @@ export interface IAnalysisEventPublisher {
 export class ContributionAnalysisService implements IContributionAnalysisService {
   constructor(
     private readonly runs: IAnalysisRepository,
-    private readonly groups: Pick<IGroupService, 'getRoster' | 'getMemberProfile'>,
+    private readonly groups: Pick<
+      IGroupService,
+      'getRoster' | 'getMemberProfile' | 'getReportRoster' | 'getGroupAccess' | 'listMyGroups'
+    >,
     private readonly projects: Pick<IProjectService, 'getConfig'>,
     private readonly tasks: ITaskQuery,
     private readonly git: Pick<IGitDataQuery, 'getCommits' | 'getReviews' | 'getMemberActivity'>,
@@ -108,6 +135,158 @@ export class ContributionAnalysisService implements IContributionAnalysisService
       flags,
       peerReviews,
       sources: { tasks, ...git },
+    };
+  }
+
+  // NFR-01: every report reads the stored results of the latest SUCCEEDED run, never GitHub or the model.
+  async getReport(projectId: string, viewerId: string): Promise<ProjectReport> {
+    const roster = await this.groups.getReportRoster(projectId);
+    if (!roster) throw new AppError('NOT_FOUND', 'Project not found');
+    if (!roster.instructorUserIds.includes(viewerId)) {
+      const related = roster.groups.some((g) => g.members.some((m) => m.userId === viewerId));
+      if (!related) throw new AppError('NOT_FOUND', 'Project not found');
+      throw new AppError('FORBIDDEN', 'Only a Project Instructor may view the Project report');
+    }
+    const [config, results, flags] = await this.loadResults(projectId);
+    return {
+      ...this.header(results, config.flagThresholdK),
+      groups: roster.groups.map((g) => this.reportGroup(g, results, flags)),
+    };
+  }
+
+  async getGroupReport(groupId: string, viewerId: string): Promise<GroupReport> {
+    const access = await this.groups.getGroupAccess(groupId, viewerId);
+    const roster = access && (await this.groups.getReportRoster(access.projectId));
+    const group = roster?.groups.find((g) => g.groupId === groupId);
+    if (!access || !roster || !group) throw new AppError('NOT_FOUND', 'Group not found');
+    if (access.role === 'MEMBER') {
+      throw new AppError(
+        'FORBIDDEN',
+        'Only an Instructor or the Group Leader may view this report',
+      );
+    }
+    const [config, results, flags] = await this.loadResults(roster.projectId);
+    const report = this.reportGroup(group, results, flags);
+    if (access.role === 'LEADER') {
+      // BR-29, NFR-12: the Leader sees only the objective Indicators I1–I5 of the others.
+      report.members = report.members.map((m) => {
+        if (group.members.some((g) => g.memberId === m.memberId && g.userId === viewerId)) return m;
+        const objective = Object.fromEntries(
+          Object.entries(m.indicators).filter(([code]) => code !== 'I6'),
+        );
+        return { ...m, indicators: objective, contributionScore: null, flag: null };
+      });
+    }
+    return {
+      ...this.header(results, config.flagThresholdK),
+      ...report,
+      projectId: roster.projectId,
+      projectName: roster.projectName,
+    };
+  }
+
+  async getActivity(
+    groupId: string,
+    viewerId: string,
+    range: { from?: string; to?: string },
+  ): Promise<GroupActivity> {
+    const access = await this.groups.getGroupAccess(groupId, viewerId);
+    const period = access && (await this.groups.getReportRoster(access.projectId));
+    if (!access || !period) throw new AppError('NOT_FOUND', 'Group not found');
+    const today = dayInVietnam(this.now());
+    const end = dayInVietnam(period.endDate);
+    const from = range.from ?? dayInVietnam(period.startDate);
+    const to = range.to ?? (today < end ? today : end);
+    const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+    if (days < 1 || days > MAX_ACTIVITY_DAYS) {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        `from must not be after to, and the range is at most ${MAX_ACTIVITY_DAYS} days`,
+      );
+    }
+    const [tasks, commits, reviews] = await Promise.all([
+      this.tasks.getTasksForAnalysis(access.projectId),
+      this.git.getCommits(access.projectId),
+      this.git.getReviews(access.projectId),
+    ]);
+    return {
+      from,
+      to,
+      days: countActivityPerDay({
+        from,
+        to,
+        // BR-26: merge commits are not work.
+        commitDays: commits.filter((c) => c.groupId === groupId && !c.isMerge).map((c) => c.day),
+        taskDoneDays: tasks
+          .filter((t) => t.groupId === groupId && t.status === 'DONE' && t.doneAt)
+          .map((t) => dayInVietnam(t.doneAt!)),
+        reviewDays: reviews.filter((r) => r.groupId === groupId).map((r) => r.day),
+      }),
+    };
+  }
+
+  async listMyReports(userId: string): Promise<MyReport[]> {
+    const groups = await this.groups.listMyGroups(userId);
+    const projectIds = [...new Set(groups.map((g) => g.projectId))];
+    const rosters = await Promise.all(projectIds.map((p) => this.groups.getReportRoster(p)));
+    return rosters.flatMap((roster) =>
+      (roster?.groups ?? []).flatMap((g) =>
+        g.members
+          .filter((m) => m.userId === userId && m.status === 'ACTIVE')
+          .map((m) => ({
+            projectId: roster!.projectId,
+            projectName: roster!.projectName,
+            groupId: g.groupId,
+            groupName: g.name,
+            memberId: m.memberId,
+            isLeader: m.isLeader,
+          })),
+      ),
+    );
+  }
+
+  private loadResults(projectId: string) {
+    return Promise.all([
+      this.projects.getConfig(projectId),
+      this.runs.findProjectResults(projectId),
+      this.runs.listCurrentFlags(projectId),
+    ]);
+  }
+
+  private header(results: ProjectResults | null, flagThresholdK: number) {
+    return {
+      analysisRun: results?.run ?? null,
+      notice: REPORT_NOTICE,
+      missingData: results ? [] : [NO_ANALYSIS_YET],
+      flagThresholdK,
+    };
+  }
+
+  // A member who left is out of the Fair Share (BR-24), so the report lists active members only.
+  private reportGroup(
+    group: ReportRoster['groups'][number],
+    results: ProjectResults | null,
+    flags: Map<string, ReportFlag>,
+  ): ReportGroup {
+    const stored = results?.groups.get(group.groupId);
+    return {
+      groupId: group.groupId,
+      name: group.name,
+      label: stored?.label ?? null,
+      excludedIndicators: stored?.excludedIndicators ?? [],
+      members: group.members
+        .filter((m) => m.status === 'ACTIVE')
+        .map((m) => {
+          const values = results?.members.get(m.memberId);
+          return {
+            memberId: m.memberId,
+            name: m.name,
+            isLeader: m.isLeader,
+            contributionScore: values?.contributionScore ?? null,
+            indicators: values?.indicators ?? {},
+            flag: flags.get(m.memberId) ?? null,
+          };
+        }),
     };
   }
 
