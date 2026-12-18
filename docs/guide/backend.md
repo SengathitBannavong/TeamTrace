@@ -20,12 +20,15 @@ Accounts, sessions and the profile.
 
 | Layer | Files |
 |---|---|
-| controller | [AuthController.ts](../../server/src/modules/identity/controller/AuthController.ts) register, login, logout, me · [UserController.ts](../../server/src/modules/identity/controller/UserController.ts) profile, password, admin role and lock · [schemas.ts](../../server/src/modules/identity/controller/schemas.ts) |
-| service | [AuthService.ts](../../server/src/modules/identity/service/AuthService.ts) `IAuthService` (also `verifyToken` for every router) · [UserService.ts](../../server/src/modules/identity/service/UserService.ts) `IUserService` · [TokenService.ts](../../server/src/modules/identity/service/TokenService.ts) JWT · [PasswordHasher.ts](../../server/src/modules/identity/service/PasswordHasher.ts) bcrypt |
-| repository | [UserRepository.ts](../../server/src/modules/identity/repository/UserRepository.ts) `app_user` |
+| controller | [AuthController.ts](../../server/src/modules/identity/controller/AuthController.ts) register, login, logout, me · [UserController.ts](../../server/src/modules/identity/controller/UserController.ts) profile, password, `GET /admin/users`, admin role and lock · [NotificationController.ts](../../server/src/modules/identity/controller/NotificationController.ts) · [schemas.ts](../../server/src/modules/identity/controller/schemas.ts) |
+| service | [AuthService.ts](../../server/src/modules/identity/service/AuthService.ts) `IAuthService` (also `verifyToken` for every router) · [UserService.ts](../../server/src/modules/identity/service/UserService.ts) `IUserService` · [TokenService.ts](../../server/src/modules/identity/service/TokenService.ts) JWT · [PasswordHasher.ts](../../server/src/modules/identity/service/PasswordHasher.ts) bcrypt · [NotificationService.ts](../../server/src/modules/identity/service/NotificationService.ts) `INotificationService` · [NotificationListener.ts](../../server/src/modules/identity/service/NotificationListener.ts) |
+| repository | [UserRepository.ts](../../server/src/modules/identity/repository/UserRepository.ts) `app_user` · [NotificationRepository.ts](../../server/src/modules/identity/repository/NotificationRepository.ts) |
 | domain | [User.ts](../../server/src/modules/identity/domain/User.ts) |
 
-Not built yet: notifications (`NotificationListener` subscribing to the domain events below).
+- `GET /admin/users` (`IUserService.listUsers`) lists accounts, filtered by `q` and `role`. An Admin cannot lock their own account, and a lock also stops sessions that are already open.
+- `NotificationService` lists the caller's notifications with the unread count (`GET /notifications`, `?unread=true`) and marks one read. It does not create them.
+- `NotificationListener` subscribes to the domain events in [Analysis and flags](./backend-analysis.md#domain-events) and writes one notification per recipient: type, Vietnamese message and a link into the web app.
+- The seed creates an Admin account (`admin@seed.teamtrace.test`), the only way to get one; see [Getting started](../../README.md).
 
 ## project (M2)
 
@@ -42,24 +45,14 @@ Projects, Join Codes, co-Instructors, Groups and join requests.
 
 `IGroupService` also covers leader hand-over (`transferLeader`, UC06), the grouping lock and moving Students (`setGroupingLock`, `assignStudent`, UC23) and leaving a Group (`leaveGroup`, UC26). `IProjectService.closeProject` and `deleteProject` close and delete a Project.
 
-Not built yet: Term, Course Code, Class Code and the automatic close 30 days after the end date (BR-33, [ADR 0007](../adr/0007-close-projects-30-days-after-end-date.md)).
+- A Project has a Term (`YYYYS`, S from 1 to 3, e.g. `20261`), a Course Code and a Class Code, set on create and changeable with `PATCH /projects/:projectId`, which also takes the end date.
+- Project responses carry `closesAt`: the end date plus 30 days (`closingDate` in `ProjectConfig.ts`). `GET /projects` lists active Projects first, then the archive, newest Term first.
+- [ProjectCloseScheduler.ts](../../server/src/infrastructure/scheduler/ProjectCloseScheduler.ts) calls `IProjectService.closeExpiredProjects` at startup and daily at 00:05 Asia/Ho_Chi_Minh. It closes active Projects whose end date is more than 30 days ago (BR-33, [ADR 0007](../adr/0007-close-projects-30-days-after-end-date.md)); running it twice changes nothing.
+- `GET /projects/:projectId/groups` (`IGroupService.listProjectGroups`) lists a Project's Groups with their members for the Project's Instructors and Students.
 
 ## task (M3)
 
-Tasks, the Kanban board and status changes.
-
-| Layer | Files |
-|---|---|
-| controller | [TaskController.ts](../../server/src/modules/task/controller/TaskController.ts) |
-| service | [TaskService.ts](../../server/src/modules/task/service/TaskService.ts) `ITaskService` · [TaskQuery.ts](../../server/src/modules/task/service/TaskQuery.ts) `ITaskQuery` for the analysis |
-| repository | [TaskRepository.ts](../../server/src/modules/task/repository/TaskRepository.ts) `task`, `task_status_log` |
-| domain | [Task.ts](../../server/src/modules/task/domain/Task.ts) · [TaskTransitions.ts](../../server/src/modules/task/domain/TaskTransitions.ts) state machine · [TaskRules.ts](../../server/src/modules/task/domain/TaskRules.ts) points, deadline · [TaskHistory.ts](../../server/src/modules/task/domain/TaskHistory.ts) · [TaskEvents.ts](../../server/src/modules/task/domain/TaskEvents.ts) |
-
-- Transitions follow the table in [05 Design §4](../../spec/05-design.md): only the assignee starts and submits; the Leader (or another member when the assignee is the Leader) confirms or returns (BR-10). Done is final (BR-11).
-- Each transition locks the row (`SELECT … FOR UPDATE`) and writes one `task_status_log` row in the same transaction, so a double click cannot apply it twice.
-- Edits are stored in `task_status_log` as rows whose status does not change, with the changed fields as JSON in `reason`. `ITaskQuery` filters them out for the analysis.
-
-Not built yet: comments (UC11), Complexity Points suggestion (UC28, through `subsystem/llm`).
+Tasks, the Kanban board, comments and the Complexity Points suggestion: see [Tasks and LLM](./backend-task.md).
 
 ## git (M4)
 
@@ -72,9 +65,9 @@ Linking a Group's repository and each Student's GitHub account, and syncing acti
 | repository | [RepositoryLinkRepository.ts](../../server/src/modules/git/repository/RepositoryLinkRepository.ts) · [GitSyncRepository.ts](../../server/src/modules/git/repository/GitSyncRepository.ts) · [GitAccountRepository.ts](../../server/src/modules/git/repository/GitAccountRepository.ts) · [GitDataRepository.ts](../../server/src/modules/git/repository/GitDataRepository.ts) |
 | domain | [RepositoryLink.ts](../../server/src/modules/git/domain/RepositoryLink.ts) · [SyncRun.ts](../../server/src/modules/git/domain/SyncRun.ts) · [SyncTarget.ts](../../server/src/modules/git/domain/SyncTarget.ts) · [LinkedGithubAccount.ts](../../server/src/modules/git/domain/LinkedGithubAccount.ts) · [GitSnapshots.ts](../../server/src/modules/git/domain/GitSnapshots.ts) · events |
 
-GitHub is reached only through [subsystem/github](../../server/src/subsystem/github/). The sync is started by [SyncScheduler.ts](../../server/src/infrastructure/scheduler/SyncScheduler.ts) or `POST /groups/:groupId/repository/sync`. Without GitHub credentials in `.env` the module still starts and the GitHub-backed endpoints answer 503.
+GitHub is reached only through [subsystem/github](../../server/src/subsystem/github/). The sync is started by [SyncScheduler.ts](../../server/src/infrastructure/scheduler/SyncScheduler.ts) or `POST /groups/:groupId/repository/sync`. Without `GITHUB_APP_ID` and the key path in `.env` the module still starts, the scheduler is not started (the log says `GitHub sync disabled`) and the GitHub-backed endpoints answer 503. A server restart first recovers sync runs that were left running (`startSyncSchedulerAfterRecovery`).
 
-Not built yet: unattributed commit claims (UC12).
+Not built: unattributed commit claims (UC12).
 
 ## peerreview (M5)
 
@@ -90,24 +83,14 @@ Peer Review rounds and the ratings Students give each other.
 - The Instructor opens, extends and closes a round for a Project (`openRound`, `extendRound`, `closeRound`) and follows `getProgress`.
 - A Student saves a draft with `saveDraft`, then `submit` once every other member is rated. Both are refused after the round closes or when the Project is closed.
 
+## feedback
+
+Instructor feedback to a Group. The Instructor lists recipients (`GET /projects/:projectId/feedback/recipients`), sends feedback (`POST /groups/:groupId/feedback`) and reads what was sent (`GET /groups/:groupId/feedback`); a Student reads their own with `GET /me/feedback`. [FeedbackService.ts](../../server/src/modules/feedback/service/FeedbackService.ts) publishes `InstructorFeedbackSentEvent`, which becomes a notification.
+
 ## analysis (M6)
 
-Only the pure engine exists so far, in [modules/analysis/engine](../../server/src/modules/analysis/engine/): [indicators.ts](../../server/src/modules/analysis/engine/indicators.ts) (I1–I6 as multiples of Fair Share, BR-15) and [contributionScore.ts](../../server/src/modules/analysis/engine/contributionScore.ts) (weighted score with dropped Indicators, BR-16). It has no database, HTTP or event bus access, so it is tested directly. The rules for it are in [08 AI feature](../../spec/08-ai-feature.md).
-
-Not built yet: `ContributionAnalysisService`, flags and their review, reports, the anomaly subsystem, the worker thread.
-
-## Domain events
-
-| Event | Published by | Meant for |
-|---|---|---|
-| `TaskAssignedEvent`, `TaskReassignedEvent` | `TaskService` create / update | Notify the assignee (and the previous one) |
-| `TaskSubmittedEvent` | `TaskService.submitForReview` | Notify the confirmer |
-| `TaskReturnedEvent` | `TaskService.returnTask` | Notify the assignee |
-| `GitSyncCompletedEvent` | `GitSyncService` | Start the analysis |
-| `RepoAccessLostEvent` | `GitSyncService` | Notify the Group Leader |
-
-No listener subscribes yet; see [05 Design §5](../../spec/05-design.md).
+Analysis runs, reports and flag review have their own page: [Analysis and flags](./backend-analysis.md).
 
 ## Seed data
 
-[modules/seed](../../server/src/modules/seed/) generates two Projects with Groups, Tasks, Git activity and planted free-riders from a fixed random seed, so IDs are the same after every reseed. How to run it and the sign-in accounts: [Getting started](../../README.md).
+[modules/seed](../../server/src/modules/seed/) generates two Projects with Groups, Tasks, Git activity and planted free-riders from a fixed random seed, so IDs are the same after every reseed, plus an Admin, an Instructor and the Students as accounts. How to run it and the sign-in accounts: [Getting started](../../README.md).

@@ -6,7 +6,7 @@ Course project — IT4490 Software Design and Construction, term 20261, Topic 01
 
 ## Status
 
-Design is complete (requirements, analysis, design, database, API). Implementation runs in Sprint 2–4. Progress: [project board](https://github.com/users/SengathitBannavong/projects) · [milestones](https://github.com/SengathitBannavong/TeamTrace/milestones).
+Design is complete (requirements, analysis, design, database, API). Sprints 1–3 built accounts, Projects and Groups, Tasks, GitHub sync, Peer Review, contribution analysis and reports, flag review, notifications, the LLM points suggestion and the Admin page. Developer guide: `docs/`. Progress: [project board](https://github.com/users/SengathitBannavong/projects) · [milestones](https://github.com/SengathitBannavong/TeamTrace/milestones).
 
 ## Repository layout
 
@@ -14,15 +14,15 @@ Design is complete (requirements, analysis, design, database, API). Implementati
 AGENTS.md          context and rules for contributors and AI agents — read first
 CONTRIBUTING.md    branches, commits, pull requests, reviews
 spec/              requirements and design: the source of truth for what to build
-docs/adr/          architecture decisions and why they were made
-db/                PostgreSQL schema (DDL) and its constraint check
+docs/               developer guide (VitePress) and architecture decisions in docs/adr/
+db/                PostgreSQL schema (DDL), its constraint check and migrations/
 server/            backend: Express + TypeScript (layout in spec/04-architecture.md)
 web/               frontend: React + Vite
 ```
 
 ## Tech stack
 
-React + Vite + shadcn/ui · Express + TypeScript · PostgreSQL (Neon) + Prisma · JWT · GitHub App via Octokit (read-only) · node-cron + worker_threads · `isolation-forest` (npm) · Vitest + Supertest. Rationale: `docs/adr/`.
+React + Vite + shadcn/ui · Express + TypeScript · PostgreSQL (Neon) + Prisma · JWT · GitHub App via Octokit (read-only) · node-cron (analysis in `worker_threads` is planned, ADR 0005) · `isolation-forest` (npm) · Vitest + Supertest. Rationale: `docs/adr/`.
 
 ## Getting started
 
@@ -36,7 +36,25 @@ npm run dev:server   # http://localhost:3000/api/v1/health
 npm run dev:web      # http://localhost:5173
 ```
 
-Then read `AGENTS.md` (all commands, rules) and pick an issue assigned to you on the project board (`CONTRIBUTING.md`).
+`docker compose up -d` applies `db/ddl.sql` only on the first start, with an empty volume. Fill the database with the sample data below to have accounts to sign in with.
+
+### Optional: GitHub
+
+Leave `GITHUB_APP_ID` empty to run without a GitHub App. The server still starts, logs `GitHub sync disabled`, runs no scheduled sync, and the endpoints that call GitHub answer 503. The data from `npm run seed` does not need GitHub. To enable the sync, set `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY_PATH` (and `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` to let Students link their account) as in `.env.example`.
+
+### Optional: Complexity Points suggestion (LLM)
+
+The suggestion in the Task form (UC28) is off unless `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` are all set; any OpenAI-compatible Chat Completions provider works. `LLM_TIMEOUT_MS` (default 10000) limits each call. Leave them empty and the form works without a suggestion. See `.env.example`.
+
+### Updating an existing local database
+
+Pull a change that touches `db/ddl.sql` and the simplest way is `docker compose down -v`, which deletes the data. To keep it, run the scripts in `db/migrations/` that you have not applied yet, in file name order. Each can be run again safely.
+
+```bash
+docker compose exec -T db psql -U postgres -d teamtrace < db/migrations/20261218_project_term.sql
+```
+
+Use the `POSTGRES_USER` and `POSTGRES_DB` from your `.env` if they differ. Then read `AGENTS.md` (all commands, rules) and pick an issue assigned to you on the project board (`CONTRIBUTING.md`).
 
 ## UI components
 

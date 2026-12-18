@@ -11,28 +11,81 @@ React 19 + Vite + Tailwind 4 + shadcn/ui, in [web/src](../../web/src/). UI text 
 | Path | What it holds |
 |---|---|
 | [main.tsx](../../web/src/main.tsx) | All routes. Routes inside `RequireAuth roles={[…]}` are limited to that role |
-| [api/](../../web/src/api/) | One file per backend area (`auth`, `users`, `projects`, `git`, `task`, `peerReview`). Every call goes through [api/client.ts](../../web/src/api/client.ts); `fetch` anywhere else fails lint |
+| [api/](../../web/src/api/) | One file per backend area (see below). Every call goes through [api/client.ts](../../web/src/api/client.ts); `fetch` anywhere else fails lint |
 | [auth/](../../web/src/auth/) | `AuthContext` (current user from `GET /auth/me`), `RequireAuth`, role → home page |
 | [pages/](../../web/src/pages/) | One folder per area: `student/`, `instructor/`, `admin/`, `group/`, `task/`, `dev/` |
 | [components/](../../web/src/components/) | Shared TeamTrace components and the app shell |
 | [components/ui/](../../web/src/components/ui/) | shadcn/ui primitives. Add more with `npx shadcn@latest add <name>` in `web/` |
-| [lib/](../../web/src/lib/) | Pure helpers with unit tests: `date`, `task`, `flag`, `indicator` |
+| [lib/](../../web/src/lib/) | Pure helpers with unit tests: `date`, `task`, `flag`, `indicator`, `report`, `project`, `peerReview`… |
+
+## API clients
+
+| File | Backend area |
+|---|---|
+| [auth.ts](../../web/src/api/auth.ts), [users.ts](../../web/src/api/users.ts) | Sign-in, profile, password |
+| [admin.ts](../../web/src/api/admin.ts) | `GET /admin/users`, role and lock |
+| [projects.ts](../../web/src/api/projects.ts) | Projects: list, create, update, join, close, delete, grouping lock, assign Student, leave Group |
+| [groups.ts](../../web/src/api/groups.ts) | `GET /projects/:projectId/groups`, create Group, join requests |
+| [git.ts](../../web/src/api/git.ts) | Repository link and sync; `githubAccountApi` for the GitHub account link |
+| [task.ts](../../web/src/api/task.ts) | Tasks, status changes, comments, `suggestPoints` |
+| [peerReview.ts](../../web/src/api/peerReview.ts) | Rounds, progress, my submission |
+| [feedback.ts](../../web/src/api/feedback.ts) | Instructor feedback |
+| [report.ts](../../web/src/api/report.ts) | Analysis runs, Project, Group and member reports, activity, `/me/reports` |
+| [flags.ts](../../web/src/api/flags.ts) | Flag list, detail, decisions, explanations, `/me/flags` |
+| [notifications.ts](../../web/src/api/notifications.ts) | List with unread count, mark read |
+
+In development, `admin.ts` and `groups.ts` fall back to mock data (`MockBanner` says so) when the server answers its catch-all "Route not found" ([missingApi.ts](../../web/src/api/missingApi.ts)). A production build never does.
 
 ## Routes
 
-| Route | Page | Who |
-|---|---|---|
-| `/login` | [LoginPage.tsx](../../web/src/pages/LoginPage.tsx) | Everyone |
-| `/` | redirects to the role's home | Signed in |
-| `/profile` | [ProfilePage.tsx](../../web/src/pages/ProfilePage.tsx) | Signed in |
-| `/student` | [StudentHomePage.tsx](../../web/src/pages/student/StudentHomePage.tsx): join a Project with a Join Code, my Projects | Student |
-| `/instructor` | [InstructorHomePage.tsx](../../web/src/pages/instructor/InstructorHomePage.tsx): my Projects, close and delete a Project | Instructor |
-| `/admin` | [AdminHomePage.tsx](../../web/src/pages/admin/AdminHomePage.tsx) (placeholder) | Admin |
-| `/groups/:groupId/repository` | [GroupRepositoryPage.tsx](../../web/src/pages/group/GroupRepositoryPage.tsx) | Group members, Instructors (server decides) |
-| `/groups/:groupId/tasks` | [TaskBoardPage.tsx](../../web/src/pages/task/TaskBoardPage.tsx): Kanban, create, edit, delete, status buttons | Group members, Instructors (server decides) |
-| `/dev/ui` | [UiKitPage.tsx](../../web/src/pages/dev/UiKitPage.tsx): every shared component | Development only |
+Everyone signed in:
 
-The Group pages sit outside the role guards on purpose: Instructors and Students both open them, and the server answers 403 / 404 for anyone else. Several sidebar links in [AppLayout.tsx](../../web/src/components/AppLayout.tsx) point at pages that are not built yet. Peer Review has an API client ([api/peerReview.ts](../../web/src/api/peerReview.ts)) but no page yet.
+| Route | Page | Shows |
+|---|---|---|
+| `/login` | [LoginPage.tsx](../../web/src/pages/LoginPage.tsx) | Sign-in (no session needed) |
+| `/` | `RoleHomeRedirect` | Redirects to the role's home |
+| `/notifications` | [NotificationsPage.tsx](../../web/src/pages/NotificationsPage.tsx) | Notifications, mark as read |
+| `/profile` | [ProfilePage.tsx](../../web/src/pages/ProfilePage.tsx) | Profile, password, GitHub account link |
+| `/groups/:groupId/repository` | [GroupRepositoryPage.tsx](../../web/src/pages/group/GroupRepositoryPage.tsx) | Link or unlink the repository, sync now, sync status |
+| `/groups/:groupId/tasks` | [TaskBoardPage.tsx](../../web/src/pages/task/TaskBoardPage.tsx) | Kanban, task form with points suggestion, detail, comments, return with reason |
+| `/dev/ui` | [UiKitPage.tsx](../../web/src/pages/dev/UiKitPage.tsx) | Every shared component; development builds only |
+| `*` | [NotFoundPage.tsx](../../web/src/pages/NotFoundPage.tsx) | Not found, with a link home |
+
+The Group pages sit outside the role guards on purpose: Instructors and Students both open them, and the server answers 403 / 404 for anyone else.
+
+Student (`RequireAuth roles={['STUDENT']}`):
+
+| Route | Page | Shows |
+|---|---|---|
+| `/student` | [StudentHomePage.tsx](../../web/src/pages/student/StudentHomePage.tsx) | Join a Project with a Join Code, my Projects |
+| `/student/groups` | [StudentGroupsPage.tsx](../../web/src/pages/student/StudentGroupsPage.tsx) | My Projects and Groups |
+| `/student/projects/:projectId/groups` | [ProjectGroupsPage.tsx](../../web/src/pages/group/ProjectGroupsPage.tsx) | Groups of a Project, join requests, create a Group |
+| `/student/feedback` | [StudentFeedbackPage.tsx](../../web/src/pages/student/StudentFeedbackPage.tsx) | Feedback from Instructors |
+| `/student/peer-review` | [StudentPeerReviewPage.tsx](../../web/src/pages/student/StudentPeerReviewPage.tsx) | Open rounds, draft and submit ratings |
+| `/student/indicators` | [StudentIndicatorsPage.tsx](../../web/src/pages/student/StudentIndicatorsPage.tsx) | My Indicators, score and flags |
+| `/student/groups/:groupId/indicators` | [LeaderGroupIndicatorsPage.tsx](../../web/src/pages/student/LeaderGroupIndicatorsPage.tsx) | Group Leader: objective Indicators of the Group |
+| `/student/flags` | [StudentFlagsPage.tsx](../../web/src/pages/student/StudentFlagsPage.tsx) | My flags |
+| `/student/flags/:flagId` | [StudentFlagPage.tsx](../../web/src/pages/student/StudentFlagPage.tsx) | A flag, the Instructor's request, my explanations, send an explanation |
+
+Instructor (`RequireAuth roles={['INSTRUCTOR']}`):
+
+| Route | Page | Shows |
+|---|---|---|
+| `/instructor` | [InstructorHomePage.tsx](../../web/src/pages/instructor/InstructorHomePage.tsx) | My Projects (create, edit, close, delete) |
+| `/instructor/projects/:projectId` | [InstructorProjectPage.tsx](../../web/src/pages/instructor/InstructorProjectPage.tsx) | Project report, run an analysis |
+| `/instructor/projects/:projectId/groups/:groupId` | [InstructorGroupPage.tsx](../../web/src/pages/instructor/InstructorGroupPage.tsx) | Indicator comparison and activity per day |
+| `/instructor/projects/:projectId/groups/:groupId/members/:memberId` | [InstructorStudentPage.tsx](../../web/src/pages/instructor/InstructorStudentPage.tsx) | Score, Indicators, flag and received Peer Review |
+| `/instructor/projects/:projectId/flags` | [InstructorFlagsPage.tsx](../../web/src/pages/instructor/InstructorFlagsPage.tsx) | Flags of the Project |
+| `/instructor/projects/:projectId/flags/:flagId` | [InstructorFlagPage.tsx](../../web/src/pages/instructor/InstructorFlagPage.tsx) | Review: confirm, reject, reopen, request an explanation; history |
+| `/instructor/feedback` | [InstructorFeedbackPage.tsx](../../web/src/pages/instructor/InstructorFeedbackPage.tsx) | Send feedback to a Group, sent feedback |
+| `/instructor/grouping` | [InstructorGroupingPage.tsx](../../web/src/pages/instructor/InstructorGroupingPage.tsx) | Grouping lock, move Students |
+| `/instructor/peer-review` | [InstructorPeerReviewPage.tsx](../../web/src/pages/instructor/InstructorPeerReviewPage.tsx) | Open, extend and close rounds, progress |
+
+Admin (`RequireAuth roles={['ADMIN']}`): `/admin`, [AdminHomePage.tsx](../../web/src/pages/admin/AdminHomePage.tsx), searches accounts and changes role or lock.
+
+## Sidebar menu
+
+[AppLayout.tsx](../../web/src/components/AppLayout.tsx) builds the sidebar from one `NAV` table per role. Rule from #151: it lists only screens that exist, and whoever builds a new screen adds its entry in the same pull request. Routes that need an id (flags, member reports) are reached from a page, not from the menu. The sidebar also holds the notification link with the unread count (refreshed on each route change, no polling), the profile link and sign-out. An unknown path shows the not-found page.
 
 ## Shared components
 
