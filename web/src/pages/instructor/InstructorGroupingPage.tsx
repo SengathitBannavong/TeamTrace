@@ -1,0 +1,249 @@
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { feedbackApi, type FeedbackRecipientGroup } from '@/api/feedback';
+import { projectApi, type StudentProject } from '@/api/projects';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { EmptyState } from '@/components/EmptyState';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Toaster } from '@/components/ui/sonner';
+import { groupingErrorMessage, moveTargets } from '@/lib/grouping';
+
+type MoveTarget = { userId: string; name: string; fromGroupId: string };
+
+export function InstructorGroupingPage() {
+  const [projects, setProjects] = useState<StudentProject[]>([]);
+  const [projectId, setProjectId] = useState('');
+  const [groups, setGroups] = useState<FeedbackRecipientGroup[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [confirmLock, setConfirmLock] = useState(false);
+  const [moving, setMoving] = useState<MoveTarget | null>(null);
+  const [targetGroupId, setTargetGroupId] = useState('');
+
+  const project = projects.find((p) => p.id === projectId);
+
+  useEffect(() => {
+    let active = true;
+    void projectApi
+      .listMine()
+      .then(({ projects: listed }) => {
+        if (!active) return;
+        setProjects(listed);
+        setProjectId(listed[0]?.id ?? '');
+      })
+      .catch((err: unknown) => toast.error(groupingErrorMessage(err, 'Không thể tải Project.')))
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!projectId) return;
+    void feedbackApi
+      .listRecipients(projectId)
+      .then(({ groups: listed }) => {
+        if (active) setGroups(listed);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setGroups([]);
+        toast.error(groupingErrorMessage(err, 'Không thể tải danh sách Group.'));
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId, reloadKey]);
+
+  async function toggleLock() {
+    if (!project) return;
+    setBusy(true);
+    try {
+      const { groupingLocked } = await projectApi.setGroupingLock(
+        project.id,
+        !project.groupingLocked,
+      );
+      setProjects((prev) => prev.map((p) => (p.id === project.id ? { ...p, groupingLocked } : p)));
+      toast.success(groupingLocked ? 'Đã khoá phân nhóm.' : 'Đã mở khoá phân nhóm.');
+    } catch (err) {
+      toast.error(groupingErrorMessage(err, 'Không thể đổi trạng thái khoá phân nhóm.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function moveStudent() {
+    if (!moving || !targetGroupId || !project) return;
+    setBusy(true);
+    try {
+      await projectApi.assignStudent(project.id, moving.userId, targetGroupId);
+      toast.success(`Đã chuyển ${moving.name} sang Group mới.`);
+      setMoving(null);
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      toast.error(groupingErrorMessage(err, 'Không thể chuyển Student.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openMove(student: { id: string; name: string }, fromGroupId: string) {
+    const first = moveTargets(groups, fromGroupId)[0];
+    setTargetGroupId(first?.id ?? '');
+    setMoving({ userId: student.id, name: student.name, fromGroupId });
+  }
+
+  return (
+    <div className="space-y-6">
+      <Toaster />
+      <header>
+        <h1 className="text-xl font-semibold">Phân nhóm</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Khoá phân nhóm và chuyển Student giữa các Group, kể cả khi đã khoá hoặc Group đầy.
+        </p>
+      </header>
+
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Đang tải Project…</p>
+      ) : projects.length === 0 ? (
+        <EmptyState title="Bạn chưa có Project nào." />
+      ) : (
+        <>
+          <div className="space-y-4 rounded-lg border p-4">
+            <label className="block space-y-1 text-sm">
+              <span>Project</span>
+              <select
+                className="w-full rounded-md border bg-background px-3 py-2"
+                value={projectId}
+                onChange={(event) => setProjectId(event.target.value)}
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {project && (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm">
+                  Phân nhóm: <strong>{project.groupingLocked ? 'Đã khoá' : 'Đang mở'}</strong>
+                  <span className="block text-muted-foreground">
+                    {project.groupingLocked
+                      ? 'Student không thể tự tạo, vào hoặc rời Group.'
+                      : 'Student có thể tự tạo, vào hoặc rời Group.'}
+                  </span>
+                </p>
+                <Button
+                  variant={project.groupingLocked ? 'outline' : 'primary'}
+                  disabled={busy}
+                  onClick={() => setConfirmLock(true)}
+                >
+                  {project.groupingLocked ? 'Mở khoá phân nhóm' : 'Khoá phân nhóm'}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {groups.length === 0 ? (
+            <EmptyState
+              title="Project chưa có Group nào."
+              description="Student chưa vào Group không hiển thị ở đây."
+            />
+          ) : (
+            <div className="space-y-4">
+              {groups.map((group) => (
+                <section key={group.id} className="rounded-lg border p-4">
+                  <h2 className="font-semibold">
+                    {group.name}{' '}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      ({group.students.length} Student)
+                    </span>
+                  </h2>
+                  {group.students.length === 0 ? (
+                    <p className="mt-2 text-sm text-muted-foreground">Group chưa có Student.</p>
+                  ) : (
+                    <ul className="mt-2 divide-y">
+                      {group.students.map((student) => (
+                        <li
+                          key={student.id}
+                          className="flex items-center justify-between gap-3 py-2 text-sm"
+                        >
+                          <span className="min-w-0 truncate">{student.name}</span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy || groups.length < 2}
+                            onClick={() => openMove(student, group.id)}
+                          >
+                            Chuyển nhóm
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      <ConfirmDialog
+        open={confirmLock}
+        onOpenChange={setConfirmLock}
+        title={project?.groupingLocked ? 'Mở khoá phân nhóm?' : 'Khoá phân nhóm?'}
+        description={
+          project?.groupingLocked
+            ? 'Student sẽ có thể tự tạo, vào và rời Group.'
+            : 'Student sẽ không thể tự tạo, vào hoặc rời Group. Instructor vẫn chuyển được Student.'
+        }
+        confirmLabel={project?.groupingLocked ? 'Mở khoá' : 'Khoá'}
+        onConfirm={() => void toggleLock()}
+      />
+
+      <Dialog open={moving !== null} onOpenChange={(open) => !open && setMoving(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Chuyển nhóm</DialogTitle>
+            <DialogDescription>Chọn Group đích cho {moving?.name}.</DialogDescription>
+          </DialogHeader>
+          <label className="block space-y-1 text-sm">
+            <span>Group đích</span>
+            <select
+              className="w-full rounded-md border bg-background px-3 py-2"
+              value={targetGroupId}
+              onChange={(event) => setTargetGroupId(event.target.value)}
+            >
+              {moveTargets(groups, moving?.fromGroupId ?? '').map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMoving(null)}>
+              Huỷ
+            </Button>
+            <Button disabled={busy || !targetGroupId} onClick={() => void moveStudent()}>
+              Chuyển
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

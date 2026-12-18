@@ -12,6 +12,10 @@ const passwordBody = z.object({
 });
 const roleBody = z.object({ role: z.enum(['STUDENT', 'INSTRUCTOR']) });
 const lockBody = z.object({ locked: z.boolean() });
+const listQuery = z.object({
+  q: z.string().trim().optional(),
+  role: z.enum(['STUDENT', 'INSTRUCTOR', 'ADMIN']).optional(),
+});
 const userIdParam = z.object({ userId: z.uuid() });
 
 export function userRouter(service: IUserService, auth: Pick<IAuthService, 'verifyToken'>): Router {
@@ -27,6 +31,11 @@ export function userRouter(service: IUserService, auth: Pick<IAuthService, 'veri
     const body = passwordBody.parse(req.body);
     await service.changePassword(sessionUser(res).id, body.currentPassword, body.newPassword);
     res.status(204).end();
+  });
+
+  router.get('/admin/users', signedIn, requireRole('ADMIN'), async (req, res) => {
+    const { q, role } = listQuery.parse(req.query);
+    res.json({ users: await service.listUsers({ q: q || undefined, role }) });
   });
 
   router.patch('/admin/users/:userId/role', signedIn, requireRole('ADMIN'), async (req, res) => {

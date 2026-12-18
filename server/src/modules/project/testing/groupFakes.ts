@@ -7,6 +7,7 @@ import {
   type GroupSummary,
   type GroupAccess,
   type GroupingState,
+  type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
   type GroupingLockResult,
@@ -128,6 +129,28 @@ export class InMemoryGroupRepository implements IGroupRepository {
         .map((m) => m.groupId),
     );
     return this.groups.filter((group) => groupIds.has(group.id)).map((group) => ({ ...group }));
+  }
+
+  async listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null> {
+    const project = this.projects.find((p) => p.id === projectId);
+    if (!project?.memberIds.includes(userId) && !project?.instructorIds?.includes(userId)) {
+      return null;
+    }
+    return this.groups
+      .filter((g) => g.projectId === projectId)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((g) => {
+        const members = this.members
+          .filter((m) => m.groupId === g.id && m.active)
+          .map((m) => ({ userId: m.userId, name: m.name ?? m.userId, isLeader: m.isLeader }))
+          .sort((a, b) => Number(b.isLeader) - Number(a.isLeader) || a.name.localeCompare(b.name));
+        return {
+          id: g.id,
+          name: g.name,
+          leaderId: members.find((m) => m.isLeader)?.userId ?? '',
+          members,
+        };
+      });
   }
 
   async setFreeRider(): Promise<void> {}

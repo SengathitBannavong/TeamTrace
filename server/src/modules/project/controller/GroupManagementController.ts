@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
+import { AppError } from '../../../common/http/errors.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IGroupService } from '../service/GroupService.js';
 import { groupIdParam, projectIdParam, transferLeaderBody } from './projectSchemas.js';
@@ -15,6 +16,13 @@ export function groupManagementRouter(
 ): Router {
   const router = Router();
   const signedIn = authenticate(auth);
+
+  router.get('/projects/:projectId/groups', signedIn, async (req, res) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    const groups = await service.listProjectGroups(projectId, sessionUser(res).id);
+    if (!groups) throw new AppError('NOT_FOUND', 'Project not found');
+    res.json({ groups });
+  });
 
   router.post('/projects/:projectId/groups', signedIn, requireRole('STUDENT'), async (req, res) => {
     const { projectId } = projectIdParam.parse(req.params);
