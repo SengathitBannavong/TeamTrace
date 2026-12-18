@@ -25,6 +25,8 @@ import { StudentHomePage } from './pages/student/StudentHomePage';
 import { StudentGroupsPage } from './pages/student/StudentGroupsPage';
 import { StudentPeerReviewPage } from './pages/student/StudentPeerReviewPage';
 import { StudentFeedbackPage } from './pages/student/StudentFeedbackPage';
+import { StudentFlagPage } from './pages/student/StudentFlagPage';
+import { StudentFlagsPage } from './pages/student/StudentFlagsPage';
 import { TaskBoardPage } from './pages/task/TaskBoardPage';
 import './index.css';
 
@@ -48,6 +50,8 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="student/projects/:projectId/groups" element={<ProjectGroupsPage />} />
                 <Route path="student/feedback" element={<StudentFeedbackPage />} />
                 <Route path="student/peer-review" element={<StudentPeerReviewPage />} />
+                <Route path="student/flags" element={<StudentFlagsPage />} />
+                <Route path="student/flags/:flagId" element={<StudentFlagPage />} />
               </Route>
               <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
                 <Route path="instructor" element={<InstructorHomePage />} />

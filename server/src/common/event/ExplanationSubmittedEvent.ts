@@ -5,6 +5,7 @@ export class ExplanationSubmittedEvent implements DomainEvent {
 
   constructor(
     readonly flagId: string,
+    readonly projectId: string,
     readonly studentName: string,
     readonly instructorUserIds: string[],
   ) {}

@@ -153,7 +153,11 @@ export function InstructorFlagPage() {
           {actions.length > 0 && (
             <section className="space-y-2 rounded-xl border bg-card p-4">
               <label htmlFor="reason" className="font-semibold">
-                {actions.includes('reopen') ? 'Lý do mở lại' : 'Lý do quyết định'}
+                {actions.includes('reopen')
+                  ? 'Lý do mở lại'
+                  : actions.includes('request-explanation')
+                    ? 'Lý do quyết định, hoặc nội dung yêu cầu giải trình gửi Student'
+                    : 'Lý do quyết định'}
               </label>
               <Textarea
                 id="reason"

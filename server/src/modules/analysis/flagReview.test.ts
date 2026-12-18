@@ -282,7 +282,11 @@ describe('flag review endpoints', () => {
     });
     expect(res.body.flag.status).toBe('AWAITING_EXPLANATION');
     expect(t.repository.events[0].reason).toBe('Please explain the missing commits');
-    expect(t.sent[0]).toMatchObject({ userIds: [aliceUser], type: 'EXPLANATION_REQUESTED' });
+    expect(t.sent[0]).toMatchObject({
+      userIds: [aliceUser],
+      type: 'EXPLANATION_REQUESTED',
+      link: `/student/flags/${flagId}`,
+    });
 
     const link = 'https://example.com/evidence';
     const sent = await post(t.server, `/flags/${flagId}/explanations`, aliceUser, {
@@ -291,7 +295,11 @@ describe('flag review endpoints', () => {
     });
     expect(sent.status).toBe(201);
     expect(sent.body.explanation).toMatchObject({ content: 'I was ill', evidenceLink: link });
-    expect(t.sent[1]).toMatchObject({ userIds: [instructorId], type: 'EXPLANATION_SUBMITTED' });
+    expect(t.sent[1]).toMatchObject({
+      userIds: [instructorId],
+      type: 'EXPLANATION_SUBMITTED',
+      link: `/instructor/projects/${projectId}/flags/${flagId}`,
+    });
     const detail = await get(t.server, `/flags/${flagId}`, instructorId);
     expect(detail.body.explanations).toHaveLength(1);
     expect(detail.body.events).toHaveLength(1);
@@ -319,6 +327,26 @@ describe('flag review endpoints', () => {
       evidenceLink: 'http://example.com',
     });
     expect(bad.status).toBe(400);
+  });
+
+  it('lets the Instructor decide without waiting, then refuses a late answer (US-39)', async () => {
+    await post(t.server, `/flags/${flagId}/request-explanation`, instructorId, {
+      content: 'Please explain the missing commits',
+      version: 0,
+    });
+    const rejected = await post(t.server, `/flags/${flagId}/reject`, instructorId, {
+      reason,
+      version: 1,
+    });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.flag.status).toBe('REJECTED');
+
+    const late = await post(t.server, `/flags/${flagId}/explanations`, aliceUser, {
+      content: 'Here is my side',
+    });
+    expect(late.status).toBe(409);
+    expect(late.body.error.code).toBe('INVALID_TRANSITION');
+    expect((await get(t.server, `/flags/${flagId}`, aliceUser)).body.explanations).toEqual([]);
   });
 
   it("lists only the Student's own flags", async () => {
