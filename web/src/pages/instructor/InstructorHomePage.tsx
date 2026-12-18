@@ -1,5 +1,6 @@
 import { useAuth } from '@/auth/AuthContext';
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -89,7 +90,10 @@ export function InstructorHomePage() {
                   {project.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã đóng'}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" asChild>
+                  <Link to={`/instructor/projects/${project.id}`}>Xem tổng quan</Link>
+                </Button>
                 {project.status === 'ACTIVE' && (
                   <Button variant="outline" onClick={() => void closeProject(project)}>
                     Đóng Project

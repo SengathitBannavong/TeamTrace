@@ -7,6 +7,8 @@ import { AppLayout } from './components/AppLayout';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
 import { InstructorFeedbackPage } from './pages/instructor/InstructorFeedbackPage';
+import { InstructorGroupPage } from './pages/instructor/InstructorGroupPage';
+import { InstructorProjectPage } from './pages/instructor/InstructorProjectPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { NotificationsPage } from './pages/NotificationsPage';
@@ -39,6 +41,11 @@ createRoot(document.getElementById('root')!).render(
               <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
                 <Route path="instructor" element={<InstructorHomePage />} />
                 <Route path="instructor/feedback" element={<InstructorFeedbackPage />} />
+                <Route path="instructor/projects/:projectId" element={<InstructorProjectPage />} />
+                <Route
+                  path="instructor/projects/:projectId/groups/:groupId"
+                  element={<InstructorGroupPage />}
+                />
               </Route>
               <Route element={<RequireAuth roles={['ADMIN']} />}>
                 <Route path="admin" element={<AdminHomePage />} />
