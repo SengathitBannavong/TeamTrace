@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
 import type { JoinRequest, ProjectGroup } from '@/api/groups';
-import { canLeave, explainGroupError, findMyGroup, isRouteMissing, pendingRequests } from './group';
+import { canLeave, explainGroupError, findMyGroup, pendingRequests } from './group';
 
 const group = (overrides: Partial<ProjectGroup> = {}): ProjectGroup => ({
   id: 'g1',
@@ -28,12 +28,6 @@ describe('group helpers', () => {
   it('finds the Group a user belongs to', () => {
     expect(findMyGroup([group()], 'u2')?.id).toBe('g1');
     expect(findMyGroup([group()], 'u9')).toBeUndefined();
-  });
-
-  it('tells a missing route from a missing resource', () => {
-    expect(isRouteMissing(new ApiError(404, 'NOT_FOUND', 'Route not found'))).toBe(true);
-    expect(isRouteMissing(new ApiError(404, 'NOT_FOUND', 'Project not found'))).toBe(false);
-    expect(isRouteMissing(new Error('x'))).toBe(false);
   });
 
   it('keeps only pending requests', () => {

@@ -6,22 +6,15 @@ import { projectApi, type StudentProject } from '@/api/projects';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
+import { MockBanner } from '@/components/MockBanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
-import {
-  canLeave,
-  explainGroupError,
-  findMyGroup,
-  isRouteMissing,
-  pendingRequests,
-  shortId,
-} from '@/lib/group';
+import { canLeave, explainGroupError, findMyGroup, pendingRequests, shortId } from '@/lib/group';
 
 type GroupsLoad =
   | { state: 'loading' }
-  | { state: 'ready'; groups: ProjectGroup[] }
-  | { state: 'unavailable' }
+  | { state: 'ready'; groups: ProjectGroup[]; isMock: boolean }
   | { state: 'error'; message: string };
 
 export function ProjectGroupsPage() {
@@ -42,16 +35,10 @@ export function ProjectGroupsPage() {
   const refresh = useCallback(
     () =>
       groupApi
-        .list(projectId)
-        .then(({ groups }) => setLoad({ state: 'ready', groups }))
-        .catch((err: unknown) =>
-          setLoad(
-            isRouteMissing(err)
-              ? { state: 'unavailable' }
-              : { state: 'error', message: explainGroupError(err) },
-          ),
-        ),
-    [projectId],
+        .list(projectId, userId, user?.name ?? '')
+        .then(({ data, isMock }) => setLoad({ state: 'ready', groups: data.groups, isMock }))
+        .catch((err: unknown) => setLoad({ state: 'error', message: explainGroupError(err) })),
+    [projectId, userId, user?.name],
   );
 
   useEffect(() => {
@@ -149,6 +136,7 @@ export function ProjectGroupsPage() {
   return (
     <div className="space-y-6">
       <Toaster />
+      {load.state === 'ready' && load.isMock && <MockBanner />}
       <header className="space-y-1">
         <Link to="/student/groups" className="text-sm text-primary hover:underline">
           ← Project &amp; Group
@@ -250,11 +238,6 @@ export function ProjectGroupsPage() {
         <h2 className="text-lg font-semibold">Các Group trong Project</h2>
         {load.state === 'loading' ? (
           <p className="text-sm">Đang tải…</p>
-        ) : load.state === 'unavailable' ? (
-          <EmptyState
-            title="Danh sách Group chưa khả dụng"
-            description="Máy chủ chưa hỗ trợ xem danh sách Group của Project. Bạn vẫn có thể tạo Group; danh sách sẽ hiện khi tính năng này sẵn sàng."
-          />
         ) : load.state === 'error' ? (
           <p role="alert" className="text-sm text-danger-fg">
             {load.message}

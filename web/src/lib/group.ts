@@ -5,11 +5,6 @@ export function findMyGroup(groups: ProjectGroup[], userId: string): ProjectGrou
   return groups.find((group) => group.members.some((member) => member.userId === userId));
 }
 
-// The server's catch-all 404 says "Route not found"; a real missing Project or Group has another message.
-export function isRouteMissing(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 404 && /route not found/i.test(err.message);
-}
-
 export function pendingRequests(items: JoinRequest[]): JoinRequest[] {
   return items.filter((item) => item.status === 'PENDING');
 }

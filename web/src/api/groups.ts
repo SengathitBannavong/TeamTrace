@@ -1,8 +1,9 @@
 import { api } from './client';
+import { mockProjectGroups } from './groups.mock';
+import { withMissingApiMock } from './missingApi';
 
 export type GroupMember = { userId: string; name: string; isLeader: boolean };
 
-// GET /projects/:projectId/groups is spec'd but not built on the server yet (spec/07-api.md UC06).
 export type ProjectGroup = {
   id: string;
   name: string;
@@ -25,7 +26,12 @@ export type JoinRequest = {
 };
 
 export const groupApi = {
-  list: (projectId: string) => api<{ groups: ProjectGroup[] }>(`/projects/${projectId}/groups`),
+  list: (projectId: string, userId: string, userName: string) =>
+    // MISS-API: using mock this time
+    withMissingApiMock(
+      () => api<{ groups: ProjectGroup[] }>(`/projects/${projectId}/groups`),
+      () => mockProjectGroups(projectId, userId, userName),
+    ),
   create: (projectId: string, name: string) =>
     api<{ group: CreatedGroup }>(`/projects/${projectId}/groups`, {
       method: 'POST',
