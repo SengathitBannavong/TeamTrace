@@ -72,6 +72,15 @@ function MyGroupIndicators({ membership, report }: Loaded) {
         )}
       </header>
 
+      {membership.isLeader && (
+        <Link
+          to={`/student/groups/${membership.groupId}/indicators`}
+          className="inline-block text-sm text-primary hover:underline"
+        >
+          Group Leader: xem Indicator Task và Git của cả Group
+        </Link>
+      )}
+
       <p className="font-mono text-lg">
         Contribution Score {scoreText(report)}
         <span className="ml-2 font-sans text-sm text-muted-foreground">(1.00 = Fair Share)</span>
