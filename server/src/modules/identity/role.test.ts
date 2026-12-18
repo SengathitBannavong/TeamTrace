@@ -187,3 +187,57 @@ describe('PATCH /api/v1/admin/users/:userId/role (UC03, FR03)', () => {
     expect(target.role).toBe('STUDENT');
   });
 });
+
+describe('GET /api/v1/admin/users (UC03)', () => {
+  const listUsers = (cookie: string, query = '') =>
+    request(app).get(`/api/v1/admin/users${query}`).set('Cookie', cookie);
+
+  it('lists users by name without password hashes', async () => {
+    seed('zoe@x.vn', 'STUDENT');
+    const lena = seed('lena@x.vn', 'INSTRUCTOR');
+    lena.locked = true;
+
+    const res = await listUsers(adminCookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.users.map((u: { name: string }) => u.name)).toEqual(['admin', 'lena', 'zoe']);
+    expect(res.body.users[1]).toEqual({
+      id: lena.id,
+      name: 'lena',
+      email: 'lena@x.vn',
+      role: 'INSTRUCTOR',
+      locked: true,
+    });
+    expect(JSON.stringify(res.body)).not.toContain('hashed');
+  });
+
+  it('filters by name or email, case-insensitive and trimmed', async () => {
+    seed('Mai@x.vn', 'STUDENT');
+    seed('bob@mail.vn', 'STUDENT');
+
+    const res = await listUsers(adminCookie, '?q=%20MAI%20');
+
+    expect(res.body.users.map((u: { email: string }) => u.email)).toEqual([
+      'bob@mail.vn',
+      'Mai@x.vn',
+    ]);
+  });
+
+  it('filters by role', async () => {
+    seed('s@x.vn', 'STUDENT');
+    seed('i@x.vn', 'INSTRUCTOR');
+
+    const res = await listUsers(adminCookie, '?role=INSTRUCTOR');
+
+    expect(res.body.users.map((u: { email: string }) => u.email)).toEqual(['i@x.vn']);
+  });
+
+  it('rejects an unknown role with 400', async () => {
+    expect((await listUsers(adminCookie, '?role=BOSS')).status).toBe(400);
+  });
+
+  it('answers 403 to a non-Admin', async () => {
+    const cookie = await signIn(seed('i@x.vn', 'INSTRUCTOR'));
+    expect((await listUsers(cookie)).status).toBe(403);
+  });
+});

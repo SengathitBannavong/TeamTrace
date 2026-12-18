@@ -8,9 +8,9 @@ order: 4
 
 Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the routers in `server/src/**/controller/*.ts`. A row with a file is served by the code today; a row without one is specified but not built yet.
 
-**71 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
+**73 of 86 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
 
-## M1 · Users and notifications (10/11)
+## M1 · Users and notifications (11/11)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
@@ -20,13 +20,13 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC01 | `GET` | `/auth/me` | User | [AuthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/AuthController.ts) |
 | UC02 | `PATCH` | `/me` | User | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `updateProfile()` |
 | UC02 | `PUT` | `/me/password` | User | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `changePassword()` |
-| UC03 | `GET` | `/admin/users?q=&role=` | Admin | ⬜ not built |
+| UC03 | `GET` | `/admin/users?q=&role=` | Admin | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `listUsers()` |
 | UC03 | `PATCH` | `/admin/users/:userId/role` | Admin | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `setRole()` |
 | UC03 | `PATCH` | `/admin/users/:userId/lock` | Admin | [UserController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/UserController.ts) → `setLocked()` |
 | UC20 | `GET` | `/notifications?unread=` | User | [NotificationController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/NotificationController.ts) → `list()` |
 | UC20 | `PATCH` | `/notifications/:id/read` | User (owner) | [NotificationController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/NotificationController.ts) → `markRead()` |
 
-## M2 · Projects and Groups (19/24)
+## M2 · Projects and Groups (20/24)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC05 | `POST` | `/projects/join` | Student | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) → `joinByCode()` |
 | UC23 | `PUT` | `/projects/:projectId/grouping-lock` | Instructor | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) |
 | UC23 | `PUT` | `/projects/:projectId/students/:userId/group` | Instructor | [ProjectController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/ProjectController.ts) |
-| UC06 | `GET` | `/projects/:projectId/groups` | Instructor, Project member | ⬜ not built |
+| UC06 | `GET` | `/projects/:projectId/groups` | Instructor, Project member | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `listProjectGroups()` |
 | UC06 | `POST` | `/projects/:projectId/groups` | Student (Project member) | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `createGroup()` |
 | UC06 | `GET` | `/groups/:groupId` | Instructor, Project member | ⬜ not built |
 | UC06 | `PATCH` | `/groups/:groupId` | Leader | ⬜ not built |

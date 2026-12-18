@@ -1,0 +1,300 @@
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { ApiError } from '@/api/client';
+import {
+  peerReviewApi,
+  type PeerReviewMember,
+  type PeerReviewRound,
+  type PeerReviewSubmission,
+} from '@/api/peerReview';
+import { projectApi, type StudentProject } from '@/api/projects';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { EmptyState } from '@/components/EmptyState';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Toaster } from '@/components/ui/sonner';
+import { formatDate } from '@/lib/date';
+import {
+  COMMENT_MAX,
+  completeRatings,
+  draftsFromRatings,
+  isRoundOpen,
+  validateAll,
+  type RatingDrafts,
+} from '@/lib/peerReview';
+import { cn } from 'cn';
+
+function showError(err: unknown, fallback: string) {
+  toast.error(err instanceof ApiError ? err.message : fallback);
+}
+
+export function StudentPeerReviewPage() {
+  const [projects, setProjects] = useState<StudentProject[]>([]);
+  const [projectId, setProjectId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [round, setRound] = useState<PeerReviewRound | null>(null);
+  const [loadedFor, setLoadedFor] = useState('');
+  const [ratees, setRatees] = useState<PeerReviewMember[]>([]);
+  const [submission, setSubmission] = useState<PeerReviewSubmission | null>(null);
+  const [drafts, setDrafts] = useState<RatingDrafts>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void projectApi
+      .listMine()
+      .then(({ projects: listed }) => {
+        if (!active) return;
+        setProjects(listed);
+        setProjectId(listed[0]?.id ?? '');
+      })
+      .catch((err: unknown) => showError(err, 'Không thể tải danh sách Project.'))
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!projectId) return;
+    void (async () => {
+      try {
+        const { items } = await peerReviewApi.listRounds(projectId);
+        const open = items.find((item) => isRoundOpen(item)) ?? null;
+        if (!active) return;
+        if (!open) {
+          setRound(null);
+          setRatees([]);
+          setSubmission(null);
+          setDrafts({});
+          setLoadedFor(projectId);
+          return;
+        }
+        const mine = await peerReviewApi.getMySubmission(open.id);
+        if (!active) return;
+        setRound(mine.round);
+        setRatees(mine.ratees);
+        setSubmission(mine.submission);
+        setDrafts(draftsFromRatings(mine.submission?.ratings ?? []));
+        setErrors({});
+        setLoadedFor(projectId);
+      } catch (err) {
+        if (active) showError(err, 'Không thể tải Peer Review.');
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [projectId]);
+
+  const submitted = submission?.status === 'SUBMITTED';
+  const rateeIds = ratees.map((member) => member.memberId);
+
+  function update(memberId: string, patch: Partial<RatingDrafts[string]>) {
+    setDrafts((prev) => ({
+      ...prev,
+      [memberId]: {
+        score: prev[memberId]?.score ?? null,
+        comment: prev[memberId]?.comment ?? '',
+        ...patch,
+      },
+    }));
+    setErrors((prev) => {
+      const { [memberId]: _removed, ...rest } = prev;
+      return rest;
+    });
+  }
+
+  async function saveDraft(): Promise<boolean> {
+    if (!round) return false;
+    try {
+      const { submission: saved } = await peerReviewApi.saveDraft(
+        round.id,
+        completeRatings(rateeIds, drafts),
+      );
+      setSubmission(saved);
+      return true;
+    } catch (err) {
+      showError(err, 'Không thể lưu nháp.');
+      return false;
+    }
+  }
+
+  async function onSaveDraft() {
+    setBusy(true);
+    if (await saveDraft()) {
+      const skipped = rateeIds.length - completeRatings(rateeIds, drafts).length;
+      toast.success(
+        skipped > 0
+          ? `Đã lưu nháp. ${skipped} đánh giá chưa đủ điểm và nhận xét nên chưa được lưu.`
+          : 'Đã lưu nháp.',
+      );
+    }
+    setBusy(false);
+  }
+
+  function onAskSubmit() {
+    const found = validateAll(rateeIds, drafts);
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      toast.error('Hãy đánh giá đầy đủ tất cả thành viên trước khi nộp.');
+      return;
+    }
+    setConfirmSubmit(true);
+  }
+
+  async function onSubmit() {
+    if (!round) return;
+    setBusy(true);
+    try {
+      if (!(await saveDraft())) return;
+      const { submission: done } = await peerReviewApi.submit(round.id);
+      setSubmission(done);
+      toast.success('Đã nộp Peer Review.');
+    } catch (err) {
+      showError(err, 'Không thể nộp Peer Review.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const ready = loadedFor === projectId;
+
+  return (
+    <div className="space-y-6">
+      <Toaster />
+      <header>
+        <h1 className="text-xl font-semibold">Peer Review</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Chấm điểm 1 đến 5 và nhận xét từng thành viên trong Group của bạn.
+        </p>
+      </header>
+
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Đang tải Project…</p>
+      ) : projects.length === 0 ? (
+        <EmptyState title="Bạn chưa tham gia Project nào." />
+      ) : (
+        <>
+          <label className="block space-y-1 text-sm">
+            <span>Project</span>
+            <select
+              className="w-full rounded-md border bg-background px-3 py-2"
+              value={projectId}
+              onChange={(event) => setProjectId(event.target.value)}
+            >
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {!ready ? (
+            <p className="text-sm text-muted-foreground">Đang tải…</p>
+          ) : !round ? (
+            <EmptyState
+              title="Chưa có vòng Peer Review đang mở."
+              description="Giảng viên sẽ mở vòng mới khi đến hạn đánh giá."
+            />
+          ) : ratees.length === 0 ? (
+            <EmptyState
+              title="Không có thành viên nào để đánh giá."
+              description="Bạn cần ở trong một Group có từ 2 thành viên."
+            />
+          ) : (
+            <section className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Hạn nộp {formatDate(round.closesAt)}
+                {submitted && ' · Bạn đã nộp, không thể chỉnh sửa.'}
+                {submission?.status === 'DRAFT' && ' · Bản nháp'}
+              </p>
+              <ul className="space-y-3">
+                {ratees.map((member) => {
+                  const draft = drafts[member.memberId];
+                  const length = draft?.comment.length ?? 0;
+                  return (
+                    <li key={member.memberId} className="space-y-3 rounded-lg border p-4">
+                      <div className="font-semibold">{member.name}</div>
+                      <div
+                        role="radiogroup"
+                        aria-label={`Điểm cho ${member.name}`}
+                        className="flex gap-2"
+                      >
+                        {[1, 2, 3, 4, 5].map((score) => (
+                          <Button
+                            key={score}
+                            type="button"
+                            role="radio"
+                            aria-checked={draft?.score === score}
+                            variant={draft?.score === score ? 'primary' : 'outline'}
+                            size="sm"
+                            className="min-w-10"
+                            disabled={submitted || busy}
+                            onClick={() => update(member.memberId, { score })}
+                          >
+                            {score}
+                          </Button>
+                        ))}
+                      </div>
+                      <div className="space-y-1">
+                        <Textarea
+                          aria-label={`Nhận xét cho ${member.name}`}
+                          value={draft?.comment ?? ''}
+                          maxLength={COMMENT_MAX}
+                          readOnly={submitted}
+                          onChange={(event) =>
+                            update(member.memberId, { comment: event.target.value })
+                          }
+                          placeholder="Nhận xét (1 đến 1000 ký tự)"
+                        />
+                        <div
+                          className={cn(
+                            'text-right text-xs text-muted-foreground',
+                            length >= COMMENT_MAX && 'text-danger-fg',
+                          )}
+                        >
+                          {length}/{COMMENT_MAX}
+                        </div>
+                      </div>
+                      {errors[member.memberId] && (
+                        <p role="alert" className="text-sm text-danger-fg">
+                          {errors[member.memberId]}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {!submitted && (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button variant="outline" disabled={busy} onClick={() => void onSaveDraft()}>
+                    Lưu nháp
+                  </Button>
+                  <Button disabled={busy} onClick={onAskSubmit}>
+                    Nộp
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
+
+      <ConfirmDialog
+        open={confirmSubmit}
+        onOpenChange={setConfirmSubmit}
+        title="Nộp Peer Review?"
+        description="Sau khi nộp, bạn không thể chỉnh sửa đánh giá."
+        confirmLabel="Nộp"
+        onConfirm={() => void onSubmit()}
+      />
+    </div>
+  );
+}

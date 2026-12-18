@@ -8,11 +8,13 @@ import {
   type GroupLeaderTransferResult,
   type GroupAccess,
   type GroupSummary,
+  type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
 } from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
+export type { ProjectGroup };
 export type { ActiveMember, CreatedGroup, GroupAccess, ProjectPeriod, ProjectRoster };
 export type { GroupSummary };
 export type { GroupRole } from '../domain/Group.js';
@@ -25,6 +27,8 @@ export interface IGroupService {
   listActiveMembers(groupId: string): Promise<ActiveMember[]>;
   listGroupsForInstructor(projectId: string, instructorId: string): Promise<GroupSummary[] | null>;
   listMyGroups(userId: string): Promise<GroupSummary[]>;
+  /** UC06: null means the caller may not know the Project exists. */
+  listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null>;
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   getRoster(projectId: string): Promise<ProjectRoster | null>;
   /** BR-22: the Instructor's confirmation marks the Student; reopening clears it. */
@@ -62,6 +66,10 @@ export class GroupService implements IGroupService {
 
   listMyGroups(userId: string): Promise<GroupSummary[]> {
     return this.groups.listMyGroups(userId);
+  }
+
+  listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null> {
+    return this.groups.listProjectGroups(projectId, userId);
   }
 
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {
