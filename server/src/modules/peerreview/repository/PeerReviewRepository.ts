@@ -45,7 +45,18 @@ export interface IPeerReviewRepository {
   ): Promise<PeerReviewSubmission>;
   getProgress(roundId: string): Promise<PeerReviewProgress>;
   getClosedRoundRatings(projectId: string): Promise<ClosedRoundRatingSnapshot[]>;
+  getReceivedReviews(rateeMemberId: string): Promise<ReceivedPeerReview[]>;
 }
+
+// Named, with comment: only an Instructor may see this (NFR-11).
+export type ReceivedPeerReview = {
+  roundId: string;
+  roundClosedAt: Date;
+  reviewerMemberId: string;
+  reviewerName: string;
+  score: number;
+  comment: string;
+};
 
 export type ClosedRoundRatingSnapshot = {
   roundId: string;
@@ -348,6 +359,39 @@ export class PrismaPeerReviewRepository implements IPeerReviewRepository {
       reviewerMemberId: row.peer_review_submission.reviewer_member_id,
       rateeMemberId: row.ratee_member_id,
       score: row.score,
+    }));
+  }
+
+  async getReceivedReviews(rateeMemberId: string): Promise<ReceivedPeerReview[]> {
+    const rows = await this.prisma.peer_rating.findMany({
+      where: {
+        ratee_member_id: rateeMemberId,
+        peer_review_submission: {
+          status: 'SUBMITTED',
+          peer_review_round: { closed_at: { not: null } },
+        },
+      },
+      select: {
+        score: true,
+        comment: true,
+        peer_review_submission: {
+          select: {
+            round_id: true,
+            reviewer_member_id: true,
+            peer_review_round: { select: { closed_at: true } },
+            group_member: { select: { app_user: { select: { name: true } } } },
+          },
+        },
+      },
+      orderBy: { created_at: 'asc' },
+    });
+    return rows.map(({ score, comment, peer_review_submission: s }) => ({
+      roundId: s.round_id,
+      roundClosedAt: s.peer_review_round.closed_at as Date,
+      reviewerMemberId: s.reviewer_member_id,
+      reviewerName: s.group_member.app_user.name,
+      score,
+      comment,
     }));
   }
 }

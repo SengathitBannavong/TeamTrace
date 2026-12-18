@@ -21,3 +21,8 @@ export type ReviewSnapshot = {
   prAuthorUserId: string | null;
   day: string;
 };
+
+// The source data behind I3–I5 for one Student; links open the item on GitHub.
+export type MemberCommit = { sha: string; day: string; linesChanged: number; url: string };
+export type MemberReview = { prNumber: number; day: string; url: string };
+export type MemberGitActivity = { commits: MemberCommit[]; reviews: MemberReview[] };

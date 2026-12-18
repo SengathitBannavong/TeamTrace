@@ -6,6 +6,7 @@ import type { IContributionAnalysisService } from '../service/ContributionAnalys
 
 const projectIdParam = z.object({ projectId: z.uuid() });
 const runIdParam = z.object({ runId: z.uuid() });
+const memberParams = z.object({ groupId: z.uuid(), memberId: z.uuid() });
 
 // spec/07-api.md names this ReportController; it grows into the report endpoints in T60.
 export function analysisRouter(
@@ -36,6 +37,11 @@ export function analysisRouter(
       finishedAt: run.finishedAt,
       newFlags: run.newFlags,
     });
+  });
+
+  router.get('/groups/:groupId/members/:memberId/report', signedIn, async (req, res) => {
+    const { groupId, memberId } = memberParams.parse(req.params);
+    res.json(await service.getMemberReport(groupId, memberId, sessionUser(res).id));
   });
 
   return router;

@@ -222,6 +222,27 @@ Body `{ title, description }` — only these go to the LLM. → `200 { suggestio
 ```
 Reads the latest SUCCEEDED run only; never calls GitHub or the model (NFR-01). The Leader's Group report drops `contributionScore`, `flag` and I6 of others.
 
+### GET `/groups/:groupId/members/:memberId/report` (UC17, FR27)
+```json
+{
+  "student": { "memberId": "…", "userId": "…", "name": "…", "email": "…", "groupId": "…", "groupName": "Group 3",
+               "projectId": "…", "isLeader": false, "status": "ACTIVE", "joinedAt": "2026-09-15T02:00:00Z", "leftAt": null },
+  "analysisRun": { "id": "…", "finishedAt": "2026-12-08T06:00:00Z", "mode": "HYBRID" },
+  "notice": "A flag is a request for review, not a conclusion",
+  "flagThresholdK": 0.5, "groupLabel": null, "excludedIndicators": ["I5"],
+  "contributionScore": 0.42, "indicators": { "I1": 0.30, "I2": 0.50, "I3": 0.40, "I4": 0.35, "I6": 0.60 },
+  "flags": [{ "id": "…", "status": "OPEN", "source": "RULE", "explanation": "…", "createdAt": "…",
+              "decision": { "status": "REJECTED", "actorName": "…", "reason": "…", "occurredAt": "…" } }],
+  "peerReviews": [{ "roundId": "…", "roundClosedAt": "…", "reviewerMemberId": "…", "reviewerName": "…", "score": 2, "comment": "…" }],
+  "sources": {
+    "tasks": [{ "id": "…", "title": "…", "complexityPoints": 3, "deadline": "…", "status": "DONE", "doneAt": "…" }],
+    "commits": [{ "sha": "…", "day": "2026-09-20", "linesChanged": 40, "url": "https://github.com/owner/repo/commit/…" }],
+    "reviews": [{ "prNumber": 7, "day": "2026-09-21", "url": "https://github.com/owner/repo/pull/7" }]
+  }
+}
+```
+`joinedAt` is the join date of this Group (BR-06). `sources` are the records behind I1–I2 (Tasks assigned to the member), I3–I4 (attributed, non-merge commits in the Project period) and I5 (reviews of others' PRs); Git items carry a day only (NFR-13). Peer Reviews come from closed rounds, with reviewer names. Before the first SUCCEEDED run `analysisRun` is `null`, the Indicators are empty and `sources` are still returned. Access: an Instructor of the Project sees everything; the Student sees their own report with `peerReviews: null` (NFR-11); another member, the Group Leader included, gets 403 (BR-29); anyone else 404.
+
 ### POST `/flags/:flagId/confirm` · `/reject` · `/reopen` (UC18) · `/request-explanation` (UC32)
 Body `{ reason, version }` (`request-explanation` uses `content`); reason 10–2000. Executes `UPDATE … WHERE id = ? AND version = ?`, writes `flag_event` + `flag_event_indicator` snapshot (+ score), `confirm` calls `IProjectTeamService.markFreeRider`, publishes `FlagDecidedEvent`. → `200` flag with new `version`. Errors: 400; 403; 404; 409 `INVALID_TRANSITION`; 409 `VERSION_CONFLICT` (reload).
 
