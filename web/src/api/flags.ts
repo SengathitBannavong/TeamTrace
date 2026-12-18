@@ -65,3 +65,11 @@ export const decideFlag = (flagId: string, decision: FlagDecision, text: string,
       decision === 'request-explanation' ? { content: text, version } : { reason: text, version },
     ),
   });
+
+export const listMyFlags = () => api<{ flags: FlagRecord[] }>('/me/flags');
+
+export const submitExplanation = (flagId: string, content: string, evidenceLink?: string) =>
+  api<{ explanation: StudentExplanation }>(`/flags/${flagId}/explanations`, {
+    method: 'POST',
+    body: JSON.stringify(evidenceLink ? { content, evidenceLink } : { content }),
+  });

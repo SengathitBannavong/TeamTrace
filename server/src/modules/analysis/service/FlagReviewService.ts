@@ -153,7 +153,12 @@ export class FlagReviewService implements IFlagReviewService {
     }
     const explanation = await this.flags.addExplanation(flagId, content, evidenceLink ?? null);
     await this.events.publishAsync(
-      new ExplanationSubmittedEvent(flagId, flag.studentName, roster.instructorUserIds),
+      new ExplanationSubmittedEvent(
+        flagId,
+        flag.projectId,
+        flag.studentName,
+        roster.instructorUserIds,
+      ),
     );
     return explanation;
   }

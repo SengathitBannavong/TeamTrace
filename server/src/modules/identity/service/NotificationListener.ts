@@ -59,7 +59,7 @@ export class NotificationListener {
         [event.studentUserId],
         'EXPLANATION_REQUESTED',
         'Giảng viên yêu cầu bạn giải trình về cờ đóng góp.',
-        '/student',
+        `/student/flags/${event.flagId}`,
       ),
     );
     events.subscribeAsync<ExplanationSubmittedEvent>('analysis.explanation.submitted', (event) =>
@@ -67,7 +67,7 @@ export class NotificationListener {
         event.instructorUserIds,
         'EXPLANATION_SUBMITTED',
         `${event.studentName} đã gửi giải trình cho cờ đóng góp.`,
-        '/instructor',
+        `/instructor/projects/${event.projectId}/flags/${event.flagId}`,
       ),
     );
   }

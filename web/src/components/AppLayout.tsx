@@ -19,6 +19,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/student/groups', label: 'Project & Group' },
     { to: '/student/feedback', label: 'Nhận xét từ giảng viên' },
     { to: '/student/peer-review', label: 'Peer Review' },
+    { to: '/student/flags', label: 'Cờ đóng góp' },
   ],
   INSTRUCTOR: [
     { to: '/instructor', label: 'Dashboard' },
