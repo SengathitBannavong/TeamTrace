@@ -147,3 +147,26 @@ describe('ITaskQuery.getTasksForAnalysis', () => {
     expect(await new TaskQuery(t.tasks).getTasksForAnalysis('other-project')).toEqual([]);
   });
 });
+
+describe('ITaskQuery.getMemberTasks', () => {
+  it('returns only the Tasks assigned to that member, with their titles', async () => {
+    await create(t.leader.cookie);
+    await create(
+      t.leader.cookie,
+      draft({ title: 'Viết API', assigneeMemberId: t.leader.memberId }),
+    );
+
+    const tasks = await new TaskQuery(t.tasks).getMemberTasks(t.groupId, t.member.memberId);
+
+    expect(tasks).toEqual([
+      {
+        id: expect.any(String),
+        title: 'Thiết kế màn hình đăng nhập',
+        complexityPoints: 3,
+        deadline: new Date('2026-10-15T16:59:59.000Z'),
+        status: 'TODO',
+        doneAt: null,
+      },
+    ]);
+  });
+});

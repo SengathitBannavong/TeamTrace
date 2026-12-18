@@ -1,6 +1,7 @@
 import type { PrismaClient } from '../../../common/persistence/prisma.js';
 import type {
   CommitSnapshot,
+  MemberGitActivity,
   PullRequestSnapshot,
   ReviewSnapshot,
 } from '../domain/GitSnapshots.js';
@@ -10,6 +11,7 @@ export interface IGitDataRepository {
   commitsOfGroup(groupId: string): Promise<CommitSnapshot[]>;
   pullRequestsOfProject(projectId: string): Promise<PullRequestSnapshot[]>;
   reviewsOfProject(projectId: string): Promise<ReviewSnapshot[]>;
+  activityOfMember(groupId: string, userId: string): Promise<MemberGitActivity>;
 }
 
 type CommitRow = {
@@ -19,6 +21,8 @@ type CommitRow = {
   lines_changed: number;
   is_merge: boolean;
 };
+
+const GITHUB = 'https://github.com';
 
 // BR-25: only commits dated inside the Project period count; the day is taken in Asia/Ho_Chi_Minh.
 export class PrismaGitDataRepository implements IGitDataRepository {
@@ -116,6 +120,60 @@ export class PrismaGitDataRepository implements IGitDataRepository {
       prAuthorUserId: row.pr_author_user_id,
       day: row.day,
     }));
+  }
+
+  // Same filters as the analysis input: BR-25 drops merge commits, a review of one's own PR is not counted.
+  async activityOfMember(groupId: string, userId: string): Promise<MemberGitActivity> {
+    const [commits, reviews] = await Promise.all([
+      this.prisma.$queryRaw<
+        Array<{ sha: string; day: string; lines_changed: number; full_name: string }>
+      >`
+        SELECT c.sha,
+               to_char(c.authored_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day,
+               c.lines_changed,
+               r.full_name
+        FROM git_commit c
+        JOIN v_commit_author a ON a.commit_id = c.id
+        JOIN git_repository r ON r.id = c.git_repository_id
+        JOIN student_group g ON g.id = r.group_id
+        JOIN project p ON p.id = g.project_id
+        WHERE r.group_id = ${groupId}::uuid
+          AND a.author_user_id = ${userId}::uuid
+          AND NOT c.is_merge
+          AND (c.authored_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN p.start_date AND p.end_date
+        ORDER BY day DESC, c.sha
+      `,
+      this.prisma.$queryRaw<Array<{ pr_number: number; day: string; full_name: string }>>`
+        SELECT pr.number AS pr_number,
+               to_char(rv.submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day,
+               r.full_name
+        FROM pr_review rv
+        JOIN pull_request pr ON pr.id = rv.pull_request_id
+        JOIN git_repository r ON r.id = pr.git_repository_id
+        JOIN student_group g ON g.id = r.group_id
+        JOIN project p ON p.id = g.project_id
+        JOIN linked_github_account reviewer ON reviewer.github_login = rv.reviewer_login
+        LEFT JOIN linked_github_account author ON author.github_login = pr.author_login
+        WHERE r.group_id = ${groupId}::uuid
+          AND reviewer.user_id = ${userId}::uuid
+          AND author.user_id IS DISTINCT FROM ${userId}::uuid
+          AND (rv.submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN p.start_date AND p.end_date
+        ORDER BY day DESC, pr.number
+      `,
+    ]);
+    return {
+      commits: commits.map((row) => ({
+        sha: row.sha,
+        day: row.day,
+        linesChanged: row.lines_changed,
+        url: `${GITHUB}/${row.full_name}/commit/${row.sha}`,
+      })),
+      reviews: reviews.map((row) => ({
+        prNumber: row.pr_number,
+        day: row.day,
+        url: `${GITHUB}/${row.full_name}/pull/${row.pr_number}`,
+      })),
+    };
   }
 }
 

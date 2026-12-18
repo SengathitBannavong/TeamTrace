@@ -82,6 +82,12 @@ class FakeAnalysisRepository implements IAnalysisRepository {
   async failInterruptedRuns() {
     return 0;
   }
+  async findMemberResult() {
+    return null;
+  }
+  async listMemberFlags() {
+    return [];
+  }
 }
 
 const task = (n: number, assigneeUserId: string, done: boolean): TaskSnapshot => ({
@@ -144,7 +150,10 @@ function setup(overrides: { status?: 'ACTIVE' | 'CLOSED' } = {}) {
   const detector: IAnomalyDetector = { detect: () => [] };
   const service = new ContributionAnalysisService(
     repository,
-    { getRoster: async (p) => (p === projectId ? roster : null) },
+    {
+      getRoster: async (p) => (p === projectId ? roster : null),
+      getMemberProfile: async () => null,
+    },
     {
       getConfig: async () => ({
         weights: { I1: 25, I2: 15, I3: 15, I4: 15, I5: 10, I6: 20 },
@@ -153,9 +162,13 @@ function setup(overrides: { status?: 'ACTIVE' | 'CLOSED' } = {}) {
         minTaskDone: 5,
       }),
     },
-    { getTasksForAnalysis: async () => tasks },
-    { getCommits: async () => commits, getReviews: async () => [] },
-    { getClosedRoundRatings: async () => [] },
+    { getTasksForAnalysis: async () => tasks, getMemberTasks: async () => [] },
+    {
+      getCommits: async () => commits,
+      getReviews: async () => [],
+      getMemberActivity: async () => ({ commits: [], reviews: [] }),
+    },
+    { getClosedRoundRatings: async () => [], getReceivedReviews: async () => [] },
     detector,
     events,
     () => NOW,

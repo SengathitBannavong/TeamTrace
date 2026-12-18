@@ -22,6 +22,7 @@ function makeQuery(commits: CommitSnapshot[]) {
     reviewsOfProject: async () => [
       { groupId: 'g1', prNumber: 1, reviewerUserId: 'u2', prAuthorUserId: 'u1', day: '2026-06-11' },
     ],
+    activityOfMember: async () => ({ commits: [], reviews: [] }),
   };
   return new GitDataQuery(repository);
 }

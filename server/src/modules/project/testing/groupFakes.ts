@@ -7,6 +7,7 @@ import {
   type GroupSummary,
   type GroupAccess,
   type GroupingState,
+  type MemberProfile,
   type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
@@ -174,6 +175,25 @@ export class InMemoryGroupRepository implements IGroupRepository {
               status: m.active ? ('ACTIVE' as const) : ('LEFT' as const),
             })),
         })),
+    };
+  }
+
+  async findMemberProfile(memberId: string): Promise<MemberProfile | null> {
+    const member = this.members.find((m) => (m.id ?? `member-${m.userId}`) === memberId);
+    const group = this.groups.find((g) => g.id === member?.groupId);
+    if (!member || !group) return null;
+    return {
+      memberId,
+      userId: member.userId,
+      name: member.name ?? member.userId,
+      email: `${member.userId}@example.com`,
+      groupId: group.id,
+      groupName: group.name,
+      projectId: group.projectId,
+      isLeader: member.isLeader,
+      status: member.active ? 'ACTIVE' : 'LEFT',
+      joinedAt: member.joinedAt ?? new Date(0),
+      leftAt: member.leftAt ?? null,
     };
   }
 

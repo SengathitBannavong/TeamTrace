@@ -8,6 +8,7 @@ import {
   type GroupLeaderTransferResult,
   type GroupAccess,
   type GroupingState,
+  type MemberProfile,
   type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
@@ -39,6 +40,7 @@ export interface IGroupRepository {
   listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   findRoster(projectId: string): Promise<ProjectRoster | null>;
+  findMemberProfile(memberId: string): Promise<MemberProfile | null>;
   setFreeRider(memberId: string, value: boolean): Promise<void>;
   setGroupingLock(projectId: string, actorId: string, locked: boolean): Promise<GroupingLockResult>;
   assignStudent(
@@ -260,6 +262,36 @@ export class PrismaGroupRepository implements IGroupRepository {
       where: { id: memberId },
       data: { is_free_rider: value },
     });
+  }
+
+  async findMemberProfile(memberId: string): Promise<MemberProfile | null> {
+    const row = await this.prisma.group_member.findUnique({
+      where: { id: memberId },
+      select: {
+        id: true,
+        user_id: true,
+        is_leader: true,
+        status: true,
+        joined_at: true,
+        left_at: true,
+        app_user: { select: { name: true, email: true } },
+        student_group: { select: { id: true, name: true, project_id: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      memberId: row.id,
+      userId: row.user_id,
+      name: row.app_user.name,
+      email: row.app_user.email,
+      groupId: row.student_group.id,
+      groupName: row.student_group.name,
+      projectId: row.student_group.project_id,
+      isLeader: row.is_leader,
+      status: row.status as MemberProfile['status'],
+      joinedAt: row.joined_at,
+      leftAt: row.left_at,
+    };
   }
 
   async findRoster(projectId: string): Promise<ProjectRoster | null> {
