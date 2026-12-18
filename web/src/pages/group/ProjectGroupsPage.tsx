@@ -35,10 +35,10 @@ export function ProjectGroupsPage() {
   const refresh = useCallback(
     () =>
       groupApi
-        .list(projectId, userId, user?.name ?? '')
+        .list(projectId)
         .then(({ data, isMock }) => setLoad({ state: 'ready', groups: data.groups, isMock }))
         .catch((err: unknown) => setLoad({ state: 'error', message: explainGroupError(err) })),
-    [projectId, userId, user?.name],
+    [projectId],
   );
 
   useEffect(() => {

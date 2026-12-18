@@ -26,11 +26,11 @@ export type JoinRequest = {
 };
 
 export const groupApi = {
-  list: (projectId: string, userId: string, userName: string) =>
+  list: (projectId: string) =>
     // MISS-API: using mock this time
     withMissingApiMock(
       () => api<{ groups: ProjectGroup[] }>(`/projects/${projectId}/groups`),
-      () => mockProjectGroups(projectId, userId, userName),
+      () => mockProjectGroups(projectId),
     ),
   create: (projectId: string, name: string) =>
     api<{ group: CreatedGroup }>(`/projects/${projectId}/groups`, {

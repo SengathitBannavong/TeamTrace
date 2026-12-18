@@ -1,20 +1,17 @@
 // MISS-API: using mock this time: GET /projects/:projectId/groups is not built (spec/07-api.md UC06).
 import type { ProjectGroup } from './groups';
 
-export function mockProjectGroups(
-  projectId: string,
-  userId: string,
-  userName: string,
-): { groups: ProjectGroup[] } {
+// The signed-in Student is left out on purpose, so creating a real Group still works in dev.
+export function mockProjectGroups(projectId: string): { groups: ProjectGroup[] } {
   const id = (n: number) => `mock-${projectId}-${n}`;
   return {
     groups: [
       {
         id: id(1),
         name: 'Nhóm 1 - Quản lý thư viện',
-        leaderId: userId,
+        leaderId: id(10),
         members: [
-          { userId, name: userName, isLeader: true },
+          { userId: id(10), name: 'Ngô Thị Mai', isLeader: true },
           { userId: id(11), name: 'Nguyễn Văn An', isLeader: false },
           { userId: id(12), name: 'Trần Thị Bích', isLeader: false },
         ],
