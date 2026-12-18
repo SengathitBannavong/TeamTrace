@@ -18,6 +18,7 @@ export interface IUserRepository {
   updatePasswordHash(id: string, passwordHash: string): Promise<void>;
   updateRole(id: string, role: Role): Promise<User>;
   updateLocked(id: string, locked: boolean): Promise<ManagedUser>;
+  search(filter: { q?: string; role?: Role }): Promise<ManagedUser[]>;
 }
 
 const PUBLIC_FIELDS = { id: true, name: true, email: true, role: true } as const;
@@ -90,6 +91,24 @@ export class PrismaUserRepository implements IUserRepository {
       select: PUBLIC_FIELDS,
     });
     return { ...row, role: row.role as Role };
+  }
+
+  async search({ q, role }: { q?: string; role?: Role }): Promise<ManagedUser[]> {
+    const rows = await this.prisma.app_user.findMany({
+      where: {
+        ...(role && { role }),
+        ...(q && {
+          OR: [
+            { name: { contains: q, mode: 'insensitive' } },
+            { email: { contains: q, mode: 'insensitive' } },
+          ],
+        }),
+      },
+      select: { ...PUBLIC_FIELDS, locked: true },
+      orderBy: [{ name: 'asc' }, { email: 'asc' }],
+      take: 200,
+    });
+    return rows.map((row) => ({ ...row, role: row.role as Role }));
   }
 
   async updateLocked(id: string, locked: boolean): Promise<ManagedUser> {

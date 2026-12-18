@@ -57,6 +57,21 @@ export class InMemoryUserRepository implements IUserRepository {
     return { ...toUser(row), locked };
   }
 
+  async search({ q, role }: { q?: string; role?: Role }): Promise<ManagedUser[]> {
+    const needle = q?.toLowerCase();
+    return this.rows
+      .filter((r) => !role || r.role === role)
+      .filter(
+        (r) =>
+          !needle ||
+          r.name.toLowerCase().includes(needle) ||
+          r.email.toLowerCase().includes(needle),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, 200)
+      .map((r) => ({ ...toUser(r), locked: r.locked }));
+  }
+
   seed(email: string, password: string, role: Role = 'STUDENT', locked = false): UserAccount {
     const row = {
       id: `user-${this.rows.length + 1}`,

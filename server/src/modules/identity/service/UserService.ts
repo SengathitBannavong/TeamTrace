@@ -9,6 +9,7 @@ export interface IUserService {
   changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void>;
   setRole(adminId: string, userId: string, role: GrantableRole): Promise<User>;
   setLocked(adminId: string, userId: string, locked: boolean): Promise<ManagedUser>;
+  listUsers(filter: { q?: string; role?: Role }): Promise<ManagedUser[]>;
 }
 
 // FR03, AS-04: an Admin grants or revokes the Instructor role; Admin accounts are not managed here.
@@ -57,6 +58,10 @@ export class UserService implements IUserService {
       });
     }
     return this.users.updateRole(userId, role);
+  }
+
+  listUsers(filter: { q?: string; role?: Role }): Promise<ManagedUser[]> {
+    return this.users.search(filter);
   }
 
   // Applies to open sessions too: AuthService.verifyToken reads `locked` on every request.

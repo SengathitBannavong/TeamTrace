@@ -22,6 +22,13 @@ export type ActiveMember = {
 
 export type GroupSummary = { id: string; projectId: string; name: string };
 
+export type ProjectGroup = {
+  id: string;
+  name: string;
+  leaderId: string;
+  members: { userId: string; name: string; isLeader: boolean }[];
+};
+
 export type ProjectPeriod = { startDate: Date; endDate: Date };
 
 // What the analysis needs from a Project: every member (ACTIVE or LEFT) so Indicators stay cumulative (BR-24).

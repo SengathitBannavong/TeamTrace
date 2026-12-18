@@ -8,6 +8,7 @@ import {
   type GroupLeaderTransferResult,
   type GroupAccess,
   type GroupingState,
+  type ProjectGroup,
   type ProjectPeriod,
   type ProjectRoster,
   GroupLeaderTransferConflictError,
@@ -34,6 +35,8 @@ export interface IGroupRepository {
   listActiveMembers(groupId: string): Promise<ActiveMember[]>;
   listGroupsForInstructor(projectId: string, instructorId: string): Promise<GroupSummary[] | null>;
   listMyGroups(userId: string): Promise<GroupSummary[]>;
+  /** @returns null when the Project does not exist or the user is neither its Instructor nor a member */
+  listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   findRoster(projectId: string): Promise<ProjectRoster | null>;
   setFreeRider(memberId: string, value: boolean): Promise<void>;
@@ -194,6 +197,47 @@ export class PrismaGroupRepository implements IGroupRepository {
       projectId: group.project_id,
       name: group.name,
     }));
+  }
+
+  async listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null> {
+    const [instructor, member] = await Promise.all([
+      this.prisma.project_instructor.findUnique({
+        where: { project_id_user_id: { project_id: projectId, user_id: userId } },
+        select: { user_id: true },
+      }),
+      this.prisma.project_member.findUnique({
+        where: { project_id_user_id: { project_id: projectId, user_id: userId } },
+        select: { user_id: true },
+      }),
+    ]);
+    if (!instructor && !member) return null;
+    const groups = await this.prisma.student_group.findMany({
+      where: { project_id: projectId },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    // Queried apart: the pulled schema models group_member as one-to-one on student_group.
+    const rows = await this.prisma.group_member.findMany({
+      where: { student_group: { project_id: projectId }, status: 'ACTIVE' },
+      select: {
+        group_id: true,
+        user_id: true,
+        is_leader: true,
+        app_user: { select: { name: true } },
+      },
+    });
+    return groups.map((g) => {
+      const members = rows
+        .filter((m) => m.group_id === g.id)
+        .map((m) => ({ userId: m.user_id, name: m.app_user.name, isLeader: m.is_leader }))
+        .sort((a, b) => Number(b.isLeader) - Number(a.isLeader) || a.name.localeCompare(b.name));
+      return {
+        id: g.id,
+        name: g.name,
+        leaderId: members.find((m) => m.isLeader)?.userId ?? '',
+        members,
+      };
+    });
   }
 
   async listMyGroups(userId: string): Promise<GroupSummary[]> {
