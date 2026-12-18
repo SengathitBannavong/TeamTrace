@@ -6,6 +6,7 @@ import { RequireAuth, RoleHomeRedirect } from './auth/RequireAuth';
 import { AppLayout } from './components/AppLayout';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { InstructorHomePage } from './pages/instructor/InstructorHomePage';
+import { InstructorPeerReviewPage } from './pages/instructor/InstructorPeerReviewPage';
 import { InstructorFeedbackPage } from './pages/instructor/InstructorFeedbackPage';
 import { InstructorGroupingPage } from './pages/instructor/InstructorGroupingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -15,6 +16,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { GroupRepositoryPage } from './pages/group/GroupRepositoryPage';
 import { UiKitPage } from './pages/dev/UiKitPage';
 import { StudentHomePage } from './pages/student/StudentHomePage';
+import { StudentPeerReviewPage } from './pages/student/StudentPeerReviewPage';
 import { StudentFeedbackPage } from './pages/student/StudentFeedbackPage';
 import { TaskBoardPage } from './pages/task/TaskBoardPage';
 import './index.css';
@@ -36,11 +38,13 @@ createRoot(document.getElementById('root')!).render(
               <Route element={<RequireAuth roles={['STUDENT']} />}>
                 <Route path="student" element={<StudentHomePage />} />
                 <Route path="student/feedback" element={<StudentFeedbackPage />} />
+                <Route path="student/peer-review" element={<StudentPeerReviewPage />} />
               </Route>
               <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
                 <Route path="instructor" element={<InstructorHomePage />} />
                 <Route path="instructor/feedback" element={<InstructorFeedbackPage />} />
                 <Route path="instructor/grouping" element={<InstructorGroupingPage />} />
+                <Route path="instructor/peer-review" element={<InstructorPeerReviewPage />} />
               </Route>
               <Route element={<RequireAuth roles={['ADMIN']} />}>
                 <Route path="admin" element={<AdminHomePage />} />
