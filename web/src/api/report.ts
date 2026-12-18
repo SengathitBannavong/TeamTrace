@@ -1,6 +1,4 @@
 import { api } from './client';
-import { withMissingApiMock } from './missingApi';
-import { mockGroupActivity, mockGroupReport, mockProjectReport } from './report.mock';
 
 export type IndicatorKey = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6';
 export type GroupLabel = 'INSUFFICIENT_DATA' | 'TOO_EARLY' | 'WORK_CONCENTRATED';
@@ -12,6 +10,7 @@ export type ReportFlag = { id: string; status: FlagStatus; source: string };
 export type ReportMember = {
   memberId: string;
   name: string;
+  isLeader: boolean;
   contributionScore: number | null;
   indicators: Partial<Record<IndicatorKey, number>>;
   flag: ReportFlag | null;
@@ -27,26 +26,34 @@ export type ReportGroup = {
 
 export type AnalysisRunSummary = { id: string; finishedAt: string; mode: string };
 
-export type ProjectReport = {
+type ReportHeader = {
   analysisRun: AnalysisRunSummary | null;
   notice: string;
-  // Reason the report is empty when analysisRun is null (#148).
-  missingData?: string[];
-  flagThresholdK?: number;
-  groups: ReportGroup[];
+  // Why there are no Indicators yet; empty once an analysis has succeeded.
+  missingData: string[];
+  flagThresholdK: number;
 };
 
-export type GroupReport = ReportGroup & {
-  analysisRun: AnalysisRunSummary | null;
-  notice: string;
-  missingData?: string[];
-  flagThresholdK?: number;
-  projectId?: string;
-  projectName?: string;
-};
+export type ProjectReport = ReportHeader & { groups: ReportGroup[] };
+
+// A Group Leader gets the other members without contributionScore, flag and I6 (BR-29).
+export type GroupReport = ReportHeader &
+  ReportGroup & {
+    projectId: string;
+    projectName: string;
+  };
 
 export type ActivityDay = { date: string; commits: number; tasksDone: number; reviews: number };
-export type GroupActivity = { days: ActivityDay[] };
+export type GroupActivity = { from: string; to: string; days: ActivityDay[] };
+
+export type MyReport = {
+  projectId: string;
+  projectName: string;
+  groupId: string;
+  groupName: string;
+  memberId: string;
+  isLeader: boolean;
+};
 
 export type MemberFlag = {
   id: string;
@@ -118,28 +125,20 @@ export type AnalysisRun = {
   newFlags: number;
 };
 
-// MISS-API: using mock this time: report endpoints are built in #148.
 export const getProjectReport = (projectId: string) =>
-  withMissingApiMock(() => api<ProjectReport>(`/projects/${projectId}/report`), mockProjectReport);
+  api<ProjectReport>(`/projects/${projectId}/report`);
 
-// MISS-API: using mock this time
-export const getGroupReport = (groupId: string) =>
-  withMissingApiMock(
-    () => api<GroupReport>(`/groups/${groupId}/report`),
-    () => mockGroupReport(groupId),
-  );
+export const getGroupReport = (groupId: string) => api<GroupReport>(`/groups/${groupId}/report`);
 
-// MISS-API: using mock this time
 export const getGroupActivity = (groupId: string, from?: string, to?: string) => {
   const q = new URLSearchParams();
   if (from) q.set('from', from);
   if (to) q.set('to', to);
   const qs = q.size ? `?${q}` : '';
-  return withMissingApiMock(
-    () => api<GroupActivity>(`/groups/${groupId}/activity${qs}`),
-    mockGroupActivity,
-  );
+  return api<GroupActivity>(`/groups/${groupId}/activity${qs}`);
 };
+
+export const getMyReports = () => api<{ reports: MyReport[] }>('/me/reports');
 
 export const getMemberReport = (groupId: string, memberId: string) =>
   api<MemberReport>(`/groups/${groupId}/members/${memberId}/report`);

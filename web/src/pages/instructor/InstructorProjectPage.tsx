@@ -3,10 +3,8 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
 import { getProjectReport, getRun, runAnalysis, type ProjectReport } from '@/api/report';
-import type { Sourced } from '@/api/missingApi';
 import { AiNotice } from '@/components/AiNotice';
 import { EmptyState } from '@/components/EmptyState';
-import { MockBanner } from '@/components/MockBanner';
 import { StatCard } from '@/components/StatCard';
 import { Toaster } from '@/components/ui/sonner';
 import { Button } from '@/components/ui/button';
@@ -17,7 +15,7 @@ const POLL_MS = 2000;
 
 export function InstructorProjectPage() {
   const { projectId = '' } = useParams();
-  const [report, setReport] = useState<Sourced<ProjectReport> | null>(null);
+  const [report, setReport] = useState<ProjectReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -84,7 +82,7 @@ export function InstructorProjectPage() {
     }
   }
 
-  const data = report?.data;
+  const data = report;
   const run = data?.analysisRun ?? null;
 
   return (
@@ -110,7 +108,6 @@ export function InstructorProjectPage() {
         </div>
       </header>
 
-      {report?.isMock && <MockBanner />}
       <AiNotice />
 
       {loading ? (
@@ -120,11 +117,7 @@ export function InstructorProjectPage() {
       ) : data && !run ? (
         <EmptyState
           title="Chưa có phân tích"
-          description={
-            data.missingData?.length
-              ? `Dữ liệu còn thiếu: ${data.missingData.join('; ')}.`
-              : 'Chưa có lần phân tích thành công nào. Cần Task hoàn thành, commit từ repository của Group hoặc đợt Peer Review đã đóng, rồi bấm "Phân tích lại".'
-          }
+          description='Chưa có lần phân tích thành công nào. Cần Task hoàn thành, commit từ repository của Group hoặc đợt Peer Review đã đóng, rồi bấm "Phân tích lại".'
         />
       ) : data && data.groups.length === 0 ? (
         <EmptyState title="Project chưa có Group" />
