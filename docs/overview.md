@@ -13,7 +13,7 @@ TeamTrace is a web app for university group projects. Instructors create Project
 ## Codebase guide
 
 - [Codebase map](./guide/codebase.md): where things are and how a request travels.
-- [Backend modules](./guide/backend.md): each module's layers and what is not built yet.
+- [Backend modules](./guide/backend.md), [Tasks and LLM](./guide/backend-task.md) and [Analysis and flags](./guide/backend-analysis.md): each module's layers, services and endpoints.
 - [Frontend](./guide/frontend.md): routes, shared components and conventions.
 - [API endpoints](./guide/endpoints.md): every endpoint of the spec and the code that serves it.
 

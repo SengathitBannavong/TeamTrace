@@ -4,7 +4,7 @@ order: 1
 
 # Codebase map
 
-Where things are, and how the code follows (or does not yet follow) [04 Architecture](../../spec/04-architecture.md). Links to files open them on GitHub.
+Where things are, and how the code follows [04 Architecture](../../spec/04-architecture.md). Links to files open them on GitHub.
 
 ## Repository layout
 
@@ -41,32 +41,37 @@ domain/       types and single-object rules (state machines, value checks)
 - [server/src/app.ts](../../server/src/app.ts) takes services as interfaces, so `createApp()` in tests mounts only the routers a test needs.
 - Authentication: [common/http/AuthMiddleware.ts](../../server/src/common/http/AuthMiddleware.ts) reads the `teamtrace_session` httpOnly cookie. `requireRole()` checks the role; the relation to a Project or Group is checked in the service.
 - Errors: services throw `AppError` from [common/http/errors.ts](../../server/src/common/http/errors.ts). The error handler turns it, and any `ZodError`, into the error body of [spec/07 → Errors](../../spec/07-api.md).
-- Events: services publish on [common/event/EventBus.ts](../../server/src/common/event/EventBus.ts), an in-process Observer. No listener is subscribed yet; the notification module will be the first.
+- Events: services publish on [common/event/EventBus.ts](../../server/src/common/event/EventBus.ts), an in-process Observer. `identity/NotificationListener` and `analysis/AnalysisTriggerListener` subscribe to it in `main.ts`; see [Domain events](./backend-analysis.md#domain-events).
 
 ## Modules: spec vs code
 
 | Spec module | Folder | State | Talks to other modules through |
 |---|---|---|---|
-| M1 Identity & Notification | [modules/identity](../../server/src/modules/identity/) | Accounts, sign-in, profile, admin role and lock. Notifications not built | `IAuthService`, `IUserService` |
-| M2 Project & Team | [modules/project](../../server/src/modules/project/) | Projects, Join Code, co-Instructors, Groups, join requests, leader hand-over, grouping lock, leave Group, close and delete Project. Term and auto-close not built | `IGroupService` (the spec calls it `IProjectTeamService`), `IProjectService` |
-| M3 Task | [modules/task](../../server/src/modules/task/) | CRUD, Kanban, status transitions with `task_status_log` | `ITaskService`, `ITaskQuery` |
+| M1 Identity & Notification | [modules/identity](../../server/src/modules/identity/) | Accounts, sign-in, profile, admin role, lock and user search, notifications | `IAuthService`, `IUserService`, `INotificationService` |
+| M2 Project & Team | [modules/project](../../server/src/modules/project/) | Projects with Term, Course and Class Code, Join Code, co-Instructors, Groups, join requests, leader hand-over, grouping lock, leave Group, close (manual and automatic) and delete | `IGroupService` (the spec calls it `IProjectTeamService`), `IProjectService` |
+| M3 Task | [modules/task](../../server/src/modules/task/) | CRUD, Kanban, status transitions, comments with links, Complexity Points suggestion | `ITaskService`, `ITaskQuery`, `IPointSuggestionService` |
 | M4 Git Integration | [modules/git](../../server/src/modules/git/) | Repository link, GitHub account link (OAuth), scheduled sync | `IGitRepositoryService`, `IGitSyncService`, `IGitDataQuery` |
-| M5 Peer Review | [modules/peerreview](../../server/src/modules/peerreview/) | Rounds, draft and submit ratings, progress | `IPeerReviewService` |
-| M6 Contribution Analysis | [modules/analysis](../../server/src/modules/analysis/) | Pure engine only: Indicators and Contribution Score | — |
+| M5 Peer Review | [modules/peerreview](../../server/src/modules/peerreview/) | Rounds, draft and submit ratings, progress | `IPeerReviewService`, `IPeerReviewQuery` |
+| M6 Contribution Analysis | [modules/analysis](../../server/src/modules/analysis/) | Engine, analysis runs, reports, activity, flags and their review | `IContributionAnalysisService`, `IFlagReviewService` |
+| (extra) | [modules/feedback](../../server/src/modules/feedback/) | Instructor feedback to a Group | `IFeedbackService` |
 | (support) | [modules/health](../../server/src/modules/health/) | `GET /health`; the template for a new module | `IHealthService` |
-| (support) | [modules/seed](../../server/src/modules/seed/) | `npm run seed`: synthetic Projects for the demo and ADR 0002 | — |
+| (support) | [modules/seed](../../server/src/modules/seed/) | `npm run seed`: synthetic Projects for the demo and ADR 0002 | none |
 
-Details per module: [Backend modules](./backend.md). Endpoint progress: [API endpoints](./endpoints.md).
+Details per module: [Backend modules](./backend.md), [Tasks and LLM](./backend-task.md) and [Analysis and flags](./backend-analysis.md). Endpoint progress: [API endpoints](./endpoints.md).
 
 ## Subsystems and infrastructure
 
 | Spec | Code | State |
 |---|---|---|
 | `subsystem/github` | [server/src/subsystem/github](../../server/src/subsystem/github/) | GitHub App (`GitHubSubsystem` → `GitHubSubsystemController` → `GitHubBoundary`) and OAuth. `Unconfigured*` variants answer 503 when no credentials are set; `Fake*` variants serve tests |
-| `subsystem/anomaly` | — | Not started (Isolation Forest, ADR 0001) |
-| `subsystem/llm` | — | Not started (UC28, ADR 0006) |
-| `infrastructure/scheduler` | [SyncScheduler.ts](../../server/src/infrastructure/scheduler/SyncScheduler.ts) | node-cron runs the GitHub sync (`SYNC_CRON`) |
-| `infrastructure/worker` | — | Not started (analysis in `worker_threads`, ADR 0005) |
+| `subsystem/anomaly` | [server/src/subsystem/anomaly](../../server/src/subsystem/anomaly/) | Isolation Forest (ADR 0001): `AnomalyDetectionSubsystem` → `AnomalyDetectionController` → `IsolationForestBoundary` (100 trees, sample 256) |
+| `subsystem/llm` | [server/src/subsystem/llm](../../server/src/subsystem/llm/) | Complexity Points suggestion (UC28, ADR 0006): `LLMSubsystem` → `LLMSubsystemController` → `LLMBoundary`, any OpenAI-compatible Chat Completions API. `FakeLLMService` serves tests. Off unless configured |
+| `infrastructure/scheduler` | [infrastructure/scheduler](../../server/src/infrastructure/scheduler/) | node-cron: `SyncScheduler` runs the GitHub sync (`SYNC_CRON`); `ProjectCloseScheduler` closes ended Projects |
+| `infrastructure/worker` | none | Not built. The analysis runs in the server process, not in a `worker_threads` worker (ADR 0005 is not yet followed) |
+
+## Web app
+
+The React app in [web/src](../../web/src/) has one folder per concern: `api/` (clients), `auth/`, `pages/` (by role and area), `components/`, `lib/`. Routes and pages: [Frontend](./frontend.md).
 
 ## Where the rules are enforced
 
