@@ -39,7 +39,7 @@ Tập validation cho cùng kết luận: HYBRID đạt precision 0.65 và recall
 1. **Mô hình bắt được mẫu mà luật bỏ sót.** Với TINY_COMMITS (commit nhiều ngày nhưng rất ít dòng), luật chỉ bắt được 37.5 %, còn HYBRID bắt được 100 %. Đây đúng là lý do có mô hình (US-32).
 2. **Không gắn cờ người gánh việc:** CARRIES_GROUP bị gắn cờ 0 % ở cả hai cách (BR-31).
 3. **Điểm yếu là vai trò không code.** DOC_ROLE bị gắn cờ nhầm 29 % khi chỉ dùng luật và 92 % khi dùng HYBRID, phần lớn do mô hình. Trong Group có vai trò không code, tỉ lệ gắn cờ nhầm là 25.8 %, trong khi các loại Group khác không quá 3.2 %. Đây đúng là tình huống ADR 0002 đã lường trước. ADR 0002 đề nghị thử giảm trọng số I3, I4 hoặc chạy mô hình riêng theo loại đề tài, rồi ghi kết quả vào ADR 0001. Việc đó là thay đổi hành vi, cần nhóm quyết định và mở issue riêng; T35 không đổi cấu hình.
-4. Vì cờ chỉ là yêu cầu xem xét và giảng viên quyết định (BR-22), gắn cờ nhầm vai trò tài liệu là chấp nhận được trong MVP, với điều kiện giao diện hiển thị đủ dữ liệu gốc để giảng viên bác bỏ nhanh.
+4. **Câu hỏi cho nhóm:** cờ chỉ là yêu cầu xem xét và giảng viên quyết định (BR-22). Vậy mức gắn cờ nhầm này có chấp nhận được trong MVP không, nếu giao diện hiển thị đủ dữ liệu gốc để giảng viên bác bỏ nhanh? Hay phải xử lý trước khi demo?
 
 ## Giới hạn
 
