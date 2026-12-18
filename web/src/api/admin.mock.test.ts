@@ -13,7 +13,7 @@ describe('mockUsers', () => {
 
   it('filters by role and combines with the query', () => {
     expect(mockUsers('', 'ADMIN')).toHaveLength(1);
-    expect(mockUsers('hust', 'INSTRUCTOR').every((u) => u.role === 'INSTRUCTOR')).toBe(true);
+    expect(mockUsers('mock', 'INSTRUCTOR').every((u) => u.role === 'INSTRUCTOR')).toBe(true);
     expect(mockUsers('an.nv', 'INSTRUCTOR')).toHaveLength(0);
   });
 });
