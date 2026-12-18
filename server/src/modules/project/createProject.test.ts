@@ -52,7 +52,14 @@ function signedIn(role: Role) {
   return { id: account.id, cookie: `${SESSION_COOKIE}=${tokens.issue(account.id).token}` };
 }
 
-const valid = { name: 'IT4490 Group project', startDate: '2026-09-07', endDate: '2026-12-20' };
+const valid = {
+  name: 'IT4490 Group project',
+  term: '20261',
+  courseCode: 'IT4490',
+  classCode: '157240',
+  startDate: '2026-09-07',
+  endDate: '2026-12-20',
+};
 
 const create = (cookie: string, body: object) =>
   request(app).post('/api/v1/projects').set('Cookie', cookie).send(body);

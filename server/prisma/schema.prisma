@@ -357,6 +357,9 @@ model pr_review {
 model project {
   id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name                     String                     @db.VarChar(200)
+  term                     String                     @db.Char(5)
+  course_code              String                     @db.VarChar(20)
+  class_code               String                     @db.VarChar(20)
   start_date               DateTime                   @db.Date
   end_date                 DateTime                   @db.Date
   min_group_size           Int                        @default(3) @db.SmallInt
@@ -375,6 +378,8 @@ model project {
   project_instructor       project_instructor[]
   project_member           project_member[]
   student_group            student_group[]
+
+  @@index([term], map: "ix_project_term")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

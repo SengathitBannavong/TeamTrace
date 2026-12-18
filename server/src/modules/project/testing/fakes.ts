@@ -1,7 +1,7 @@
 import {
   JoinCodeTakenError,
-  type AnalysisSettingsChange,
   type NewProject,
+  type ProjectChange,
   type ProjectConfig,
   type ProjectDetail,
 } from '../domain/ProjectConfig.js';
@@ -85,14 +85,24 @@ export class InMemoryProjectRepository implements IProjectRepository, ICoInstruc
     return 'REMOVED';
   }
 
-  async updateAnalysisSettings(
-    projectId: string,
-    change: AnalysisSettingsChange,
-  ): Promise<ProjectDetail> {
+  async updateSettings(projectId: string, change: ProjectChange): Promise<ProjectDetail> {
     const row = this.get(projectId);
     if (change.weights) row.weights = { ...change.weights };
     if (change.flagThresholdK !== undefined) row.flagThresholdK = change.flagThresholdK;
+    if (change.term !== undefined) row.term = change.term;
+    if (change.courseCode !== undefined) row.courseCode = change.courseCode;
+    if (change.classCode !== undefined) row.classCode = change.classCode;
+    if (change.endDate !== undefined) row.endDate = change.endDate;
     return toDetail(row);
+  }
+
+  async closeEndedBefore(cutoff: Date): Promise<number> {
+    const due = this.rows.filter((r) => r.status === 'ACTIVE' && r.endDate < cutoff);
+    for (const row of due) {
+      row.status = 'CLOSED';
+      row.groupingLocked = true;
+    }
+    return due.length;
   }
 
   async closeProject(projectId: string): Promise<ProjectDetail> {

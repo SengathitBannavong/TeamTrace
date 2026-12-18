@@ -18,6 +18,9 @@ export type ProjectStatus = 'ACTIVE' | 'CLOSED';
 
 export type ProjectSettings = {
   name: string;
+  term: string;
+  courseCode: string;
+  classCode: string;
   startDate: Date;
   endDate: Date;
   minGroupSize: number;
@@ -40,6 +43,40 @@ export type AnalysisSettingsChange = {
   weights?: IndicatorWeights;
   flagThresholdK?: number;
 };
+
+export type ProjectChange = AnalysisSettingsChange & {
+  term?: string;
+  courseCode?: string;
+  classCode?: string;
+  endDate?: Date;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// BR-33: a grace period for flag decisions, explanations and Peer Review after the end date.
+export const CLOSE_AFTER_DAYS = 30;
+
+export const closingDate = (endDate: Date): Date =>
+  new Date(endDate.getTime() + CLOSE_AFTER_DAYS * DAY_MS);
+
+// The calendar day in Vietnam, as a UTC midnight like the DATE columns Prisma returns.
+export const vietnamToday = (now: Date): Date =>
+  new Date(`${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })}T00:00:00Z`);
+
+// Projects whose end date is before this day are past the grace period: end_date < today - 30.
+export const autoCloseCutoff = (now: Date): Date =>
+  new Date(vietnamToday(now).getTime() - CLOSE_AFTER_DAYS * DAY_MS);
+
+// FR46: active Projects first, then the archive; newest Term first within each.
+export function sortForList(projects: ProjectDetail[]): ProjectDetail[] {
+  const rank = (p: ProjectDetail) => (p.status === 'ACTIVE' ? 0 : 1);
+  return [...projects].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      b.term.localeCompare(a.term) ||
+      b.startDate.getTime() - a.startDate.getTime() ||
+      a.name.localeCompare(b.name),
+  );
+}
 
 // spec/05-design.md → IProjectTeamService.getConfig: what the next analysis run reads.
 export type ProjectConfig = {

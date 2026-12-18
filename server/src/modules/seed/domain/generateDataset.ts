@@ -106,6 +106,9 @@ function addProject(ctx: Context, plan: ProjectPlan, index: number, instructorId
   const project: SeedProject = {
     id: rng.uuid(),
     name: plan.name,
+    term: '20261',
+    courseCode: 'IT4490',
+    classCode: String(157240 + index),
     startDate: new Date(startDay * DAY),
     endDate: new Date((vnDay(now) + plan.weeksLeft * 7) * DAY),
     joinCode: `SEED${index + 1}${rng.hex(3).toUpperCase()}`,

@@ -4,11 +4,13 @@ DECLARE u1 UUID; u2 UUID; p UUID; g UUID; m1 UUID; m2 UUID; t UUID; c UUID;
 BEGIN
   INSERT INTO app_user(name,email,password_hash) VALUES ('A','a@x','h') RETURNING id INTO u1;
   INSERT INTO app_user(name,email,password_hash) VALUES ('B','b@x','h') RETURNING id INTO u2;
-  INSERT INTO project(name,start_date,end_date,join_code) VALUES ('P','2026-09-01','2026-12-31','ABCD1234') RETURNING id INTO p;
+  INSERT INTO project(name,term,course_code,class_code,start_date,end_date,join_code) VALUES ('P','20261','IT4490','157240','2026-09-01','2026-12-31','ABCD1234') RETURNING id INTO p;
   INSERT INTO student_group(project_id,name) VALUES (p,'G1') RETURNING id INTO g;
   INSERT INTO group_member(group_id,user_id,is_leader) VALUES (g,u1,TRUE) RETURNING id INTO m1;
   INSERT INTO group_member(group_id,user_id) VALUES (g,u2) RETURNING id INTO m2;
 
+  BEGIN INSERT INTO project(name,term,course_code,class_code,start_date,end_date,join_code) VALUES ('Q','20264','IT4490','1','2026-09-01','2026-12-31','ABCD1235');
+        RAISE EXCEPTION 'FAIL: term 20264'; EXCEPTION WHEN check_violation THEN END;
   BEGIN INSERT INTO group_member(group_id,user_id,is_leader) VALUES (g,u2,TRUE);
         RAISE EXCEPTION 'FAIL: 2 leader'; EXCEPTION WHEN unique_violation THEN END;
   BEGIN INSERT INTO task(group_id,title,deadline,complexity_points) VALUES (g,'t',now(),4);

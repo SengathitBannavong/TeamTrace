@@ -55,6 +55,9 @@ beforeEach(async () => {
   student = signedIn('STUDENT');
   const project = await service.createProject(owner.id, {
     name: projectName,
+    term: '20261',
+    courseCode: 'IT4490',
+    classCode: '157240',
     startDate: new Date('2026-09-07'),
     endDate: new Date('2026-12-20'),
   });

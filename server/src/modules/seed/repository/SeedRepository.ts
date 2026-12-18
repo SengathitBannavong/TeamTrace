@@ -55,6 +55,9 @@ export class PrismaSeedRepository implements ISeedRepository {
           data: data.projects.map((p) => ({
             id: p.id,
             name: p.name,
+            term: p.term,
+            course_code: p.courseCode,
+            class_code: p.classCode,
             start_date: p.startDate,
             end_date: p.endDate,
             join_code: p.joinCode,

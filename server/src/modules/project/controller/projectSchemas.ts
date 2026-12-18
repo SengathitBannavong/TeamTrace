@@ -14,9 +14,27 @@ export const flagThresholdK = z.number().min(0.1).max(0.9);
 
 const day = z.iso.date().transform((s) => new Date(`${s}T00:00:00Z`));
 
+// YYYYS: a 4-digit year and term 1–3, e.g. 20261.
+export const term = z
+  .string()
+  .trim()
+  .regex(/^\d{4}[1-3]$/, 'Term must be YYYYS with S from 1 to 3, e.g. 20261');
+export const courseCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{2,20}$/, 'Course Code must be 2-20 letters or digits, e.g. IT4490');
+export const classCode = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9]{1,20}$/, 'Class Code must be 1-20 letters or digits, e.g. 157240');
+
 export const createProjectBody = z
   .strictObject({
     name: z.string().trim().min(3).max(100),
+    term,
+    courseCode,
+    classCode,
     startDate: day,
     endDate: day,
     minGroupSize: z.number().int().min(1).max(10).optional(),
@@ -44,10 +62,17 @@ export const createProjectBody = z
     }
   });
 
-// US-07: only the analysis settings are editable here; the AC names weights and k.
+// US-07 analysis settings, plus the Term fields and the end date (#130).
 export const updateProjectBody = z
-  .strictObject({ weights: weights.optional(), flagThresholdK: flagThresholdK.optional() })
-  .refine((b) => b.weights !== undefined || b.flagThresholdK !== undefined, {
+  .strictObject({
+    weights: weights.optional(),
+    flagThresholdK: flagThresholdK.optional(),
+    term: term.optional(),
+    courseCode: courseCode.optional(),
+    classCode: classCode.optional(),
+    endDate: day.optional(),
+  })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), {
     message: 'Nothing to update',
   });
 

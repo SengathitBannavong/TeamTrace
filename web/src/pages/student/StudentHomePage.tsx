@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '@/api/client';
 import { projectApi, type StudentProject } from '@/api/projects';
+import { ProjectSectionList } from '@/components/ProjectSectionList';
 import { useAuth } from '@/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -144,7 +145,7 @@ export function StudentHomePage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Project của tôi</h2>
+        <h2 className="sr-only">Project của tôi</h2>
         {loadingProjects ? (
           <p className="text-sm text-muted-foreground">Đang tải danh sách Project…</p>
         ) : projectsError ? (
@@ -156,19 +157,21 @@ export function StudentHomePage() {
             Bạn chưa tham gia Project nào.
           </p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {projects.map((project) => (
+          <ProjectSectionList
+            projects={projects}
+            renderItem={(project) => (
               <li key={project.id} className="rounded-lg border bg-card p-4">
                 <h3 className="font-semibold">{project.name}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {formatDate(project.startDate)} – {formatDate(project.endDate)}
+                  {project.courseCode} · Lớp {project.classCode} · {formatDate(project.startDate)} –{' '}
+                  {formatDate(project.endDate)}
                 </p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {project.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã đóng'}
+                  {project.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã đóng · chỉ xem'}
                 </p>
               </li>
-            ))}
-          </ul>
+            )}
+          />
         )}
       </section>
     </div>

@@ -21,6 +21,9 @@ CREATE TABLE app_user (                       -- "user" is an SQL keyword
 CREATE TABLE project (
   id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name                    VARCHAR(200) NOT NULL,
+  term                    CHAR(5) NOT NULL CHECK (term ~ '^[0-9]{4}[1-3]$'),            -- YYYYS, e.g. 20261 (FR46)
+  course_code             VARCHAR(20) NOT NULL CHECK (course_code ~ '^[A-Z0-9]{2,20}$'),  -- e.g. IT4490
+  class_code              VARCHAR(20) NOT NULL CHECK (class_code ~ '^[A-Za-z0-9]{1,20}$'), -- e.g. 157240
   start_date              DATE NOT NULL,
   end_date                DATE NOT NULL,
   min_group_size          SMALLINT NOT NULL DEFAULT 3,
@@ -37,6 +40,7 @@ CREATE TABLE project (
   CHECK (end_date > start_date),
   CHECK (min_group_size >= 1 AND min_group_size <= max_group_size)
 );
+CREATE INDEX ix_project_term ON project (term);                         -- FR46: list by Term
 
 CREATE TABLE project_instructor (
   project_id UUID NOT NULL REFERENCES project(id) ON DELETE CASCADE,
