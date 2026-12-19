@@ -1,0 +1,17 @@
+# Never send secrets or local builds into the demo image (NFR-07).
+.env
+.env.*
+secrets/
+*.pem
+**/node_modules
+**/dist
+server/src/generated/
+server/seed-labels.json
+.git
+.github
+.vscode
+.idea
+docs
+spec
+coverage
+*.log
