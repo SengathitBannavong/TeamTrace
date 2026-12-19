@@ -17,7 +17,10 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces",
     "build": "npm run build --workspaces",
-    "seed": "npm run seed -w server --"
+    "seed": "npm run seed -w server --",
+    "demo:up": "docker compose --profile demo up -d --build --wait",
+    "demo:seed": "docker compose run --rm seed",
+    "demo:down": "docker compose --profile demo down"
   },
   "allowScripts": {
     "prisma@7.10.1": true,
