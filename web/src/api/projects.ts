@@ -13,7 +13,14 @@ export type StudentProject = {
   status: 'ACTIVE' | 'CLOSED';
   groupingLocked: boolean;
   joinCode?: string;
+  flagThresholdK?: number;
+  weights?: IndicatorWeights;
+  // Only GET /projects/:id fills this, and only for an Instructor of the Project.
+  instructors?: CoInstructor[];
 };
+
+export type IndicatorWeights = Record<'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6', number>;
+export type CoInstructor = { id: string; name: string; email: string };
 
 export type NewProjectInput = {
   name: string;
@@ -25,11 +32,22 @@ export type NewProjectInput = {
 };
 
 export type ProjectEdit = Partial<
-  Pick<NewProjectInput, 'term' | 'courseCode' | 'classCode' | 'endDate'>
+  Pick<NewProjectInput, 'term' | 'courseCode' | 'classCode' | 'endDate'> & {
+    weights: IndicatorWeights;
+    flagThresholdK: number;
+  }
 >;
 
 export const projectApi = {
   listMine: () => api<{ projects: StudentProject[] }>('/projects'),
+  get: (projectId: string) => api<{ project: StudentProject }>(`/projects/${projectId}`),
+  addInstructor: (projectId: string, email: string) =>
+    api<{ instructor: CoInstructor }>(`/projects/${projectId}/instructors`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  removeInstructor: (projectId: string, userId: string) =>
+    api<void>(`/projects/${projectId}/instructors/${userId}`, { method: 'DELETE' }),
   create: (input: NewProjectInput) =>
     api<{ project: StudentProject }>('/projects', {
       method: 'POST',

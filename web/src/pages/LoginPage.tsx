@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { afterLoginPath, homeFor } from '@/auth/roles';
@@ -79,6 +79,12 @@ export function LoginPage() {
         <Button type="submit" className="w-full" disabled={submitting}>
           {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </Button>
+        <p className="text-center text-sm text-muted-foreground">
+          Chưa có tài khoản?{' '}
+          <Link to="/register" className="text-primary hover:underline">
+            Đăng ký
+          </Link>
+        </p>
       </form>
     </div>
   );

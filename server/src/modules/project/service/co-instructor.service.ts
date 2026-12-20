@@ -5,6 +5,7 @@ import type { ICoInstructorRepository } from '../repository/co-instructor.reposi
 import type { CoInstructor } from '../domain/co-instructor.js';
 
 export interface ICoInstructorService {
+  list(projectId: string): Promise<CoInstructor[]>;
   add(actorId: string, projectId: string, email: string): Promise<CoInstructor>;
   remove(actorId: string, projectId: string, userId: string): Promise<void>;
 }
@@ -21,6 +22,10 @@ export class CoInstructorService implements ICoInstructorService {
     private readonly assignments: ICoInstructorRepository,
     private readonly users: Pick<IUserService, 'findByEmail'>,
   ) {}
+
+  list(projectId: string): Promise<CoInstructor[]> {
+    return this.assignments.list(projectId);
+  }
 
   async add(actorId: string, projectId: string, email: string): Promise<CoInstructor> {
     await this.assertCanManage(actorId, projectId);

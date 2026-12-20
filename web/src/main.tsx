@@ -18,6 +18,7 @@ import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { RegisterPage } from './pages/RegisterPage';
 import { ProjectGroupsPage } from './pages/group/ProjectGroupsPage';
 import { GroupRepositoryPage } from './pages/group/GroupRepositoryPage';
 import { UiKitPage } from './pages/dev/UiKitPage';
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
               <Route index element={<RoleHomeRedirect />} />

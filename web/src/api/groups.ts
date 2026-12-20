@@ -37,6 +37,11 @@ export const groupApi = {
       method: 'POST',
       body: JSON.stringify({ name }),
     }),
+  transferLeader: (groupId: string, newLeaderId: string) =>
+    api<{ groupId: string; leaderId: string }>(`/groups/${groupId}/leader`, {
+      method: 'PUT',
+      body: JSON.stringify({ newLeaderId }),
+    }),
   requestJoin: (groupId: string) =>
     api<JoinRequest>(`/groups/${groupId}/join-requests`, { method: 'POST' }),
   cancelRequest: (requestId: string) =>

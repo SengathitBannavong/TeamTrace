@@ -168,7 +168,7 @@ Endpoints a Group Leader can call never return another member's flag, Contributi
 ## Key endpoints in detail
 
 ### POST `/projects` · PATCH `/projects/:projectId` · GET `/projects` (UC04, FR46)
-Body adds `term`, `courseCode`, `classCode` to the existing fields (limits in 03-use-cases). Every Project in a response carries them with `status` (`ACTIVE` / `CLOSED`) and `closesAt` (end date + 30 days, BR-33). `GET /projects` returns `ACTIVE` first, then `CLOSED`, each by `term` descending. A closed Project rejects every write with `409 CONFLICT`, `details.reason = "PROJECT_CLOSED"`, including PATCH of the end date.
+Body adds `term`, `courseCode`, `classCode` to the existing fields (limits in 03-use-cases). Every Project in a response carries them with `status` (`ACTIVE` / `CLOSED`) and `closesAt` (end date + 30 days, BR-33). `GET /projects` returns `ACTIVE` first, then `CLOSED`, each by `term` descending. A closed Project rejects every write with `409 CONFLICT`, `details.reason = "PROJECT_CLOSED"`, including PATCH of the end date. `GET /projects/:projectId` adds `instructors: [{ id, name, email }]` when the caller is an Instructor of the Project.
 
 ### POST `/auth/login` (UC01)
 Body `{ "email", "password" }` (valid email, password 8–72 chars) → `200 { user: { id, name, email, role } }` + cookie. Errors: 400; 401 for wrong email or password (same message, no account enumeration); 403 `ACCOUNT_LOCKED`.

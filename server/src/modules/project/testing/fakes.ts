@@ -63,6 +63,14 @@ export class InMemoryProjectRepository implements IProjectRepository, ICoInstruc
     return true;
   }
 
+  async list(projectId: string) {
+    return this.get(projectId).instructorIds.map((id) => ({
+      id,
+      name: `Instructor ${id}`,
+      email: `${id}@uni.edu`,
+    }));
+  }
+
   async add(
     projectId: string,
     userId: string,

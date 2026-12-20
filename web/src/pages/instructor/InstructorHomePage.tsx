@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { ApiError } from '@/api/client';
 import { ProjectFormDialog } from '@/components/ProjectFormDialog';
+import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { ProjectSectionList } from '@/components/ProjectSectionList';
 import { formatDate } from '@/lib/date';
 
@@ -26,6 +27,8 @@ export function InstructorHomePage() {
   const [confirmationName, setConfirmationName] = useState('');
   // null: closed; 'new': create; a Project: edit it.
   const [formFor, setFormFor] = useState<StudentProject | 'new' | null>(null);
+
+  const [settingsFor, setSettingsFor] = useState<StudentProject | null>(null);
 
   function saved(project: StudentProject) {
     setProjects((current) => [project, ...current.filter((item) => item.id !== project.id)]);
@@ -119,6 +122,9 @@ export function InstructorHomePage() {
                     <Button variant="outline" onClick={() => setFormFor(project)}>
                       Sửa
                     </Button>
+                    <Button variant="outline" onClick={() => setSettingsFor(project)}>
+                      Cài đặt
+                    </Button>
                     <Button variant="outline" onClick={() => void closeProject(project)}>
                       Đóng Project
                     </Button>
@@ -145,6 +151,10 @@ export function InstructorHomePage() {
           onClose={() => setFormFor(null)}
           onSaved={saved}
         />
+      )}
+
+      {settingsFor && (
+        <ProjectSettingsDialog projectId={settingsFor.id} onClose={() => setSettingsFor(null)} />
       )}
 
       <Dialog

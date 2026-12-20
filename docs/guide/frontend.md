@@ -43,6 +43,7 @@ Everyone signed in:
 | Route | Page | Shows |
 |---|---|---|
 | `/login` | [LoginPage.tsx](../../web/src/pages/LoginPage.tsx) | Sign-in (no session needed) |
+| `/register` | [RegisterPage.tsx](../../web/src/pages/RegisterPage.tsx) | Create a Student account (no session needed) |
 | `/` | `RoleHomeRedirect` | Redirects to the role's home |
 | `/notifications` | [NotificationsPage.tsx](../../web/src/pages/NotificationsPage.tsx) | Notifications, mark as read |
 | `/profile` | [ProfilePage.tsx](../../web/src/pages/ProfilePage.tsx) | Profile, password, GitHub account link |

@@ -60,3 +60,20 @@ export function validateProjectForm(form: NewProjectInput): ProjectFormErrors {
   }
   return errors;
 }
+
+export const INDICATOR_CODES = ['I1', 'I2', 'I3', 'I4', 'I5', 'I6'] as const;
+export type SettingsForm = Record<(typeof INDICATOR_CODES)[number] | 'k', string>;
+
+export const weightTotal = (form: SettingsForm): number =>
+  INDICATOR_CODES.reduce((sum, code) => sum + Number(form[code]), 0);
+
+// Same rules as PATCH /projects/:projectId (US-07, BR-16, BR-17). Returns null when valid.
+export function validateSettings(form: SettingsForm): string | null {
+  const whole = INDICATOR_CODES.every((code) => /^\d{1,3}$/.test(form[code].trim()));
+  if (!whole) return 'Mỗi trọng số là số nguyên từ 0 đến 100.';
+  const total = weightTotal(form);
+  if (total !== 100) return `Tổng trọng số phải bằng 100% (hiện là ${total}%).`;
+  const k = Number(form.k);
+  if (form.k.trim() === '' || !(k >= 0.1 && k <= 0.9)) return 'Ngưỡng gắn cờ từ 0,1 đến 0,9.';
+  return null;
+}
