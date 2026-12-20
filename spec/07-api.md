@@ -73,11 +73,12 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC05 | POST | `/projects/join` | ProjectController.join | ProjectService.joinProject | Student |
 | UC23 | PUT | `/projects/:projectId/grouping-lock` | ProjectController.setGroupingLock | GroupService.setGroupingLock | Instructor |
 | UC23 | PUT | `/projects/:projectId/students/:userId/group` | ProjectController.assignStudent | GroupService.assignStudent | Instructor |
+| UC23 | DELETE | `/projects/:projectId/students/:userId/group` | GroupManagementController.removeStudent | GroupService.removeStudent | Instructor |
 | UC06 | GET | `/projects/:projectId/groups` | GroupController.list | IProjectTeamService.listGroups | Instructor, Project member |
 | UC06 | POST | `/projects/:projectId/groups` | GroupController.create | GroupService.createGroup | Student (Project member) |
 | UC06 | GET | `/groups/:groupId` | GroupController.get | GroupService.getGroup | Instructor, Project member |
 | UC06 | PATCH | `/groups/:groupId` | GroupController.rename | GroupService.renameGroup | Leader |
-| UC06 | PUT | `/groups/:groupId/leader` | GroupController.transferLeader | GroupService.transferLeader | Leader |
+| UC06 | PUT | `/groups/:groupId/leader` | GroupController.transferLeader | GroupService.transferLeader | Leader; Instructor (BR-32) |
 | UC06 | DELETE | `/groups/:groupId` | GroupController.delete | GroupService.deleteGroup | Leader (only member left) |
 | UC24 | POST | `/groups/:groupId/join-requests` | GroupController.requestJoin | GroupService.requestJoin | Student |
 | UC24 | DELETE | `/join-requests/:requestId` | GroupController.cancelRequest | GroupService.cancelJoinRequest | Student (requester) |
@@ -116,11 +117,11 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC08 | DELETE | `/groups/:groupId/repository` | GitController.unlinkRepository | GitAccountService.unlinkRepository | Leader |
 | UC15 | — | (schedule, every 6 h) | SyncScheduler.start | IGitSyncService.syncAll | System |
 | UC15 | POST | `/groups/:groupId/repository/sync` | GitController.syncNow | IGitSyncService.syncRepository | Leader, Instructor |
-| UC12 | GET | `/groups/:groupId/unattributed-commits` | GitController.listUnattributed | GitClaimService.listUnattributed | Member |
-| UC12 | POST | `/groups/:groupId/email-claims` | GitController.claimEmail | GitClaimService.claimEmail | Member |
-| UC33 | GET | `/groups/:groupId/email-claims?status=` | GitController.listClaims | GitClaimService.listClaims | Leader |
-| UC33 | POST | `/email-claims/:claimId/approve` | GitController.approveClaim | GitClaimService.approveClaim | Leader; Instructor when the claimant is the Leader (BR-12) |
-| UC33 | POST | `/email-claims/:claimId/reject` | GitController.rejectClaim | GitClaimService.rejectClaim | Leader; Instructor when the claimant is the Leader (BR-12) |
+| UC12 | GET | `/groups/:groupId/unattributed-commits` | GitClaimController | GitClaimService.listUnattributed | Member, Instructor |
+| UC12 | POST | `/groups/:groupId/email-claims` | GitClaimController | GitClaimService.claimEmail | Member |
+| UC33 | GET | `/groups/:groupId/email-claims` | GitClaimController | GitClaimService.listClaims | Leader, Instructor (all); Member (their own) |
+| UC33 | POST | `/email-claims/:claimId/approve` | GitClaimController | GitClaimService.approveClaim | Leader; Instructor when the claimant is the Leader (BR-12) |
+| UC33 | POST | `/email-claims/:claimId/reject` | GitClaimController | GitClaimService.rejectClaim | Leader; Instructor when the claimant is the Leader (BR-12) |
 
 ### M5 · Peer Review
 
@@ -134,6 +135,7 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC14 | GET | `/peer-review-rounds/:roundId/my-submission` | PeerReviewController.getMine | PeerReviewService.getOrCreateDraft | Student |
 | UC14 | PUT | `/peer-review-rounds/:roundId/my-submission` | PeerReviewController.saveDraft | PeerReviewService.saveDraft | Student (round open) |
 | UC14 | POST | `/peer-review-rounds/:roundId/my-submission/submit` | PeerReviewController.submit | PeerReviewService.submit | Student (round open) |
+| UC14 | GET | `/projects/:projectId/my-peer-review-results` | PeerReviewController | PeerReviewService.listMyResults | Student (own average, BR-14) |
 
 ### M6 · Analysis and Contribution Flags
 
@@ -161,7 +163,7 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC32 | POST | `/flags/:flagId/request-explanation` | FlagController.requestExplanation | IFlagReviewService.requestExplanation | Instructor |
 | UC19 | GET | `/me/flags` | FlagController.listMine | FlagReviewService.listForStudent | Student |
 | UC19 | POST | `/flags/:flagId/explanations` | FlagController.submitExplanation | IFlagReviewService.submitExplanation | Flagged Student (flag `AWAITING_EXPLANATION`) |
-Total: 87 HTTP endpoints and 4 internal flows (UC15 schedule, UC16 after sync, UC29, UC31). Every one of the 34 use cases has at least one row.
+Total: 89 HTTP endpoints and 4 internal flows (UC15 schedule, UC16 after sync, UC29, UC31). Every one of the 34 use cases has at least one row.
 
 Endpoints a Group Leader can call never return another member's flag, Contribution Score or Peer Review (ADR 0003, BR-29, NFR-11, NFR-12). Filter in the service, never in the frontend.
 
@@ -172,6 +174,18 @@ Body adds `term`, `courseCode`, `classCode` to the existing fields (limits in 03
 
 ### GET `/projects/:projectId/groups` (UC06, UC23)
 Returns `{ groups: [{ id, name, leaderId, members: [{ userId, name, isLeader }] }] }`. An Instructor of the Project also receives `ungrouped: [{ userId, name }]`, the Project members in no Group, to add them with `PUT /projects/:projectId/students/:userId/group`. Assigning a Student cancels their pending join requests in the Project.
+
+### Changing a Group (UC06, UC23)
+- `POST /projects/:projectId/join-code` → `200 { project }` with the new `joinCode`; the old code stops working at once.
+- `PATCH /groups/:groupId` body `{ name }` (1–100) → `200 { group: { id, name } }`; 409 `GROUP_NAME_TAKEN`.
+- `DELETE /groups/:groupId` → `204`; 409 `GROUP_NOT_EMPTY` while another member is active, `GROUPING_LOCKED` after the lock. The Group's data is deleted with it.
+- `DELETE /projects/:projectId/students/:userId/group` → `204`. The membership becomes `LEFT` (BR-05) and unfinished Tasks go to the Group Leader in To Do (BR-32), who is notified; the same hand-over happens when a Student leaves or is moved. 409 `LEADER_TRANSFER_REQUIRED` for the Group Leader: the Instructor first appoints another with `PUT /groups/:groupId/leader`.
+
+### Unattributed Commits (UC12, UC33)
+`GET /groups/:groupId/unattributed-commits` → `{ emails: [{ email, commits, linesChanged, firstDay, lastDay }] }`, with the same filters as the Indicators (BR-25). `POST /groups/:groupId/email-claims` body `{ email }` → `201 { claim }`; 404 when no Unattributed Commit has the email; 409 `EMAIL_ALREADY_ASSIGNED` or `DUPLICATE_PENDING_CLAIM`. `GET` lists claims with `canDecide`. Approving rejects the other pending claims of that email, and the commits count from the next analysis. Deciding twice → 409 `INVALID_TRANSITION`.
+
+### GET `/projects/:projectId/my-peer-review-results` (UC14, BR-14)
+→ `{ results: [{ roundId, closedAt, average }] }`, newest first: only closed rounds with at least 2 Submitted ratings of the caller. Never who rated, a single score or a comment.
 
 ### POST `/auth/login` (UC01)
 Body `{ "email", "password" }` (valid email, password 8–72 chars) → `200 { user: { id, name, email, role } }` + cookie. Errors: 400; 401 for wrong email or password (same message, no account enumeration); 403 `ACCOUNT_LOCKED`.

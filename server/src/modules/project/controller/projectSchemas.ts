@@ -77,6 +77,7 @@ export const updateProjectBody = z
   });
 
 export const projectIdParam = z.object({ projectId: z.uuid() });
+export const projectStudentParam = z.object({ projectId: z.uuid(), userId: z.uuid() });
 
 // FR40: the Student must accept the data notice; the server records it, so it checks it too.
 export const joinProjectBody = z.strictObject({

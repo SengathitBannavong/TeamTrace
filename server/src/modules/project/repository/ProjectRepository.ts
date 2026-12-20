@@ -25,6 +25,8 @@ export interface IProjectRepository {
   /** Closes every ACTIVE Project with end_date < cutoff; already closed ones are untouched. @returns how many closed */
   closeEndedBefore(cutoff: Date): Promise<number>;
   deleteProject(projectId: string): Promise<boolean>;
+  /** @throws JoinCodeTakenError */
+  setJoinCode(projectId: string, joinCode: string): Promise<ProjectDetail>;
   findConfig(projectId: string): Promise<ProjectConfig | null>;
 }
 
@@ -190,6 +192,22 @@ export class PrismaProjectRepository implements IProjectRepository {
       include: WITH_WEIGHTS,
     });
     return toDetail(row);
+  }
+
+  async setJoinCode(projectId: string, joinCode: string): Promise<ProjectDetail> {
+    try {
+      const row = await this.prisma.project.update({
+        where: { id: projectId },
+        data: { join_code: joinCode },
+        include: WITH_WEIGHTS,
+      });
+      return toDetail(row);
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new JoinCodeTakenError(joinCode);
+      }
+      throw err;
+    }
   }
 
   async closeEndedBefore(cutoff: Date): Promise<number> {

@@ -2,6 +2,7 @@ import { ApiError } from '@/api/client';
 import type { FlagDecision, FlagEvent } from '@/api/flags';
 import type { FlagStatus } from '@/api/report';
 import type { FlagState } from './flag';
+import { DEFAULT_K } from './report';
 
 // spec/03-use-cases.md → Flag decision reason: 10–2000 characters.
 export const REASON_MIN = 10;
@@ -82,3 +83,28 @@ const BADGE: Partial<Record<FlagStatus, FlagState>> = {
 
 // AUTO_CLOSED has no badge: nobody decided it.
 export const badgeState = (status: FlagStatus): FlagState | null => BADGE[status] ?? null;
+
+// FR31: ideas for the Instructor to check by other means; fixed texts, not a judgement about the Student.
+const ASSESSMENTS: { codes: string[]; text: string }[] = [
+  {
+    codes: ['I1', 'I2'],
+    text: 'Vấn đáp: yêu cầu Student trình bày các Task được giao, phần đã làm và lý do chậm hoặc chưa xong.',
+  },
+  {
+    codes: ['I3', 'I4', 'I5'],
+    text: 'Kiểm tra kiến thức: yêu cầu Student giải thích một đoạn mã của nhóm và sửa một lỗi nhỏ tại chỗ.',
+  },
+  {
+    codes: ['I6'],
+    text: 'Trao đổi riêng với từng thành viên khác để hiểu điểm Peer Review thấp.',
+  },
+];
+
+const GENERAL =
+  'Vấn đáp ngắn (10–15 phút) về phần việc của Student, kể cả việc ngoài GitHub như thiết kế, tài liệu.';
+
+export function suggestedAssessments(indicators: { code: string; value: number }[]): string[] {
+  const low = new Set(indicators.filter((i) => i.value < DEFAULT_K).map((i) => i.code));
+  const matched = ASSESSMENTS.filter((a) => a.codes.some((code) => low.has(code)));
+  return [...matched.map((a) => a.text), GENERAL];
+}

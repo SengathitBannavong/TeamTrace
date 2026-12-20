@@ -1,3 +1,5 @@
+import type { EventBus } from '../../../common/event/EventBus.js';
+import { TasksHandedOverEvent } from '../../../common/event/TasksHandedOverEvent.js';
 import { AppError } from '../../../common/http/errors.js';
 import {
   AlreadyInGroupError,
@@ -5,6 +7,7 @@ import {
   GroupNameTakenError,
   type ActiveMember,
   type CreatedGroup,
+  type Departure,
   type GroupLeaderTransferResult,
   type GroupAccess,
   type GroupSummary,
@@ -52,12 +55,24 @@ export interface IGroupService {
     targetGroupId: string,
   ): Promise<{ projectId: string; userId: string; targetGroupId: string }>;
   leaveGroup(groupId: string, actorId: string): Promise<{ groupId: string; userId: string }>;
+  /** UC23: takes a Student out of their Group; they stay in the Project. */
+  removeStudent(projectId: string, actorId: string, userId: string): Promise<void>;
+  renameGroup(
+    groupId: string,
+    actorId: string,
+    name: string,
+  ): Promise<{ id: string; name: string }>;
+  /** UC06: only when the Group Leader is the last member. */
+  deleteGroup(groupId: string, actorId: string): Promise<void>;
 }
 
 const conflict = (message: string, reason: string) => new AppError('CONFLICT', message, { reason });
 
 export class GroupService implements IGroupService {
-  constructor(private readonly groups: IGroupRepository) {}
+  constructor(
+    private readonly groups: IGroupRepository,
+    private readonly events?: Pick<EventBus, 'publishAsync'>,
+  ) {}
 
   getGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null> {
     return this.groups.findGroupAccess(groupId, userId);
@@ -128,10 +143,18 @@ export class GroupService implements IGroupService {
 
   async transferLeader(groupId: string, actorId: string, newLeaderId: string): Promise<void> {
     const access = await this.getGroupAccess(groupId, actorId);
-    if (!access || access.role !== 'LEADER') {
+    if (!access || access.role === 'MEMBER') {
       throw new AppError('FORBIDDEN', 'Only the current Group Leader can transfer leadership');
     }
-    if (newLeaderId === actorId) {
+    if (access.projectStatus === 'CLOSED') {
+      throw conflict('The Project is closed', 'PROJECT_CLOSED');
+    }
+    // BR-32: the Instructor appoints a new Leader before removing or moving the current one.
+    const currentLeaderId =
+      access.role === 'LEADER'
+        ? actorId
+        : ((await this.groups.listActiveMembers(groupId)).find((m) => m.isLeader)?.userId ?? '');
+    if (newLeaderId === currentLeaderId) {
       throw conflict(
         'The current Group Leader cannot transfer leadership to themselves',
         'SAME_LEADER',
@@ -141,7 +164,7 @@ export class GroupService implements IGroupService {
     try {
       const result: GroupLeaderTransferResult = await this.groups.transferLeader(
         groupId,
-        actorId,
+        currentLeaderId,
         newLeaderId,
       );
       if (result === 'NOT_MEMBER') {
@@ -210,6 +233,7 @@ export class GroupService implements IGroupService {
         'LEADER_TRANSFER_REQUIRED',
       );
     }
+    await this.announce(result.departure);
     return { projectId, userId, targetGroupId };
   }
 
@@ -229,6 +253,74 @@ export class GroupService implements IGroupService {
         'LEADER_TRANSFER_REQUIRED',
       );
     }
+    await this.announce(result.departure);
     return { groupId, userId: actorId };
+  }
+
+  async removeStudent(projectId: string, actorId: string, userId: string): Promise<void> {
+    const result = await this.groups.removeStudent(projectId, actorId, userId);
+    if (result === 'NOT_FOUND')
+      throw new AppError('NOT_FOUND', 'Active Group membership not found');
+    if (result === 'FORBIDDEN') {
+      throw new AppError('FORBIDDEN', 'Only an Instructor of this Project can remove Students');
+    }
+    if (result === 'PROJECT_CLOSED') throw conflict('The Project is closed', 'PROJECT_CLOSED');
+    if (result === 'LEADER_TRANSFER_REQUIRED') {
+      throw conflict(
+        'Appoint another Group Leader before removing this Student',
+        'LEADER_TRANSFER_REQUIRED',
+      );
+    }
+    await this.announce(result.departure);
+  }
+
+  async renameGroup(
+    groupId: string,
+    actorId: string,
+    name: string,
+  ): Promise<{ id: string; name: string }> {
+    await this.requireLeader(groupId, actorId);
+    try {
+      await this.groups.rename(groupId, name);
+    } catch (err) {
+      if (err instanceof GroupNameTakenError) {
+        throw conflict('A Group with this name already exists', 'GROUP_NAME_TAKEN');
+      }
+      throw err;
+    }
+    return { id: groupId, name };
+  }
+
+  async deleteGroup(groupId: string, actorId: string): Promise<void> {
+    const access = await this.requireLeader(groupId, actorId);
+    // BR-04: deleting the Group is also the Leader leaving it.
+    if (access.groupingLocked) throw conflict('Grouping is locked', 'GROUPING_LOCKED');
+    if ((await this.groups.deleteIfAlone(groupId, actorId)) === 'NOT_EMPTY') {
+      throw conflict('The Group still has other members', 'GROUP_NOT_EMPTY');
+    }
+  }
+
+  private async requireLeader(groupId: string, actorId: string): Promise<GroupAccess> {
+    const access = await this.getGroupAccess(groupId, actorId);
+    if (!access) throw new AppError('NOT_FOUND', 'Group not found');
+    if (access.role !== 'LEADER') {
+      throw new AppError('FORBIDDEN', 'Only the Group Leader can change the Group');
+    }
+    if (access.projectStatus === 'CLOSED') {
+      throw conflict('The Project is closed', 'PROJECT_CLOSED');
+    }
+    return access;
+  }
+
+  private async announce(departure: Departure | null): Promise<void> {
+    if (!departure?.leaderUserId || departure.movedTasks === 0) return;
+    await this.events?.publishAsync(
+      new TasksHandedOverEvent(
+        departure.groupId,
+        departure.leaderUserId,
+        departure.studentName,
+        departure.movedTasks,
+      ),
+    );
   }
 }

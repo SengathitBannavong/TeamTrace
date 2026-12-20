@@ -158,6 +158,13 @@ export class InMemoryPeerReviewRepository implements IPeerReviewRepository {
     );
   }
 
+  listMemberIds(projectId: string, userId: string): Promise<string[]> {
+    const members = [...this.roundContexts.values()]
+      .filter((context) => context.round.projectId === projectId)
+      .flatMap((context) => context.groupMembers.filter((m) => m.userId === userId));
+    return Promise.resolve([...new Set(members.map((m) => m.memberId))]);
+  }
+
   getReceivedReviews(rateeMemberId: string): Promise<ReceivedPeerReview[]> {
     return Promise.resolve(
       this.submissions

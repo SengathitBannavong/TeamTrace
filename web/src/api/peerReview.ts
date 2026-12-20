@@ -29,6 +29,9 @@ export type PeerReviewMember = {
   name: string;
 };
 
+// BR-14: only closed rounds with at least 2 Submitted ratings of the Student.
+export type MyPeerReviewResult = { roundId: string; closedAt: string; average: number };
+
 export const peerReviewApi = {
   openRound: (projectId: string, closesAt: string) =>
     api<{ round: PeerReviewRound }>(`/projects/${projectId}/peer-review-rounds`, {
@@ -53,6 +56,8 @@ export const peerReviewApi = {
       submittedMembers: number;
       missingMembers: { memberId: string; name: string }[];
     }>(`/peer-review-rounds/${roundId}/progress`),
+  listMyResults: (projectId: string) =>
+    api<{ results: MyPeerReviewResult[] }>(`/projects/${projectId}/my-peer-review-results`),
   getMySubmission: (roundId: string) =>
     api<{
       round: PeerReviewRound;

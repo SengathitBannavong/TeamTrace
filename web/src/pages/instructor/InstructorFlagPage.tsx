@@ -27,6 +27,7 @@ import {
   REASON_MAX,
   reasonError,
   SOURCE_LABEL,
+  suggestedAssessments,
 } from '@/lib/flagReview';
 
 export function InstructorFlagPage() {
@@ -125,6 +126,17 @@ export function InstructorFlagPage() {
               </p>
             )}
           </section>
+
+          {(flag.status === 'OPEN' || flag.status === 'AWAITING_EXPLANATION') && (
+            <section className="space-y-2 rounded-xl border bg-card p-4">
+              <h2 className="font-semibold">Gợi ý đánh giá thêm trước khi quyết định</h2>
+              <ul className="list-disc space-y-1 pl-5 text-sm">
+                {suggestedAssessments(why?.indicators ?? []).map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {detail.explanations.length > 0 && (
             <section className="space-y-2">

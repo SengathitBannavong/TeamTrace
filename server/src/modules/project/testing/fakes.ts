@@ -104,6 +104,13 @@ export class InMemoryProjectRepository implements IProjectRepository, ICoInstruc
     return toDetail(row);
   }
 
+  async setJoinCode(projectId: string, joinCode: string): Promise<ProjectDetail> {
+    if (this.rows.some((r) => r.joinCode === joinCode)) throw new JoinCodeTakenError(joinCode);
+    const row = this.get(projectId);
+    row.joinCode = joinCode;
+    return toDetail(row);
+  }
+
   async closeEndedBefore(cutoff: Date): Promise<number> {
     const due = this.rows.filter((r) => r.status === 'ACTIVE' && r.endDate < cutoff);
     for (const row of due) {

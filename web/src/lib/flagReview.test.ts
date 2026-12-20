@@ -8,6 +8,7 @@ import {
   eventText,
   isConflict,
   reasonError,
+  suggestedAssessments,
 } from './flagReview';
 
 const event = (over: Partial<FlagEvent>): FlagEvent => ({
@@ -80,5 +81,14 @@ describe('badgeState', () => {
   it('has no badge for a flag the system closed', () => {
     expect(badgeState('CONFIRMED')).toBe('confirmed');
     expect(badgeState('AUTO_CLOSED')).toBeNull();
+  });
+});
+
+describe('suggestedAssessments (FR31)', () => {
+  it('follows the Indicators below the threshold and always offers an interview', () => {
+    const only = suggestedAssessments([{ code: 'I3', value: 0.1 }]);
+    expect(only).toHaveLength(2);
+    expect(only[0]).toMatch(/Kiểm tra kiến thức/);
+    expect(suggestedAssessments([{ code: 'I1', value: 1 }])).toHaveLength(1);
   });
 });

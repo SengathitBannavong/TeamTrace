@@ -264,3 +264,37 @@ describe('Student Peer Review submission (US-44)', () => {
 function cookieFor(userId: string) {
   return `${SESSION_COOKIE}=${tokens.issue(userId).token}`;
 }
+
+describe('own Peer Review average (BR-14)', () => {
+  const rate = (score: number) =>
+    reviews.submissions.push({
+      id: randomUUID(),
+      roundId,
+      reviewerMemberId: randomUUID(),
+      status: 'SUBMITTED',
+      submittedAt: NOW,
+      ratings: [{ rateeMemberId: memberMemberId, score, comment: 'ok' }],
+    });
+  const results = (userId: string) =>
+    request(app)
+      .get(`/api/v1/projects/${projectId}/my-peer-review-results`)
+      .set('Cookie', cookieFor(userId));
+
+  it('shows only the average, for closed rounds with at least 2 ratings', async () => {
+    rate(5);
+    rate(2);
+    expect((await results(memberId)).body).toEqual({ results: [] });
+
+    reviews.rounds[0].closedAt = NOW;
+    expect((await results(memberId)).body).toEqual({
+      results: [{ roundId, closedAt: NOW.toISOString(), average: 3.5 }],
+    });
+
+    reviews.submissions.pop();
+    expect((await results(memberId)).body).toEqual({ results: [] });
+  });
+
+  it('is hidden from anyone outside the Project', async () => {
+    expect((await results(outsiderId)).status).toBe(404);
+  });
+});

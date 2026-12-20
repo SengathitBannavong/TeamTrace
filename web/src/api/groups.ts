@@ -39,6 +39,12 @@ export const groupApi = {
       method: 'POST',
       body: JSON.stringify({ name }),
     }),
+  rename: (groupId: string, name: string) =>
+    api<{ group: { id: string; name: string } }>(`/groups/${groupId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+  delete: (groupId: string) => api<void>(`/groups/${groupId}`, { method: 'DELETE' }),
   transferLeader: (groupId: string, newLeaderId: string) =>
     api<{ groupId: string; leaderId: string }>(`/groups/${groupId}/leader`, {
       method: 'PUT',

@@ -77,6 +77,10 @@ export const projectApi = {
       body: JSON.stringify({ confirmationName }),
     }),
 
+  regenerateJoinCode: (projectId: string) =>
+    api<{ project: StudentProject }>(`/projects/${projectId}/join-code`, { method: 'POST' }),
+  removeStudent: (projectId: string, userId: string) =>
+    api<void>(`/projects/${projectId}/students/${userId}/group`, { method: 'DELETE' }),
   setGroupingLock: (projectId: string, locked: boolean) =>
     api<{ groupingLocked: boolean }>(`/projects/${projectId}/grouping-lock`, {
       method: 'PUT',

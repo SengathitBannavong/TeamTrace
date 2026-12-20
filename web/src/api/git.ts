@@ -10,6 +10,23 @@ export type RepositoryStatus = {
 
 export type CandidateRepository = { githubRepoId: number; fullName: string };
 
+export type UnattributedEmail = {
+  email: string;
+  commits: number;
+  linesChanged: number;
+  firstDay: string;
+  lastDay: string;
+};
+
+export type EmailClaim = {
+  id: string;
+  userId: string;
+  userName: string;
+  email: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  canDecide: boolean;
+};
+
 const base = (groupId: string) => `/groups/${groupId}/repository`;
 
 export const gitApi = {
@@ -24,6 +41,16 @@ export const gitApi = {
   unlink: (groupId: string) => api<void>(base(groupId), { method: 'DELETE' }),
   syncNow: (groupId: string) =>
     api<{ syncRunId: string; status: 'RUNNING' }>(`${base(groupId)}/sync`, { method: 'POST' }),
+  listUnattributed: (groupId: string) =>
+    api<{ emails: UnattributedEmail[] }>(`/groups/${groupId}/unattributed-commits`),
+  listClaims: (groupId: string) => api<{ claims: EmailClaim[] }>(`/groups/${groupId}/email-claims`),
+  claimEmail: (groupId: string, email: string) =>
+    api<{ claim: EmailClaim }>(`/groups/${groupId}/email-claims`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  decideClaim: (claimId: string, decision: 'approve' | 'reject') =>
+    api<{ claim: EmailClaim }>(`/email-claims/${claimId}/${decision}`, { method: 'POST' }),
 };
 
 export type LinkedGithub = { githubLogin: string; linkedAt: string };
