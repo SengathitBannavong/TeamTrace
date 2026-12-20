@@ -1,13 +1,27 @@
 import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
-import type { AddCoInstructorResult, RemoveCoInstructorResult } from '../domain/co-instructor.js';
+import type {
+  AddCoInstructorResult,
+  CoInstructor,
+  RemoveCoInstructorResult,
+} from '../domain/co-instructor.js';
 
 export interface ICoInstructorRepository {
+  list(projectId: string): Promise<CoInstructor[]>;
   add(projectId: string, userId: string): Promise<AddCoInstructorResult>;
   remove(projectId: string, userId: string): Promise<RemoveCoInstructorResult>;
 }
 
 export class PrismaCoInstructorRepository implements ICoInstructorRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async list(projectId: string): Promise<CoInstructor[]> {
+    const rows = await this.prisma.project_instructor.findMany({
+      where: { project_id: projectId },
+      select: { app_user: { select: { id: true, name: true, email: true } } },
+      orderBy: { created_at: 'asc' },
+    });
+    return rows.map((row) => row.app_user);
+  }
 
   async add(projectId: string, userId: string): Promise<AddCoInstructorResult> {
     try {

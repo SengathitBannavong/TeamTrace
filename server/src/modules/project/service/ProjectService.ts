@@ -39,7 +39,11 @@ export interface IProjectService {
     change: ProjectChange,
   ): Promise<ProjectDetail>;
   listForUser(userId: string): Promise<ProjectDetail[]>;
-  getProject(userId: string, projectId: string): Promise<ProjectDetail>;
+  /** `instructors` is filled only for an Instructor of the Project. */
+  getProject(
+    userId: string,
+    projectId: string,
+  ): Promise<ProjectDetail & { instructors?: CoInstructor[] }>;
   addInstructor(actorId: string, projectId: string, email: string): Promise<CoInstructor>;
   removeInstructor(actorId: string, projectId: string, userId: string): Promise<void>;
   getConfig(projectId: string): Promise<ProjectConfig>;
@@ -135,15 +139,16 @@ export class ProjectService implements IProjectService {
     return this.projects.closeEndedBefore(autoCloseCutoff(this.now()));
   }
 
-  async getProject(userId: string, projectId: string): Promise<ProjectDetail> {
+  async getProject(
+    userId: string,
+    projectId: string,
+  ): Promise<ProjectDetail & { instructors?: CoInstructor[] }> {
     const project = await this.projects.findById(projectId);
-    if (
-      !project ||
-      (!(await this.projects.isInstructor(projectId, userId)) &&
-        !(await this.projects.isProjectMember(projectId, userId)))
-    ) {
-      throw projectNotFound();
+    if (!project) throw projectNotFound();
+    if (await this.projects.isInstructor(projectId, userId)) {
+      return { ...project, instructors: await this.coInstructors.list(projectId) };
     }
+    if (!(await this.projects.isProjectMember(projectId, userId))) throw projectNotFound();
     return project;
   }
 

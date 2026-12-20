@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { groupApi, type JoinRequest, type ProjectGroup } from '@/api/groups';
+import { groupApi, type GroupMember, type JoinRequest, type ProjectGroup } from '@/api/groups';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -31,6 +31,7 @@ export function ProjectGroupsPage() {
   const [myRequests, setMyRequests] = useState<Record<string, string>>({});
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [leaving, setLeaving] = useState(false);
+  const [newLeader, setNewLeader] = useState<GroupMember | null>(null);
 
   const refresh = useCallback(
     () =>
@@ -133,6 +134,15 @@ export function ProjectGroupsPage() {
       await refresh();
     });
 
+  const transferLeader = (member: GroupMember) =>
+    run(async () => {
+      if (!mine) return;
+      await groupApi.transferLeader(mine.id, member.userId);
+      setCreated(null);
+      toast.success(`${member.name} là Group Leader mới.`);
+      await refresh();
+    });
+
   return (
     <div className="space-y-6">
       <Toaster />
@@ -179,7 +189,13 @@ export function ProjectGroupsPage() {
               )}
             </div>
           </div>
-          {mine.members.length > 0 && <MemberList members={mine.members} />}
+          {mine.members.length > 0 && (
+            <MemberList
+              members={mine.members}
+              disabled={busy}
+              onMakeLeader={isLeader && !closed ? setNewLeader : undefined}
+            />
+          )}
         </section>
       )}
 
@@ -286,11 +302,27 @@ export function ProjectGroupsPage() {
         destructive
         onConfirm={() => void leave()}
       />
+      <ConfirmDialog
+        open={newLeader !== null}
+        onOpenChange={(open) => !open && setNewLeader(null)}
+        title="Chuyển Group Leader?"
+        description={`${newLeader?.name ?? ''} sẽ giao Task và duyệt yêu cầu thay bạn. Chỉ Group Leader mới có thể chuyển lại.`}
+        confirmLabel="Chuyển"
+        onConfirm={() => newLeader && void transferLeader(newLeader)}
+      />
     </div>
   );
 }
 
-function MemberList({ members }: { members: ProjectGroup['members'] }) {
+function MemberList({
+  members,
+  disabled,
+  onMakeLeader,
+}: {
+  members: GroupMember[];
+  disabled?: boolean;
+  onMakeLeader?: (member: GroupMember) => void;
+}) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {members.map((member) => (
@@ -298,6 +330,17 @@ function MemberList({ members }: { members: ProjectGroup['members'] }) {
           {member.name}
           {member.isLeader && (
             <span className="ml-1 text-xs text-muted-foreground">(Group Leader)</span>
+          )}
+          {onMakeLeader && !member.isLeader && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onMakeLeader(member)}
+              className="ml-1 text-xs text-primary hover:underline"
+              aria-label={`Chuyển Group Leader cho ${member.name}`}
+            >
+              Chuyển Leader
+            </button>
           )}
         </li>
       ))}

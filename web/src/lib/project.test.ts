@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { NewProjectInput, StudentProject } from '@/api/projects';
-import { currentTerm, sectionProjects, termLabel, validateProjectForm } from './project';
+import {
+  currentTerm,
+  sectionProjects,
+  termLabel,
+  validateProjectForm,
+  validateSettings,
+} from './project';
 
 const project = (overrides: Partial<StudentProject>): StudentProject => ({
   id: 'p',
@@ -78,5 +84,24 @@ describe('currentTerm', () => {
     expect(currentTerm(new Date(2026, 7, 1))).toBe('20261');
     expect(currentTerm(new Date(2027, 0, 5))).toBe('20262');
     expect(currentTerm(new Date(2027, 5, 20))).toBe('20263');
+  });
+});
+
+describe('validateSettings', () => {
+  const settings = { I1: '25', I2: '15', I3: '15', I4: '15', I5: '10', I6: '20', k: '0.5' };
+
+  it('accepts the BR-20 defaults', () => {
+    expect(validateSettings(settings)).toBeNull();
+  });
+
+  it.each([
+    [{ I1: '30' }, '105%'],
+    [{ I1: '' }, 'số nguyên'],
+    [{ I1: '25.5' }, 'số nguyên'],
+    [{ I1: '-5', I2: '45' }, 'số nguyên'],
+    [{ k: '' }, 'Ngưỡng'],
+    [{ k: '1' }, 'Ngưỡng'],
+  ])('rejects %o', (overrides, message) => {
+    expect(validateSettings({ ...settings, ...overrides })).toContain(message);
   });
 });

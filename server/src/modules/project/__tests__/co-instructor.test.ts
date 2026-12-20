@@ -80,6 +80,25 @@ describe('Co-Instructor management (US-08, #38)', () => {
     expect(projects.get(projectId).instructorIds).toContain(target.id);
   });
 
+  it('lists the Instructors to an Instructor of the Project, not to a Student member', async () => {
+    const target = signedIn('INSTRUCTOR');
+    await add(owner.cookie, emailFor(target.id));
+    const student = signedIn('STUDENT');
+    await projects.addMember(projectId, student.id);
+    const read = (cookie: string) =>
+      request(app).get(`/api/v1/projects/${projectId}`).set('Cookie', cookie);
+
+    const seen = await read(owner.cookie);
+    const asStudent = await read(student.cookie);
+
+    expect(seen.body.project.instructors.map((i: { id: string }) => i.id)).toEqual([
+      owner.id,
+      target.id,
+    ]);
+    expect(asStudent.status).toBe(200);
+    expect(asStudent.body.project).not.toHaveProperty('instructors');
+  });
+
   it('rejects a missing account or a non-Instructor account', async () => {
     const missing = await add(owner.cookie, 'missing@uni.edu');
     const student = signedIn('STUDENT');
