@@ -4,6 +4,8 @@ import { errorHandler, notFound } from './common/http/errors.js';
 import { gitAccountRouter } from './modules/git/controller/GitAccountController.js';
 import type { IGitAccountService } from './modules/git/service/GitAccountService.js';
 import { gitRouter } from './modules/git/controller/GitController.js';
+import { gitClaimRouter } from './modules/git/controller/GitClaimController.js';
+import type { IGitClaimService } from './modules/git/service/GitClaimService.js';
 import type { IGitRepositoryService } from './modules/git/service/GitRepositoryService.js';
 import { healthRouter } from './modules/health/controller/HealthController.js';
 import type { IHealthService } from './modules/health/service/HealthService.js';
@@ -41,6 +43,7 @@ export type AppServices = {
   projects?: IProjectService;
   git?: IGitRepositoryService;
   gitAccount?: IGitAccountService;
+  gitClaims?: IGitClaimService;
   tasks?: ITaskService;
   pointSuggestions?: IPointSuggestionService;
   feedback?: IFeedbackService;
@@ -65,6 +68,7 @@ export function createApp(services: AppServices) {
     api.use(groupManagementRouter(services.groupManagement, services.auth));
   }
   if (services.git) api.use(gitRouter(services.git, services.auth));
+  if (services.gitClaims) api.use(gitClaimRouter(services.gitClaims, services.auth));
   if (services.gitAccount) api.use(gitAccountRouter(services.gitAccount, services.auth));
   if (services.projects) {
     api.use(projectRouter(services.projects, services.auth, services.groupManagement));

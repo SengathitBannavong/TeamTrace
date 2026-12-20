@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { groupApi, type ProjectGroup, type UngroupedStudent } from '@/api/groups';
+import { groupApi, type GroupMember, type ProjectGroup, type UngroupedStudent } from '@/api/groups';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
@@ -28,6 +28,8 @@ export function InstructorGroupingPage() {
   const [busy, setBusy] = useState(false);
   const [confirmLock, setConfirmLock] = useState(false);
   const [moving, setMoving] = useState<MoveTarget | null>(null);
+  const [removing, setRemoving] = useState<GroupMember | null>(null);
+  const [newLeader, setNewLeader] = useState<(GroupMember & { groupId: string }) | null>(null);
   const [targetGroupId, setTargetGroupId] = useState('');
 
   const project = projects.find((p) => p.id === projectId);
@@ -102,6 +104,19 @@ export function InstructorGroupingPage() {
       setReloadKey((key) => key + 1);
     } catch (err) {
       toast.error(groupingErrorMessage(err, 'Không thể chuyển Student.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function change(action: () => Promise<unknown>, done: string, fallback: string) {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(done);
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      toast.error(groupingErrorMessage(err, fallback));
     } finally {
       setBusy(false);
     }
@@ -219,7 +234,7 @@ export function InstructorGroupingPage() {
                       {group.members.map((student) => (
                         <li
                           key={student.userId}
-                          className="flex items-center justify-between gap-3 py-2 text-sm"
+                          className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
                         >
                           <span className="min-w-0 truncate">
                             {student.name}
@@ -229,14 +244,34 @@ export function InstructorGroupingPage() {
                               </span>
                             )}
                           </span>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={busy || groups.length < 2}
-                            onClick={() => openMove(student, group.id)}
-                          >
-                            Chuyển nhóm
-                          </Button>
+                          <span className="flex flex-wrap gap-2">
+                            {!student.isLeader && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => setNewLeader({ ...student, groupId: group.id })}
+                              >
+                                Đặt làm Leader
+                              </Button>
+                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy || groups.length < 2}
+                              onClick={() => openMove(student, group.id)}
+                            >
+                              Chuyển nhóm
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setRemoving(student)}
+                            >
+                              Gỡ khỏi Group
+                            </Button>
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -259,6 +294,38 @@ export function InstructorGroupingPage() {
         }
         confirmLabel={project?.groupingLocked ? 'Mở khoá' : 'Khoá'}
         onConfirm={() => void toggleLock()}
+      />
+
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title="Gỡ Student khỏi Group?"
+        description={`${removing?.name ?? ''} vẫn ở trong Project nhưng không còn Group. Lịch sử được giữ lại; Task chưa xong chuyển cho Group Leader.`}
+        confirmLabel="Gỡ khỏi Group"
+        destructive
+        onConfirm={() =>
+          removing &&
+          void change(
+            () => projectApi.removeStudent(projectId, removing.userId),
+            `Đã gỡ ${removing.name} khỏi Group.`,
+            'Không thể gỡ Student.',
+          )
+        }
+      />
+      <ConfirmDialog
+        open={newLeader !== null}
+        onOpenChange={(open) => !open && setNewLeader(null)}
+        title="Đổi Group Leader?"
+        description={`${newLeader?.name ?? ''} sẽ là Group Leader mới. Leader hiện tại trở thành thành viên.`}
+        confirmLabel="Đặt làm Leader"
+        onConfirm={() =>
+          newLeader &&
+          void change(
+            () => groupApi.transferLeader(newLeader.groupId, newLeader.userId),
+            `${newLeader.name} là Group Leader mới.`,
+            'Không thể đổi Group Leader.',
+          )
+        }
       />
 
       <Dialog open={moving !== null} onOpenChange={(open) => !open && setMoving(null)}>

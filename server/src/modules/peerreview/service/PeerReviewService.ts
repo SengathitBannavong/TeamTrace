@@ -1,5 +1,6 @@
 import { AppError } from '../../../common/http/errors.js';
 import type {
+  MyPeerReviewResult,
   MyPeerReviewSubmission,
   PeerRating,
   PeerReviewProgress,
@@ -20,7 +21,12 @@ export interface IPeerReviewService {
   getMySubmission(roundId: string, actorId: string): Promise<MyPeerReviewSubmission>;
   saveDraft(roundId: string, actorId: string, input: SaveDraftInput): Promise<PeerReviewSubmission>;
   submit(roundId: string, actorId: string): Promise<PeerReviewSubmission>;
+  /** BR-14: the caller's own average per closed round, never who rated or a single score. */
+  listMyResults(projectId: string, actorId: string): Promise<MyPeerReviewResult[]>;
 }
+
+// BR-14: with a single rating the average would reveal who gave it.
+const MIN_RATINGS_SHOWN = 2;
 
 const forbidden = () => new AppError('FORBIDDEN', 'You do not have access to this resource');
 const notFound = () => new AppError('NOT_FOUND', 'Peer Review round not found');
@@ -118,6 +124,30 @@ export class PeerReviewService implements IPeerReviewService {
         (member) => member.memberId !== context.reviewerMember?.memberId,
       ),
     };
+  }
+
+  async listMyResults(projectId: string, actorId: string): Promise<MyPeerReviewResult[]> {
+    const context = await this.peerReviews.getProjectContext(projectId, actorId);
+    if (!context?.isProjectMember) throw notFound();
+    // A Student who changed Group was rated under more than one membership.
+    const memberIds = await this.peerReviews.listMemberIds(projectId, actorId);
+    const received = await Promise.all(
+      memberIds.map((id) => this.peerReviews.getReceivedReviews(id)),
+    );
+    const byRound = new Map<string, { closedAt: Date; scores: number[] }>();
+    for (const r of received.flat()) {
+      const round = byRound.get(r.roundId) ?? { closedAt: r.roundClosedAt, scores: [] };
+      round.scores.push(r.score);
+      byRound.set(r.roundId, round);
+    }
+    return [...byRound]
+      .filter(([, { scores }]) => scores.length >= MIN_RATINGS_SHOWN)
+      .map(([roundId, { closedAt, scores }]) => ({
+        roundId,
+        closedAt,
+        average: scores.reduce((sum, score) => sum + score, 0) / scores.length,
+      }))
+      .sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime());
   }
 
   async saveDraft(

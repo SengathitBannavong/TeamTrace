@@ -35,6 +35,8 @@ export function ProjectGroupsPage() {
   const [myRequests, setMyRequests] = useState<Record<string, string>>({});
   const [requests, setRequests] = useState<JoinRequestListItem[]>([]);
   const [leaving, setLeaving] = useState(false);
+  const [renameTo, setRenameTo] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [newLeader, setNewLeader] = useState<GroupMember | null>(null);
 
   const refresh = useCallback(
@@ -138,6 +140,32 @@ export function ProjectGroupsPage() {
       await refresh();
     });
 
+  function onRename(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = renameTo?.trim();
+    if (!mine || !trimmed) {
+      toast.error('Vui lòng nhập tên Group.');
+      return;
+    }
+    void run(async () => {
+      await groupApi.rename(mine.id, trimmed);
+      setCreated(null);
+      setRenameTo(null);
+      toast.success('Đã đổi tên Group.');
+      await refresh();
+    });
+  }
+
+  const deleteGroup = () =>
+    run(async () => {
+      if (!mine) return;
+      await groupApi.delete(mine.id);
+      setLeft(true);
+      setCreated(null);
+      toast.success('Đã xoá Group.');
+      await refresh();
+    });
+
   const transferLeader = (member: GroupMember) =>
     run(async () => {
       if (!mine) return;
@@ -180,6 +208,26 @@ export function ProjectGroupsPage() {
               <Button asChild variant="outline" size="sm">
                 <Link to={`/groups/${mine.id}/repository`}>Repository</Link>
               </Button>
+              {isLeader && !closed && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setRenameTo(mine.name)}
+                >
+                  Đổi tên
+                </Button>
+              )}
+              {isLeader && !closed && !locked && mine.members.length === 1 && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setDeleting(true)}
+                >
+                  Xoá Group
+                </Button>
+              )}
               {!isLeader && !locked && (
                 <Button
                   variant="destructive"
@@ -192,6 +240,23 @@ export function ProjectGroupsPage() {
               )}
             </div>
           </div>
+          {renameTo !== null && (
+            <form className="flex flex-col gap-2 sm:flex-row" onSubmit={onRename}>
+              <Input
+                value={renameTo}
+                maxLength={100}
+                autoFocus
+                onChange={(e) => setRenameTo(e.target.value)}
+                aria-label="Tên Group mới"
+              />
+              <Button type="submit" disabled={busy}>
+                Lưu tên
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setRenameTo(null)}>
+                Huỷ
+              </Button>
+            </form>
+          )}
           {mine.members.length > 0 && (
             <MemberList
               members={mine.members}
@@ -304,6 +369,15 @@ export function ProjectGroupsPage() {
         confirmLabel="Rời Group"
         destructive
         onConfirm={() => void leave()}
+      />
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title="Xoá Group?"
+        description="Mọi Task, liên kết repository và lịch sử của Group sẽ bị xoá và không thể khôi phục."
+        confirmLabel="Xoá Group"
+        destructive
+        onConfirm={() => void deleteGroup()}
       />
       <ConfirmDialog
         open={newLeader !== null}

@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
 import {
   peerReviewApi,
+  type MyPeerReviewResult,
   type PeerReviewMember,
   type PeerReviewRound,
   type PeerReviewSubmission,
@@ -38,6 +39,9 @@ export function StudentPeerReviewPage() {
   const [submission, setSubmission] = useState<PeerReviewSubmission | null>(null);
   const [drafts, setDrafts] = useState<RatingDrafts>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [results, setResults] = useState<MyPeerReviewResult[]>([]);
+  // A submitted review opens read-only; it can still be changed until the round closes (UC14).
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
 
@@ -66,7 +70,10 @@ export function StudentPeerReviewPage() {
       try {
         const { items } = await peerReviewApi.listRounds(projectId);
         const open = items.find((item) => isRoundOpen(item)) ?? null;
+        const mineSoFar = open ? [] : (await peerReviewApi.listMyResults(projectId)).results;
         if (!active) return;
+        setResults(mineSoFar);
+        setEditing(false);
         if (!open) {
           setRound(null);
           setRatees([]);
@@ -92,7 +99,7 @@ export function StudentPeerReviewPage() {
     };
   }, [projectId]);
 
-  const submitted = submission?.status === 'SUBMITTED';
+  const submitted = submission?.status === 'SUBMITTED' && !editing;
   const rateeIds = ratees.map((member) => member.memberId);
 
   function update(memberId: string, patch: Partial<RatingDrafts[string]>) {
@@ -155,6 +162,7 @@ export function StudentPeerReviewPage() {
       if (!(await saveDraft())) return;
       const { submission: done } = await peerReviewApi.submit(round.id);
       setSubmission(done);
+      setEditing(false);
       toast.success('Đã nộp Peer Review.');
     } catch (err) {
       showError(err, 'Không thể nộp Peer Review.');
@@ -199,10 +207,28 @@ export function StudentPeerReviewPage() {
           {!ready ? (
             <p className="text-sm text-muted-foreground">Đang tải…</p>
           ) : !round ? (
-            <EmptyState
-              title="Chưa có vòng Peer Review đang mở."
-              description="Giảng viên sẽ mở vòng mới khi đến hạn đánh giá."
-            />
+            <>
+              <EmptyState
+                title="Chưa có vòng Peer Review đang mở."
+                description="Giảng viên sẽ mở vòng mới khi đến hạn đánh giá."
+              />
+              {results.length > 0 && (
+                <section className="space-y-2 rounded-lg border p-4">
+                  <h2 className="font-semibold">Điểm trung bình của bạn</h2>
+                  <ul className="divide-y text-sm">
+                    {results.map((result) => (
+                      <li key={result.roundId} className="flex justify-between gap-3 py-2">
+                        <span>Vòng đóng ngày {formatDate(result.closedAt)}</span>
+                        <strong>{result.average.toFixed(1)} / 5</strong>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-muted-foreground">
+                    Chỉ hiện vòng đã đóng có từ 2 người đánh giá bạn. Người đánh giá được ẩn danh.
+                  </p>
+                </section>
+              )}
+            </>
           ) : ratees.length === 0 ? (
             <EmptyState
               title="Không có thành viên nào để đánh giá."
@@ -212,7 +238,7 @@ export function StudentPeerReviewPage() {
             <section className="space-y-4">
               <p className="text-sm text-muted-foreground">
                 Hạn nộp {formatDate(round.closesAt)}
-                {submitted && ' · Bạn đã nộp, không thể chỉnh sửa.'}
+                {submitted && ' · Bạn đã nộp. Có thể sửa và nộp lại trước hạn.'}
                 {submission?.status === 'DRAFT' && ' · Bản nháp'}
               </p>
               <ul className="space-y-3">
@@ -272,11 +298,19 @@ export function StudentPeerReviewPage() {
                   );
                 })}
               </ul>
+              {submitted && (
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  Sửa đánh giá
+                </Button>
+              )}
               {!submitted && (
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button variant="outline" disabled={busy} onClick={() => void onSaveDraft()}>
-                    Lưu nháp
-                  </Button>
+                  {/* Saving a draft would withdraw the submitted review, so editing only resubmits. */}
+                  {!editing && (
+                    <Button variant="outline" disabled={busy} onClick={() => void onSaveDraft()}>
+                      Lưu nháp
+                    </Button>
+                  )}
                   <Button disabled={busy} onClick={onAskSubmit}>
                     Nộp
                   </Button>
@@ -291,7 +325,7 @@ export function StudentPeerReviewPage() {
         open={confirmSubmit}
         onOpenChange={setConfirmSubmit}
         title="Nộp Peer Review?"
-        description="Sau khi nộp, bạn không thể chỉnh sửa đánh giá."
+        description="Bạn có thể sửa và nộp lại cho đến khi vòng Peer Review đóng."
         confirmLabel="Nộp"
         onConfirm={() => void onSubmit()}
       />

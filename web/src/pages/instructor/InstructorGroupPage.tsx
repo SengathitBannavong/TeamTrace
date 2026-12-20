@@ -75,6 +75,14 @@ export function InstructorGroupPage() {
         </Link>
         <h1 className="text-xl font-semibold">{data?.name ?? 'Group'}</h1>
         {data && (
+          <Link
+            to={`/groups/${groupId}/repository`}
+            className="text-sm text-primary hover:underline"
+          >
+            Repository và commit chưa xác định tác giả
+          </Link>
+        )}
+        {data && (
           <p className="text-sm text-muted-foreground">
             {groupLabelText(data.label)}
             {data.analysisRun &&

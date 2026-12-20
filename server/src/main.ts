@@ -6,6 +6,8 @@ import { PrismaGitAccountRepository } from './modules/git/repository/GitAccountR
 import { GitAccountService } from './modules/git/service/GitAccountService.js';
 import { GitHubOAuthState } from './modules/git/service/GitHubOAuthState.js';
 import { PrismaRepositoryLinkRepository } from './modules/git/repository/RepositoryLinkRepository.js';
+import { PrismaEmailClaimRepository } from './modules/git/repository/EmailClaimRepository.js';
+import { GitClaimService } from './modules/git/service/GitClaimService.js';
 import { GitDataQuery } from './modules/git/service/GitDataQuery.js';
 import { PrismaGitDataRepository } from './modules/git/repository/GitDataRepository.js';
 import { GitRepositoryService } from './modules/git/service/GitRepositoryService.js';
@@ -78,7 +80,7 @@ new NotificationListener(notificationRepository).subscribe(events);
 const users = new PrismaUserRepository(prisma);
 const hasher = new BcryptPasswordHasher();
 
-const groupService = new GroupService(new PrismaGroupRepository(prisma));
+const groupService = new GroupService(new PrismaGroupRepository(prisma), events);
 const feedbackService = new FeedbackService(
   new PrismaFeedbackRepository(prisma),
   groupService,
@@ -157,6 +159,7 @@ const app = createApp({
     gitSyncService,
     gitDataQuery,
   ),
+  gitClaims: new GitClaimService(new PrismaEmailClaimRepository(prisma), groupService, events),
   gitAccount: new GitAccountService(
     new PrismaGitAccountRepository(prisma),
     githubOAuth,

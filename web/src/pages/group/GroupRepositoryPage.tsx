@@ -5,6 +5,7 @@ import { gitApi, type CandidateRepository, type RepositoryStatus } from '@/api/g
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { SyncStatus } from '@/components/SyncStatus';
+import { UnattributedCommitsCard } from '@/components/UnattributedCommitsCard';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -223,6 +224,7 @@ export function GroupRepositoryPage() {
           action={picker || undefined}
         />
       )}
+      <UnattributedCommitsCard groupId={groupId} />
       <ConfirmDialog
         open={confirmUnlink}
         onOpenChange={setConfirmUnlink}

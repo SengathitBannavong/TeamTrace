@@ -1,4 +1,9 @@
 import type { EventBus } from '../../../common/event/EventBus.js';
+import type {
+  EmailClaimDecidedEvent,
+  EmailClaimedEvent,
+} from '../../../common/event/EmailClaimEvents.js';
+import type { TasksHandedOverEvent } from '../../../common/event/TasksHandedOverEvent.js';
 import type { ExplanationRequestedEvent } from '../../../common/event/ExplanationRequestedEvent.js';
 import type { ExplanationSubmittedEvent } from '../../../common/event/ExplanationSubmittedEvent.js';
 import type { FlagDataChangedEvent } from '../../../common/event/FlagDataChangedEvent.js';
@@ -93,6 +98,32 @@ export class NotificationListener {
         event.leaderUserId ? [event.leaderUserId] : [],
         'REPO_ACCESS_LOST',
         `Hệ thống không còn truy cập được repository ${event.repositoryName}. Hãy kiểm tra liên kết.`,
+        `/groups/${event.groupId}/repository`,
+      ),
+    );
+    events.subscribeAsync<TasksHandedOverEvent>('group.tasks.handed-over', (event) =>
+      this.notifications.createForUsers(
+        [event.leaderUserId],
+        'TASKS_HANDED_OVER',
+        `${event.studentName} đã rời nhóm. ${event.taskCount} Task chưa xong được chuyển cho bạn, hãy giao lại.`,
+        `/groups/${event.groupId}/tasks`,
+      ),
+    );
+    events.subscribeAsync<EmailClaimedEvent>('git.email-claim.created', (event) =>
+      this.notifications.createForUsers(
+        event.deciderUserIds,
+        'EMAIL_CLAIMED',
+        `${event.claimantName} nhận các commit của email ${preview(event.email)}. Hãy duyệt yêu cầu.`,
+        `/groups/${event.groupId}/repository`,
+      ),
+    );
+    events.subscribeAsync<EmailClaimDecidedEvent>('git.email-claim.decided', (event) =>
+      this.notifications.createForUsers(
+        [event.claimantUserId],
+        'EMAIL_CLAIM_DECIDED',
+        event.decision === 'APPROVED'
+          ? `Yêu cầu nhận commit của ${preview(event.email)} đã được duyệt. Commit được tính ở lần phân tích sau.`
+          : `Yêu cầu nhận commit của ${preview(event.email)} bị từ chối.`,
         `/groups/${event.groupId}/repository`,
       ),
     );

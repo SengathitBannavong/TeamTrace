@@ -26,6 +26,7 @@ export function InstructorHomePage() {
   const [error, setError] = useState<string | null>(null);
   const [deleteProject, setDeleteProject] = useState<StudentProject | null>(null);
   const [closeTarget, setCloseTarget] = useState<StudentProject | null>(null);
+  const [newCodeFor, setNewCodeFor] = useState<StudentProject | null>(null);
   const [confirmationName, setConfirmationName] = useState('');
   // null: closed; 'new': create; a Project: edit it.
   const [formFor, setFormFor] = useState<StudentProject | 'new' | null>(null);
@@ -65,6 +66,17 @@ export function InstructorHomePage() {
       active = false;
     };
   }, []);
+
+  async function regenerateJoinCode(project: StudentProject) {
+    setError(null);
+    try {
+      const { project: updated } = await projectApi.regenerateJoinCode(project.id);
+      setProjects((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setCopiedId(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không thể tạo Join Code mới.');
+    }
+  }
 
   async function closeProject(project: StudentProject) {
     setError(null);
@@ -138,6 +150,9 @@ export function InstructorHomePage() {
                     >
                       {copiedId === project.id ? 'Đã sao chép' : 'Sao chép'}
                     </Button>
+                    <Button size="sm" variant="outline" onClick={() => setNewCodeFor(project)}>
+                      Tạo mã mới
+                    </Button>
                   </p>
                 )}
               </div>
@@ -184,6 +199,15 @@ export function InstructorHomePage() {
       {settingsFor && (
         <ProjectSettingsDialog projectId={settingsFor.id} onClose={() => setSettingsFor(null)} />
       )}
+
+      <ConfirmDialog
+        open={newCodeFor !== null}
+        onOpenChange={(open) => !open && setNewCodeFor(null)}
+        title="Tạo Join Code mới?"
+        description={`Mã ${newCodeFor?.joinCode ?? ''} sẽ ngừng hoạt động ngay. Student đã tham gia không bị ảnh hưởng.`}
+        confirmLabel="Tạo mã mới"
+        onConfirm={() => newCodeFor && void regenerateJoinCode(newCodeFor)}
+      />
 
       <ConfirmDialog
         open={closeTarget !== null}

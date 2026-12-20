@@ -16,6 +16,9 @@ import {
   type GroupingLockResult,
   type StudentAssignmentResult,
   type LeaveGroupResult,
+  type DeleteGroupResult,
+  type Departure,
+  type RemoveStudentResult,
 } from '../domain/Group.js';
 import type { IGroupRepository } from '../repository/GroupRepository.js';
 
@@ -280,11 +283,7 @@ export class InMemoryGroupRepository implements IGroupRepository {
     );
     if (source?.groupId === targetGroupId) return 'SAME_GROUP';
     if (source?.isLeader) return 'LEADER_TRANSFER_REQUIRED';
-    if (source) {
-      source.active = false;
-      source.status = 'LEFT';
-      source.leftAt = new Date();
-    }
+    const departure = source ? this.depart(source) : null;
 
     this.members.push({
       groupId: targetGroupId,
@@ -294,7 +293,7 @@ export class InMemoryGroupRepository implements IGroupRepository {
       status: 'ACTIVE',
       joinedAt: new Date(),
     });
-    return 'ASSIGNED';
+    return { departure };
   }
 
   async leaveGroup(groupId: string, actorId: string): Promise<LeaveGroupResult> {
@@ -308,10 +307,65 @@ export class InMemoryGroupRepository implements IGroupRepository {
     if (project?.status === 'CLOSED') return 'PROJECT_CLOSED';
     if (project?.groupingLocked) return 'GROUPING_LOCKED';
     if (member.isLeader) return 'FORBIDDEN';
+    return { departure: this.depart(member) };
+  }
+
+  async removeStudent(
+    projectId: string,
+    actorId: string,
+    userId: string,
+  ): Promise<RemoveStudentResult> {
+    const project = this.projects.find((p) => p.id === projectId);
+    if (!project) return 'NOT_FOUND';
+    if (!project.instructorIds?.includes(actorId)) return 'FORBIDDEN';
+    if (project.status === 'CLOSED') return 'PROJECT_CLOSED';
+    const member = this.members.find(
+      (m) =>
+        m.active &&
+        m.userId === userId &&
+        this.groups.some((g) => g.id === m.groupId && g.projectId === projectId),
+    );
+    if (!member) return 'NOT_FOUND';
+    if (member.isLeader) return 'LEADER_TRANSFER_REQUIRED';
+    return { departure: this.depart(member) };
+  }
+
+  async rename(groupId: string, name: string): Promise<void> {
+    const group = this.groups.find((g) => g.id === groupId)!;
+    if (
+      this.groups.some((g) => g !== group && g.projectId === group.projectId && g.name === name)
+    ) {
+      throw new GroupNameTakenError(name);
+    }
+    group.name = name;
+  }
+
+  async deleteIfAlone(groupId: string, leaderId: string): Promise<DeleteGroupResult> {
+    if (this.members.some((m) => m.groupId === groupId && m.active && m.userId !== leaderId)) {
+      return 'NOT_EMPTY';
+    }
+    this.groups.splice(
+      this.groups.findIndex((g) => g.id === groupId),
+      1,
+    );
+    return 'DELETED';
+  }
+
+  /** Unfinished Tasks per user, so the hand-over to the Leader can be tested without the task module. */
+  readonly unfinishedTasks = new Map<string, number>();
+
+  private depart(member: StoredMember): Departure {
     member.active = false;
     member.status = 'LEFT';
     member.leftAt = new Date();
-    return 'LEFT';
+    return {
+      groupId: member.groupId,
+      studentName: member.name ?? member.userId,
+      leaderUserId:
+        this.members.find((m) => m.groupId === member.groupId && m.active && m.isLeader)?.userId ??
+        null,
+      movedTasks: this.unfinishedTasks.get(member.userId) ?? 0,
+    };
   }
 
   addProject(

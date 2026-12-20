@@ -18,6 +18,9 @@ import {
   type GroupingLockResult,
   type StudentAssignmentResult,
   type LeaveGroupResult,
+  type DeleteGroupResult,
+  type Departure,
+  type RemoveStudentResult,
 } from '../domain/Group.js';
 
 export interface IGroupRepository {
@@ -55,6 +58,12 @@ export interface IGroupRepository {
     targetGroupId: string,
   ): Promise<StudentAssignmentResult>;
   leaveGroup(groupId: string, actorId: string): Promise<LeaveGroupResult>;
+  /** UC23: allowed after the lock and whatever the Group size. */
+  removeStudent(projectId: string, actorId: string, userId: string): Promise<RemoveStudentResult>;
+  /** @throws GroupNameTakenError when the Project already has a Group with this name */
+  rename(groupId: string, name: string): Promise<void>;
+  /** Deletes the Group with its data unless someone besides the Leader is an active member. */
+  deleteIfAlone(groupId: string, leaderId: string): Promise<DeleteGroupResult>;
 }
 
 export class PrismaGroupRepository implements IGroupRepository {
@@ -465,26 +474,7 @@ export class PrismaGroupRepository implements IGroupRepository {
       if (source?.is_leader) return 'LEADER_TRANSFER_REQUIRED';
 
       const now = new Date();
-      if (source) {
-        await tx.group_member.update({
-          where: { id: source.id },
-          data: { status: 'LEFT', left_at: now, is_leader: false, is_free_rider: false },
-        });
-
-        const sourceLeader = await tx.group_member.findFirst({
-          where: { group_id: source.group_id, status: 'ACTIVE', is_leader: true },
-          select: { id: true },
-        });
-        if (sourceLeader) {
-          await tx.task.updateMany({
-            where: {
-              assignee_member_id: source.id,
-              status: { in: ['TODO', 'IN_PROGRESS', 'IN_REVIEW'] },
-            },
-            data: { assignee_member_id: sourceLeader.id, status: 'TODO' },
-          });
-        }
-      }
+      const departure = source ? await this.depart(tx, source, actorId, now) : null;
 
       await tx.group_member.create({
         data: {
@@ -500,7 +490,7 @@ export class PrismaGroupRepository implements IGroupRepository {
         where: { user_id: userId, status: 'PENDING', student_group: { project_id: projectId } },
         data: { status: 'CANCELLED' },
       });
-      return 'ASSIGNED';
+      return { departure };
     });
   }
 
@@ -526,12 +516,6 @@ export class PrismaGroupRepository implements IGroupRepository {
       });
       if (!projectMember) return 'NOT_MEMBER';
 
-      const now = new Date();
-      await tx.group_member.update({
-        where: { id: member.id },
-        data: { status: 'LEFT', left_at: now, is_free_rider: false },
-      });
-
       await tx.join_request.updateMany({
         where: {
           user_id: actorId,
@@ -540,38 +524,104 @@ export class PrismaGroupRepository implements IGroupRepository {
         },
         data: { status: 'CANCELLED' },
       });
+      return { departure: await this.depart(tx, member, actorId, new Date()) };
+    });
+  }
 
-      const leader = await tx.group_member.findFirst({
-        where: { group_id: groupId, status: 'ACTIVE', is_leader: true },
-        select: { id: true },
+  async removeStudent(
+    projectId: string,
+    actorId: string,
+    userId: string,
+  ): Promise<RemoveStudentResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const project = await tx.project.findUnique({
+        where: { id: projectId },
+        select: { status: true, project_instructor: { where: { user_id: actorId } } },
       });
-      if (leader) {
-        const unfinishedTasks = await tx.task.findMany({
+      if (!project) return 'NOT_FOUND';
+      if (project.project_instructor.length === 0) return 'FORBIDDEN';
+      if (project.status === 'CLOSED') return 'PROJECT_CLOSED';
+      const member = await tx.group_member.findFirst({
+        where: { user_id: userId, status: 'ACTIVE', student_group: { project_id: projectId } },
+        select: { id: true, group_id: true, is_leader: true },
+      });
+      if (!member) return 'NOT_FOUND';
+      if (member.is_leader) return 'LEADER_TRANSFER_REQUIRED';
+      return { departure: await this.depart(tx, member, actorId, new Date()) };
+    });
+  }
+
+  async rename(groupId: string, name: string): Promise<void> {
+    try {
+      await this.prisma.student_group.update({ where: { id: groupId }, data: { name } });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new GroupNameTakenError(name);
+      }
+      throw err;
+    }
+  }
+
+  async deleteIfAlone(groupId: string, leaderId: string): Promise<DeleteGroupResult> {
+    // One statement, so a Student approved at the same moment is not deleted with the Group.
+    const count = await this.prisma.$executeRaw`
+      DELETE FROM student_group g
+      WHERE g.id = ${groupId}::uuid
+        AND NOT EXISTS (
+          SELECT 1 FROM group_member m
+          WHERE m.group_id = g.id AND m.status = 'ACTIVE' AND m.user_id <> ${leaderId}::uuid
+        )
+    `;
+    return count === 1 ? 'DELETED' : 'NOT_EMPTY';
+  }
+
+  // BR-05, BR-32: history stays as LEFT; unfinished Tasks go to the Leader, back to To Do (FR13 logs it).
+  private async depart(
+    tx: Prisma.TransactionClient,
+    member: { id: string; group_id: string },
+    actorId: string,
+    now: Date,
+  ): Promise<Departure> {
+    const { app_user: student } = await tx.group_member.update({
+      where: { id: member.id },
+      data: { status: 'LEFT', left_at: now, is_free_rider: false },
+      select: { app_user: { select: { name: true } } },
+    });
+    const leader = await tx.group_member.findFirst({
+      where: { group_id: member.group_id, status: 'ACTIVE', is_leader: true },
+      select: { id: true, user_id: true },
+    });
+    const unfinished = leader
+      ? await tx.task.findMany({
           where: {
             assignee_member_id: member.id,
             status: { in: ['TODO', 'IN_PROGRESS', 'IN_REVIEW'] },
           },
           select: { id: true, status: true },
-        });
-        for (const task of unfinishedTasks) {
-          await tx.task.update({
-            where: { id: task.id },
-            data: { assignee_member_id: leader.id, status: 'TODO' },
-          });
-          if (task.status !== 'TODO') {
-            await tx.task_status_log.create({
-              data: {
-                task_id: task.id,
-                from_status: task.status,
-                to_status: 'TODO',
-                actor_id: actorId,
-                changed_at: now,
-              },
-            });
-          }
-        }
-      }
-      return 'LEFT';
-    });
+        })
+      : [];
+    if (leader && unfinished.length > 0) {
+      await tx.task.updateMany({
+        where: { id: { in: unfinished.map((task) => task.id) } },
+        data: { assignee_member_id: leader.id, status: 'TODO' },
+      });
+      await tx.task_status_log.createMany({
+        data: unfinished
+          .filter((task) => task.status !== 'TODO')
+          .map((task) => ({
+            task_id: task.id,
+            from_status: task.status,
+            to_status: 'TODO',
+            actor_id: actorId,
+            changed_at: now,
+          })),
+      });
+    }
+    return {
+      groupId: member.group_id,
+      studentName: student.name,
+      leaderUserId: leader?.user_id ?? null,
+      movedTasks: unfinished.length,
+    };
   }
 }

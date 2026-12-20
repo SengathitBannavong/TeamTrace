@@ -90,8 +90,16 @@ export type GroupLeaderTransferResult = 'TRANSFERRED' | 'NOT_MEMBER' | 'LEADER_C
 
 export type GroupingLockResult = 'UPDATED' | 'NOT_FOUND' | 'FORBIDDEN' | 'PROJECT_CLOSED';
 
+/** BR-32: the unfinished Tasks a departing Student passed to the Group Leader. */
+export type Departure = {
+  groupId: string;
+  studentName: string;
+  leaderUserId: string | null;
+  movedTasks: number;
+};
+
 export type StudentAssignmentResult =
-  | 'ASSIGNED'
+  | { departure: Departure | null }
   | 'NOT_FOUND'
   | 'FORBIDDEN'
   | 'PROJECT_CLOSED'
@@ -100,8 +108,17 @@ export type StudentAssignmentResult =
   | 'ALREADY_IN_GROUP'
   | 'LEADER_TRANSFER_REQUIRED';
 
+export type RemoveStudentResult =
+  | { departure: Departure }
+  | 'NOT_FOUND'
+  | 'FORBIDDEN'
+  | 'PROJECT_CLOSED'
+  | 'LEADER_TRANSFER_REQUIRED';
+
+export type DeleteGroupResult = 'DELETED' | 'NOT_EMPTY';
+
 export type LeaveGroupResult =
-  'LEFT' | 'NOT_MEMBER' | 'FORBIDDEN' | 'GROUPING_LOCKED' | 'PROJECT_CLOSED';
+  { departure: Departure } | 'NOT_MEMBER' | 'FORBIDDEN' | 'GROUPING_LOCKED' | 'PROJECT_CLOSED';
 
 export class AlreadyInGroupError extends Error {
   constructor() {

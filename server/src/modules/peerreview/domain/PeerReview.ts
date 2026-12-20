@@ -29,6 +29,9 @@ export type PeerReviewMember = {
   name: string;
 };
 
+/** BR-14: what a rated Student may see, for one closed round. */
+export type MyPeerReviewResult = { roundId: string; closedAt: Date; average: number };
+
 export type PeerReviewRatee = PeerReviewMember;
 
 export type MyPeerReviewSubmission = {

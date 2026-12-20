@@ -48,6 +48,8 @@ export interface IProjectService {
   removeInstructor(actorId: string, projectId: string, userId: string): Promise<void>;
   getConfig(projectId: string): Promise<ProjectConfig>;
   closeProject(instructorId: string, projectId: string): Promise<ProjectDetail>;
+  /** The old code stops working at once. */
+  regenerateJoinCode(instructorId: string, projectId: string): Promise<ProjectDetail>;
   deleteProject(instructorId: string, projectId: string, confirmationName: string): Promise<void>;
   /** BR-33: closes Projects past the 30-day grace period. @returns how many were closed */
   closeExpiredProjects(): Promise<number>;
@@ -82,13 +84,28 @@ export class ProjectService implements IProjectService {
       warmUpWeeks: input.warmUpWeeks ?? d.warmUpWeeks,
       weights: input.weights ?? d.weights,
     };
+    return this.withNewJoinCode((joinCode) =>
+      this.projects.create({ ...settings, joinCode, instructorId }),
+    );
+  }
+
+  async regenerateJoinCode(instructorId: string, projectId: string): Promise<ProjectDetail> {
+    const project = await this.projects.findById(projectId);
+    if (!project || !(await this.projects.isInstructor(projectId, instructorId))) {
+      throw projectNotFound();
+    }
+    if (project.status === 'CLOSED') {
+      throw new AppError('CONFLICT', 'The Project is closed', { reason: 'PROJECT_CLOSED' });
+    }
+    return this.withNewJoinCode((code) => this.projects.setJoinCode(projectId, code));
+  }
+
+  private async withNewJoinCode(
+    save: (joinCode: string) => Promise<ProjectDetail>,
+  ): Promise<ProjectDetail> {
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.projects.create({
-          ...settings,
-          joinCode: this.joinCodes.next(),
-          instructorId,
-        });
+        return await save(this.joinCodes.next());
       } catch (err) {
         if (!(err instanceof JoinCodeTakenError) || attempt >= JOIN_CODE_ATTEMPTS) throw err;
       }

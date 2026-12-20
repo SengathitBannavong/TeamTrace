@@ -81,6 +81,17 @@ export function projectRouter(
     },
   );
 
+  router.post(
+    '/projects/:projectId/join-code',
+    signedIn,
+    requireRole('INSTRUCTOR'),
+    async (req, res) => {
+      const { projectId } = projectIdParam.parse(req.params);
+      const project = await service.regenerateJoinCode(sessionUser(res).id, projectId);
+      res.json({ project: toJson(project) });
+    },
+  );
+
   router.delete('/projects/:projectId', signedIn, requireRole('INSTRUCTOR'), async (req, res) => {
     const { projectId } = projectIdParam.parse(req.params);
     const { confirmationName } = deleteProjectBody.parse(req.body);

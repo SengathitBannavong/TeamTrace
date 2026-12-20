@@ -40,7 +40,7 @@ beforeEach(async () => {
   const userService = new UserService(users, hasher);
   service = new ProjectService(
     projects,
-    new SequenceJoinCodes([joinCode]),
+    new SequenceJoinCodes([joinCode, joinCode, 'BBBB2222']),
     new CoInstructorService(projects, projects, userService),
   );
   app = createApp({
@@ -167,3 +167,24 @@ function userEmail(userId: string): string {
   if (!user) throw new Error('User not found');
   return user.email;
 }
+
+describe('POST /api/v1/projects/:projectId/join-code (UC04)', () => {
+  const regenerate = (cookie: string) =>
+    request(app).post(`/api/v1/projects/${projectId}/join-code`).set('Cookie', cookie);
+
+  it('replaces the code, skipping a taken one, and the old code stops working', async () => {
+    const res = await regenerate(owner.cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.project.joinCode).toBe('BBBB2222');
+    await expect(service.joinByCode(student.id, joinCode)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('is only for an Instructor of an open Project', async () => {
+    expect((await regenerate(student.cookie)).status).toBe(403);
+    expect((await regenerate(outsider.cookie)).status).toBe(404);
+    projects.get(projectId).status = 'CLOSED';
+    expect((await regenerate(owner.cookie)).body.error.details.reason).toBe('PROJECT_CLOSED');
+  });
+});

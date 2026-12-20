@@ -46,6 +46,8 @@ export interface IPeerReviewRepository {
   getProgress(roundId: string): Promise<PeerReviewProgress>;
   getClosedRoundRatings(projectId: string): Promise<ClosedRoundRatingSnapshot[]>;
   getReceivedReviews(rateeMemberId: string): Promise<ReceivedPeerReview[]>;
+  /** Every membership of the user in the Project's Groups, the left ones included. */
+  listMemberIds(projectId: string, userId: string): Promise<string[]>;
 }
 
 // Named, with comment: only an Instructor may see this (NFR-11).
@@ -362,6 +364,14 @@ export class PrismaPeerReviewRepository implements IPeerReviewRepository {
       rateeMemberId: row.ratee_member_id,
       score: row.score,
     }));
+  }
+
+  async listMemberIds(projectId: string, userId: string): Promise<string[]> {
+    const rows = await this.prisma.group_member.findMany({
+      where: { user_id: userId, student_group: { project_id: projectId } },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
   }
 
   async getReceivedReviews(rateeMemberId: string): Promise<ReceivedPeerReview[]> {

@@ -42,6 +42,11 @@ export function peerReviewRouter(
     res.json({ items: rounds.map(toJsonRound) });
   });
 
+  router.get('/projects/:projectId/my-peer-review-results', signedIn, async (req, res) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    res.json({ results: await service.listMyResults(projectId, sessionUser(res).id) });
+  });
+
   router.patch('/peer-review-rounds/:roundId', signedIn, async (req, res) => {
     const { roundId } = roundIdParam.parse(req.params);
     const { closesAt } = extendRoundBody.parse(req.body);

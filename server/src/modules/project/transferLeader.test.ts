@@ -34,16 +34,20 @@ describe('GroupService.transferLeader (US-12)', () => {
     expect(leaders[0]?.userId).toBe(memberId);
   });
 
-  it.each([
-    ['a regular member', 'member'],
-    ['an Instructor', 'instructor'],
-  ])('forbids %s from transferring leadership', async (_label, actorType) => {
-    const { service, groupId, memberId, instructorId } = setup();
-    const actorId = actorType === 'member' ? memberId : instructorId;
+  it('forbids a regular member from transferring leadership', async () => {
+    const { service, groupId, memberId } = setup();
 
-    await expect(service.transferLeader(groupId, actorId, randomUUID())).rejects.toMatchObject({
+    await expect(service.transferLeader(groupId, memberId, randomUUID())).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
+  });
+
+  it('lets an Instructor of the Project appoint a Leader (BR-32)', async () => {
+    const { repository, service, groupId, memberId, instructorId } = setup();
+
+    await service.transferLeader(groupId, instructorId, memberId);
+
+    expect(repository.members.filter((m) => m.isLeader).map((m) => m.userId)).toEqual([memberId]);
   });
 
   it('forbids a Group Leader who belongs to another Group', async () => {
