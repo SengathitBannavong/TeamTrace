@@ -209,7 +209,7 @@ describe('ContributionAnalysisService', () => {
         userIds: [instructorId],
         type: 'FLAG_RAISED',
         content: 'Có 1 cờ đóng góp mới cần xem xét.',
-        link: '/instructor',
+        link: `/instructor/projects/${projectId}/flags`,
       },
     ]);
     expect((await service.getRun(run.id, instructorId)).newFlags).toBe(1);

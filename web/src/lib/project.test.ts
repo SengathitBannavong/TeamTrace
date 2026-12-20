@@ -19,10 +19,14 @@ const project = (overrides: Partial<StudentProject>): StudentProject => ({
   closesAt: '2027-01-19',
   status: 'ACTIVE',
   groupingLocked: false,
+  minGroupSize: 3,
+  maxGroupSize: 5,
   ...overrides,
 });
 
 const form: NewProjectInput = {
+  minGroupSize: 3,
+  maxGroupSize: 5,
   name: 'IT4490 Group project',
   term: '20261',
   courseCode: 'IT4490',
@@ -73,6 +77,9 @@ describe('validateProjectForm', () => {
     ['classCode', { classCode: '1'.repeat(21) }],
     ['name', { name: 'ab' }],
     ['endDate', { endDate: '2026-09-07' }],
+    ['minGroupSize', { minGroupSize: 0 }],
+    ['maxGroupSize', { maxGroupSize: 11 }],
+    ['maxGroupSize', { minGroupSize: 5, maxGroupSize: 4 }],
   ])('flags %s for %o', (field, overrides) => {
     expect(validateProjectForm({ ...form, ...overrides })).toHaveProperty(field);
   });

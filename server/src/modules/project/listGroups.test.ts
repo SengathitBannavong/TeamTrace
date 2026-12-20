@@ -89,6 +89,8 @@ describe('GET /api/v1/projects/:projectId/groups (UC06)', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.groups.map((g: { name: string }) => g.name)).toEqual(['Alpha', 'Zulu']);
+    // UC23: the Student who left is free to be added to a Group; Students never get this list.
+    expect(res.body.ungrouped).toEqual([{ userId: left.id, name: left.id }]);
   });
 
   it('answers 404 to someone outside the Project', async () => {

@@ -1,4 +1,6 @@
 // Error body format: spec/07-api.md → Errors
+import { errorMessage } from './errorMessage';
+
 const BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 export class ApiError extends Error {
@@ -21,7 +23,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = res.status === 204 ? undefined : await res.json().catch(() => undefined);
   if (!res.ok) {
     const e = body?.error ?? {};
-    throw new ApiError(res.status, e.code ?? 'INTERNAL', e.message ?? res.statusText, e.details);
+    const code = e.code ?? 'INTERNAL';
+    throw new ApiError(res.status, code, errorMessage(code, e.details), e.details);
   }
   return body as T;
 }

@@ -37,7 +37,7 @@ export function LeaderGroupIndicatorsPage() {
         <Link to="/student/indicators" className="text-sm text-muted-foreground hover:underline">
           ← Chỉ số của tôi
         </Link>
-        <h1 className="text-xl font-semibold">Indicator của Group {report?.name ?? ''}</h1>
+        <h1 className="text-xl font-semibold">Indicator của {report?.name ?? 'Group'}</h1>
         <p className="text-sm text-muted-foreground">
           Chỉ gồm Indicator từ Task và Git (I1–I5). Contribution Score, cờ và Peer Review của thành
           viên khác chỉ giảng viên xem được.

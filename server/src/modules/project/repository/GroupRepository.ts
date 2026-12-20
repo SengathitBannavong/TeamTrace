@@ -10,6 +10,7 @@ import {
   type GroupingState,
   type MemberProfile,
   type ProjectGroup,
+  type UngroupedStudent,
   type ProjectPeriod,
   type ProjectRoster,
   type ReportRoster,
@@ -39,6 +40,8 @@ export interface IGroupRepository {
   listMyGroups(userId: string): Promise<GroupSummary[]>;
   /** @returns null when the Project does not exist or the user is neither its Instructor nor a member */
   listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null>;
+  /** null: not an Instructor of the Project. */
+  listUngroupedStudents(projectId: string, userId: string): Promise<UngroupedStudent[] | null>;
   findProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   findRoster(projectId: string): Promise<ProjectRoster | null>;
   findReportRoster(projectId: string): Promise<ReportRoster | null>;
@@ -242,6 +245,27 @@ export class PrismaGroupRepository implements IGroupRepository {
         members,
       };
     });
+  }
+
+  async listUngroupedStudents(
+    projectId: string,
+    userId: string,
+  ): Promise<UngroupedStudent[] | null> {
+    const instructor = await this.prisma.project_instructor.findUnique({
+      where: { project_id_user_id: { project_id: projectId, user_id: userId } },
+      select: { user_id: true },
+    });
+    if (!instructor) return null;
+    const grouped = await this.prisma.group_member.findMany({
+      where: { student_group: { project_id: projectId }, status: 'ACTIVE' },
+      select: { user_id: true },
+    });
+    const rows = await this.prisma.project_member.findMany({
+      where: { project_id: projectId, user_id: { notIn: grouped.map((m) => m.user_id) } },
+      select: { user_id: true, app_user: { select: { name: true } } },
+      orderBy: { app_user: { name: 'asc' } },
+    });
+    return rows.map((row) => ({ userId: row.user_id, name: row.app_user.name }));
   }
 
   async listMyGroups(userId: string): Promise<GroupSummary[]> {
@@ -470,6 +494,11 @@ export class PrismaGroupRepository implements IGroupRepository {
           status: 'ACTIVE',
           joined_at: now,
         },
+      });
+      // A request left pending would ask a Group Leader to approve someone who already has a Group.
+      await tx.join_request.updateMany({
+        where: { user_id: userId, status: 'PENDING', student_group: { project_id: projectId } },
+        data: { status: 'CANCELLED' },
       });
       return 'ASSIGNED';
     });

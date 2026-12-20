@@ -9,6 +9,7 @@ import {
   type GroupingState,
   type MemberProfile,
   type ProjectGroup,
+  type UngroupedStudent,
   type ProjectPeriod,
   type ProjectRoster,
   type ReportRoster,
@@ -153,6 +154,19 @@ export class InMemoryGroupRepository implements IGroupRepository {
           members,
         };
       });
+  }
+
+  async listUngroupedStudents(
+    projectId: string,
+    userId: string,
+  ): Promise<UngroupedStudent[] | null> {
+    const project = this.projects.find((p) => p.id === projectId);
+    if (!project?.instructorIds?.includes(userId)) return null;
+    const groupIds = this.groups.filter((g) => g.projectId === projectId).map((g) => g.id);
+    const active = this.members.filter((m) => m.active && groupIds.includes(m.groupId));
+    return project.memberIds
+      .filter((id) => !active.some((m) => m.userId === id))
+      .map((id) => ({ userId: id, name: id }));
   }
 
   async setFreeRider(): Promise<void> {}

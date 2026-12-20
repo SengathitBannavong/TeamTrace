@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
@@ -24,6 +25,7 @@ export function InstructorHomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteProject, setDeleteProject] = useState<StudentProject | null>(null);
+  const [closeTarget, setCloseTarget] = useState<StudentProject | null>(null);
   const [confirmationName, setConfirmationName] = useState('');
   // null: closed; 'new': create; a Project: edit it.
   const [formFor, setFormFor] = useState<StudentProject | 'new' | null>(null);
@@ -151,7 +153,7 @@ export function InstructorHomePage() {
                     <Button variant="outline" onClick={() => setSettingsFor(project)}>
                       Cài đặt
                     </Button>
-                    <Button variant="outline" onClick={() => void closeProject(project)}>
+                    <Button variant="outline" onClick={() => setCloseTarget(project)}>
                       Đóng Project
                     </Button>
                   </>
@@ -182,6 +184,21 @@ export function InstructorHomePage() {
       {settingsFor && (
         <ProjectSettingsDialog projectId={settingsFor.id} onClose={() => setSettingsFor(null)} />
       )}
+
+      <ConfirmDialog
+        open={closeTarget !== null}
+        onOpenChange={(open) => !open && setCloseTarget(null)}
+        title="Đóng Project?"
+        description={
+          <>
+            <strong>{closeTarget?.name}</strong> sẽ chỉ còn xem được, việc đồng bộ và phân tích dừng
+            lại. Không thể mở lại Project đã đóng.
+          </>
+        }
+        confirmLabel="Đóng Project"
+        destructive
+        onConfirm={() => closeTarget && void closeProject(closeTarget)}
+      />
 
       <Dialog
         open={deleteProject !== null}

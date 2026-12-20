@@ -1,6 +1,4 @@
 import { api } from './client';
-import { mockProjectGroups } from './groups.mock';
-import { withMissingApiMock } from './missingApi';
 
 export type GroupMember = { userId: string; name: string; isLeader: boolean };
 
@@ -10,6 +8,8 @@ export type ProjectGroup = {
   leaderId: string;
   members: GroupMember[];
 };
+
+export type UngroupedStudent = { userId: string; name: string };
 
 export type CreatedGroup = { id: string; projectId: string; name: string; leaderId: string };
 
@@ -30,10 +30,9 @@ export type JoinRequestListItem = JoinRequest & { userName: string };
 
 export const groupApi = {
   list: (projectId: string) =>
-    // MISS-API: using mock this time
-    withMissingApiMock(
-      () => api<{ groups: ProjectGroup[] }>(`/projects/${projectId}/groups`),
-      () => mockProjectGroups(projectId),
+    // Only an Instructor of the Project receives `ungrouped`.
+    api<{ groups: ProjectGroup[]; ungrouped?: UngroupedStudent[] }>(
+      `/projects/${projectId}/groups`,
     ),
   create: (projectId: string, name: string) =>
     api<{ group: CreatedGroup }>(`/projects/${projectId}/groups`, {
