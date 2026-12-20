@@ -1,4 +1,5 @@
 import type { EventBus } from '../../../common/event/EventBus.js';
+import { JoinRequestCreatedEvent } from '../../../common/event/JoinRequestCreatedEvent.js';
 import { JoinRequestDecidedEvent } from '../../../common/event/JoinRequestDecidedEvent.js';
 import { AppError } from '../../../common/http/errors.js';
 import type {
@@ -26,7 +27,18 @@ export class GroupJoinService implements IGroupJoinService {
     const context = await this.getGroupContext(groupId, actorUserId);
     const pending = await this.repo.findPendingByGroupAndUser(groupId, actorUserId);
     this.assertCanRequestJoin(context, Boolean(pending));
-    return this.repo.createPending(groupId, actorUserId);
+    const created = await this.repo.createPending(groupId, actorUserId);
+    if (context.leaderUserId) {
+      await this.events.publishAsync(
+        new JoinRequestCreatedEvent(
+          context.projectId,
+          context.groupName,
+          created.userName,
+          context.leaderUserId,
+        ),
+      );
+    }
+    return created;
   }
 
   async cancelJoinRequest(requestId: string, actorUserId: string): Promise<JoinRequestRecord> {

@@ -1,7 +1,7 @@
 import { AppError } from '../../../common/http/errors.js';
 import { EventBus } from '../../../common/event/EventBus.js';
 import { GitSyncCompletedEvent } from '../../../common/event/GitSyncCompletedEvent.js';
-import { RepoAccessLostEvent } from '../domain/RepoAccessLostEvent.js';
+import { RepoAccessLostEvent } from '../../../common/event/RepoAccessLostEvent.js';
 import type { SyncRun, SyncTrigger } from '../domain/SyncRun.js';
 import type { SyncTarget } from '../domain/SyncTarget.js';
 import type { IGitSyncRepository } from '../repository/GitSyncRepository.js';
@@ -94,9 +94,17 @@ export class GitSyncService implements IGitSyncService {
       return completed;
     } catch (error) {
       if (error instanceof RepoAccessLostException) {
-        await this.repository.markAccessLost(target.repo.gitRepositoryId);
+        const leaderUserId = await this.repository.markAccessLost(target.repo.gitRepositoryId);
         const failed = await this.repository.finishRun(run.id, 'FAILED', 'access lost');
-        this.events.publish(new RepoAccessLostEvent(target.groupId, target.repo.gitRepositoryId));
+        // Sent once: a lost repository is no longer a sync target until it is linked again.
+        this.events.publish(
+          new RepoAccessLostEvent(
+            target.groupId,
+            target.repo.gitRepositoryId,
+            target.repo.fullName,
+            leaderUserId,
+          ),
+        );
         return failed;
       }
       if (error instanceof RateLimitException || error instanceof GitHubTemporaryException) {

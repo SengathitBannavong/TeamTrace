@@ -4,6 +4,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../../common/event/EventBus.js';
 import type { DomainEvent } from '../../common/event/DomainEvent.js';
+import { JoinRequestCreatedEvent } from '../../common/event/JoinRequestCreatedEvent.js';
 import { JoinRequestDecidedEvent } from '../../common/event/JoinRequestDecidedEvent.js';
 import {
   TaskAssignedEvent,
@@ -161,6 +162,12 @@ describe('Notifications', () => {
     );
     expect(row).toMatchObject({ userIds: [bob], type: 'TASK_RETURNED' });
     expect(row!.content.length).toBeLessThanOrEqual(500);
+  });
+
+  it('tells the Group Leader who asks to join', async () => {
+    expect(await created(new JoinRequestCreatedEvent('p1', 'Nhóm 6', 'Giang', alice))).toEqual([
+      { userIds: [alice], type: 'JOIN_REQUESTED', content: 'Giang xin tham gia "Nhóm 6".' },
+    ]);
   });
 
   it.each([

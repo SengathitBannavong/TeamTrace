@@ -221,6 +221,7 @@ export async function buildIntegrationApp(gitChanges?: GitChanges) {
     },
     (login) => gitAccounts.rows.find((a) => a.githubLogin === login)?.userId ?? null,
   );
+  git.leaderUserId = leader.id;
   const repositoryLink = await git.links.replace(groupId, 424242, 'hust-it4490/team-alpha');
   const github = new FakeGitSource(gitChanges);
   github.installed = [{ githubRepoId: 424242, fullName: 'hust-it4490/team-alpha' }];

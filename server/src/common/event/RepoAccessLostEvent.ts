@@ -1,4 +1,4 @@
-import type { DomainEvent } from '../../../common/event/DomainEvent.js';
+import type { DomainEvent } from './DomainEvent.js';
 
 export class RepoAccessLostEvent implements DomainEvent {
   readonly type = 'git.repository.access-lost';
@@ -6,5 +6,7 @@ export class RepoAccessLostEvent implements DomainEvent {
   constructor(
     readonly groupId: string,
     readonly gitRepositoryId: string,
+    readonly repositoryName: string,
+    readonly leaderUserId: string | null,
   ) {}
 }

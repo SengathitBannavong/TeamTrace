@@ -3,7 +3,7 @@ import { EventBus } from '../../common/event/EventBus.js';
 import { FakeGitSource } from '../../subsystem/github/FakeGitSource.js';
 import type { GitChanges } from '../../subsystem/github/IGitSource.js';
 import { GitSyncCompletedEvent } from '../../common/event/GitSyncCompletedEvent.js';
-import { RepoAccessLostEvent } from './domain/RepoAccessLostEvent.js';
+import { RepoAccessLostEvent } from '../../common/event/RepoAccessLostEvent.js';
 import type { SyncRun, SyncRunStatus, SyncTrigger } from './domain/SyncRun.js';
 import type { SyncTarget } from './domain/SyncTarget.js';
 import type { IGitSyncRepository } from './repository/GitSyncRepository.js';
@@ -107,8 +107,9 @@ class FakeGitSyncRepository implements IGitSyncRepository {
     this.savedChanges.push({ repoId: gitRepositoryId, changes: value });
   }
 
-  async markAccessLost(gitRepositoryId: string): Promise<void> {
+  async markAccessLost(gitRepositoryId: string): Promise<string | null> {
     this.accessLostRepositoryIds.push(gitRepositoryId);
+    return 'leader-id';
   }
 }
 
@@ -184,6 +185,7 @@ describe('GitSyncService', () => {
     expect(published[0]).toMatchObject({
       groupId: 'group-repository-id',
       gitRepositoryId: 'repository-id',
+      leaderUserId: 'leader-id',
     });
   });
 
