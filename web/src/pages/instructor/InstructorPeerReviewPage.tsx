@@ -88,14 +88,13 @@ function RoundCard({ round, onChanged }: { round: PeerReviewRound; onChanged: ()
             <StatCard label="Đã nộp" value={progress.submittedMembers} />
             <StatCard label="Tổng thành viên" value={progress.totalMembers} />
           </div>
-          {progress.missingMemberIds.length > 0 && (
+          {progress.missingMembers.length > 0 && (
             <div className="text-sm">
-              <div className="font-medium">Chưa nộp ({progress.missingMemberIds.length})</div>
-              {/* The API gives group_member ids only and no endpoint maps them to names. */}
+              <div className="font-medium">Chưa nộp ({progress.missingMembers.length})</div>
               <ul className="mt-1 flex flex-wrap gap-1 text-xs text-muted-foreground">
-                {progress.missingMemberIds.map((id) => (
-                  <li key={id} className="rounded bg-muted px-2 py-0.5" title={id}>
-                    Thành viên {id.slice(0, 8)}
+                {progress.missingMembers.map(({ memberId, name }) => (
+                  <li key={memberId} className="rounded bg-muted px-2 py-0.5">
+                    {name}
                   </li>
                 ))}
               </ul>

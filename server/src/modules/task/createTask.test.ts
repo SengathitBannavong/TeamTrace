@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { TaskAssignedEvent } from './domain/TaskEvents.js';
+import { TaskAssignedEvent } from '../../common/event/TaskEvents.js';
 import { TaskQuery } from './service/TaskQuery.js';
 import { buildTaskApp } from './testing/taskApp.js';
 
@@ -39,7 +39,13 @@ describe('POST /groups/:groupId/tasks (US-15)', () => {
     });
     expect(t.tasks.rows).toHaveLength(1);
     expect(t.events.published).toEqual([
-      new TaskAssignedEvent(res.body.task.id, t.groupId, res.body.task.title, t.member.id),
+      new TaskAssignedEvent(
+        res.body.task.id,
+        t.groupId,
+        res.body.task.title,
+        t.member.id,
+        t.leader.id,
+      ),
     ]);
   });
 

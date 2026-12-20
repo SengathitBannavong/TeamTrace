@@ -172,7 +172,7 @@ describe('Flow 2: GitHub sync → contribution analysis → Instructor decision 
     });
     expect(flag.contributionScore).toBeCloseTo(0.375);
     expect(flag.explanation).toMatch(
-      /^Contribution Score = 0\.3\d × Fair Share, below threshold 0\.5$/,
+      /^Contribution Score = 0\.3\d × Fair Share, dưới ngưỡng 0\.5$/,
     );
 
     const before = Date.now();

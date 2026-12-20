@@ -1,4 +1,4 @@
-import type { DomainEvent } from '../../../common/event/DomainEvent.js';
+import type { DomainEvent } from './DomainEvent.js';
 
 export class TaskAssignedEvent implements DomainEvent {
   readonly type = 'task.assigned';
@@ -8,6 +8,7 @@ export class TaskAssignedEvent implements DomainEvent {
     readonly groupId: string,
     readonly title: string,
     readonly assigneeUserId: string,
+    readonly actorUserId: string,
   ) {}
 }
 
@@ -45,5 +46,6 @@ export class TaskReassignedEvent implements DomainEvent {
     readonly title: string,
     readonly previousAssigneeUserId: string | null,
     readonly newAssigneeUserId: string,
+    readonly actorUserId: string,
   ) {}
 }

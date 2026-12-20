@@ -5,8 +5,21 @@ import type { FlagDataChangedEvent } from '../../../common/event/FlagDataChanged
 import type { FlagDecidedEvent } from '../../../common/event/FlagDecidedEvent.js';
 import type { FlagRaisedEvent } from '../../../common/event/FlagRaisedEvent.js';
 import type { InstructorFeedbackSentEvent } from '../../../common/event/InstructorFeedbackSentEvent.js';
+import type { JoinRequestDecidedEvent } from '../../../common/event/JoinRequestDecidedEvent.js';
 import type { TaskCommentCreatedEvent } from '../../../common/event/TaskCommentCreatedEvent.js';
+import type {
+  TaskAssignedEvent,
+  TaskReassignedEvent,
+  TaskReturnedEvent,
+  TaskSubmittedEvent,
+} from '../../../common/event/TaskEvents.js';
 import type { INotificationRepository } from '../repository/NotificationRepository.js';
+
+// notification.content holds 500 characters; a return reason can be longer. The Task shows it in full.
+const preview = (text: string) => (text.length > 120 ? `${text.slice(0, 120)}…` : text);
+
+const taskLink = (event: { groupId: string; taskId: string }) =>
+  `/groups/${event.groupId}/tasks?taskId=${event.taskId}`;
 
 export class NotificationListener {
   constructor(private readonly notifications: INotificationRepository) {}
@@ -17,7 +30,62 @@ export class NotificationListener {
         event.recipientUserIds,
         'TASK_COMMENT',
         `${event.authorName} đã bình luận trong Task "${event.taskTitle}": ${event.preview}`,
-        `/groups/${event.groupId}/tasks?taskId=${event.taskId}`,
+        taskLink(event),
+      ),
+    );
+    // A Leader may assign a Task to themselves: nobody needs telling.
+    events.subscribeAsync<TaskAssignedEvent>('task.assigned', async (event) => {
+      if (event.assigneeUserId === event.actorUserId) return;
+      await this.notifications.createForUsers(
+        [event.assigneeUserId],
+        'TASK_ASSIGNED',
+        `Bạn được giao Task "${event.title}".`,
+        taskLink(event),
+      );
+    });
+    events.subscribeAsync<TaskReassignedEvent>('task.reassigned', async (event) => {
+      const { newAssigneeUserId, previousAssigneeUserId, actorUserId } = event;
+      if (newAssigneeUserId !== actorUserId) {
+        await this.notifications.createForUsers(
+          [newAssigneeUserId],
+          'TASK_ASSIGNED',
+          `Bạn được giao Task "${event.title}".`,
+          taskLink(event),
+        );
+      }
+      if (previousAssigneeUserId && previousAssigneeUserId !== actorUserId) {
+        await this.notifications.createForUsers(
+          [previousAssigneeUserId],
+          'TASK_REASSIGNED',
+          `Task "${event.title}" đã được giao cho người khác.`,
+          taskLink(event),
+        );
+      }
+    });
+    events.subscribeAsync<TaskSubmittedEvent>('task.submitted', (event) =>
+      this.notifications.createForUsers(
+        event.confirmerUserIds,
+        'TASK_SUBMITTED',
+        `Task "${event.title}" đang chờ bạn xác nhận.`,
+        taskLink(event),
+      ),
+    );
+    events.subscribeAsync<TaskReturnedEvent>('task.returned', (event) =>
+      this.notifications.createForUsers(
+        [event.assigneeUserId],
+        'TASK_RETURNED',
+        `Task "${event.title}" bị trả lại: ${preview(event.reason)}`,
+        taskLink(event),
+      ),
+    );
+    events.subscribeAsync<JoinRequestDecidedEvent>('group.join-request.decided', (event) =>
+      this.notifications.createForUsers(
+        [event.studentUserId],
+        'JOIN_REQUEST_DECIDED',
+        event.decision === 'APPROVED'
+          ? `Yêu cầu tham gia "${event.groupName}" đã được chấp nhận.`
+          : `Yêu cầu tham gia "${event.groupName}" bị từ chối. Bạn có thể xin vào Group khác.`,
+        `/student/projects/${event.projectId}/groups`,
       ),
     );
     events.subscribeAsync<InstructorFeedbackSentEvent>('instructor.feedback.sent', (event) =>

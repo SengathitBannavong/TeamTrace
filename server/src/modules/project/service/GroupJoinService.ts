@@ -1,17 +1,26 @@
+import type { EventBus } from '../../../common/event/EventBus.js';
+import { JoinRequestDecidedEvent } from '../../../common/event/JoinRequestDecidedEvent.js';
 import { AppError } from '../../../common/http/errors.js';
-import type { GroupContextForJoin, JoinRequestRecord } from '../domain/JoinRequest.js';
+import type {
+  GroupContextForJoin,
+  JoinRequestListItem,
+  JoinRequestRecord,
+} from '../domain/JoinRequest.js';
 import type { IJoinRequestRepository } from '../repository/JoinRequestRepository.js';
 
 export interface IGroupJoinService {
   requestJoin(groupId: string, actorUserId: string): Promise<JoinRequestRecord>;
   cancelJoinRequest(requestId: string, actorUserId: string): Promise<JoinRequestRecord>;
-  listJoinRequests(groupId: string, actorUserId: string): Promise<JoinRequestRecord[]>;
+  listJoinRequests(groupId: string, actorUserId: string): Promise<JoinRequestListItem[]>;
   approveJoinRequest(requestId: string, actorUserId: string): Promise<JoinRequestRecord>;
   rejectJoinRequest(requestId: string, actorUserId: string): Promise<JoinRequestRecord>;
 }
 
 export class GroupJoinService implements IGroupJoinService {
-  constructor(private readonly repo: IJoinRequestRepository) {}
+  constructor(
+    private readonly repo: IJoinRequestRepository,
+    private readonly events: Pick<EventBus, 'publishAsync'>,
+  ) {}
 
   async requestJoin(groupId: string, actorUserId: string): Promise<JoinRequestRecord> {
     const context = await this.getGroupContext(groupId, actorUserId);
@@ -34,7 +43,7 @@ export class GroupJoinService implements IGroupJoinService {
     return this.repo.cancelPending(requestId, actorUserId);
   }
 
-  async listJoinRequests(groupId: string, actorUserId: string): Promise<JoinRequestRecord[]> {
+  async listJoinRequests(groupId: string, actorUserId: string): Promise<JoinRequestListItem[]> {
     const context = await this.getGroupContext(groupId, actorUserId);
     if (!context.isGroupLeader) {
       throw new AppError('FORBIDDEN', 'Only the group leader can view join requests');
@@ -48,19 +57,34 @@ export class GroupJoinService implements IGroupJoinService {
     this.assertCanDecideRequest(joinRequest, leaderContext);
     const requesterContext = await this.getGroupContext(joinRequest.groupId, joinRequest.userId);
     this.assertCanRequestJoin(requesterContext, false);
-    return this.repo.approveRequest(
+    const approved = await this.repo.approveRequest(
       requestId,
       joinRequest.groupId,
       joinRequest.userId,
       actorUserId,
     );
+    await this.publishDecision(leaderContext, joinRequest.userId, 'APPROVED');
+    return approved;
   }
 
   async rejectJoinRequest(requestId: string, actorUserId: string): Promise<JoinRequestRecord> {
     const joinRequest = await this.getJoinRequest(requestId);
     const context = await this.getGroupContext(joinRequest.groupId, actorUserId);
     this.assertCanDecideRequest(joinRequest, context);
-    return this.repo.rejectRequest(requestId, actorUserId);
+    const rejected = await this.repo.rejectRequest(requestId, actorUserId);
+    await this.publishDecision(context, joinRequest.userId, 'REJECTED');
+    return rejected;
+  }
+
+  // US-11: the Student learns the answer without opening the Group page again.
+  private publishDecision(
+    group: GroupContextForJoin,
+    studentUserId: string,
+    decision: 'APPROVED' | 'REJECTED',
+  ): Promise<void> {
+    return this.events.publishAsync(
+      new JoinRequestDecidedEvent(group.projectId, group.groupName, studentUserId, decision),
+    );
   }
 
   private async getGroupContext(

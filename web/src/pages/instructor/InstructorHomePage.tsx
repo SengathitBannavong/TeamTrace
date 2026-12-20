@@ -30,6 +30,17 @@ export function InstructorHomePage() {
 
   const [settingsFor, setSettingsFor] = useState<StudentProject | null>(null);
 
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  async function copyJoinCode(projectId: string, code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(projectId);
+    } catch {
+      setError('Không thể sao chép. Hãy chọn và sao chép Join Code bằng tay.');
+    }
+  }
+
   function saved(project: StudentProject) {
     setProjects((current) => [project, ...current.filter((item) => item.id !== project.id)]);
     setFormFor(null);
@@ -112,6 +123,21 @@ export function InstructorHomePage() {
                     ? `Đang hoạt động · tự đóng ngày ${formatDate(project.closesAt)}`
                     : 'Đã đóng'}
                 </p>
+                {project.status === 'ACTIVE' && project.joinCode && (
+                  <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    Join Code:
+                    <code className="rounded bg-muted px-2 py-0.5 font-semibold tracking-wider select-all">
+                      {project.joinCode}
+                    </code>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void copyJoinCode(project.id, project.joinCode!)}
+                    >
+                      {copiedId === project.id ? 'Đã sao chép' : 'Sao chép'}
+                    </Button>
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" asChild>

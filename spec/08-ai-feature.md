@@ -72,7 +72,7 @@ Limits: behaviours, parameters and labels were set by one person, so the numbers
 ## Human in the loop
 
 - The system never changes scores or conclusions (NFR-19). Instructors confirm, reject, request an explanation or reopen, with a reason of ≥ 10 characters; who, when and an Indicator snapshot are stored (FR29).
-- Explanations come from Indicators ("I1 = 0.30 × Fair Share, below threshold 0.5"), never from the model, so the Instructor can verify them against source data (NFR-16).
+- Explanations come from Indicators ("I1 = 0.30 × Fair Share, dưới ngưỡng 0.5"), never from the model, so the Instructor can verify them against source data (NFR-16).
 - LLM Suggested Points are advisory; the Group Leader chooses and saves Complexity Points (BR-28).
 
 ## Cost and latency

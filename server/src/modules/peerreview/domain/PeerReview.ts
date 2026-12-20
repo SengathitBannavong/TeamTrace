@@ -41,5 +41,5 @@ export type PeerReviewProgress = {
   roundId: string;
   totalMembers: number;
   submittedMembers: number;
-  missingMemberIds: string[];
+  missingMembers: { memberId: string; name: string }[];
 };

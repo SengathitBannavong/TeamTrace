@@ -166,10 +166,10 @@ describe('Flow 1: Task status → contribution analysis → contribution report'
     // ADR 0001: the explanation is built from the Indicator values.
     expect(member.body.flags).toHaveLength(1);
     expect(member.body.flags[0].explanation).toContain(
-      'Contribution Score = 0.10 × Fair Share, below threshold 0.5',
+      'Contribution Score = 0.10 × Fair Share, dưới ngưỡng 0.5',
     );
     expect(member.body.flags[0].explanation).toContain(
-      '4 of I1–I4 below threshold 0.5: I1 = 0.00 × Fair Share, I2 = 0.00 × Fair Share',
+      '4 trong số I1–I4 dưới ngưỡng 0.5: I1 = 0.00 × Fair Share, I2 = 0.00 × Fair Share',
     );
     expect(member.body.sources.tasks).toEqual([
       expect.objectContaining({ id: carolTask, status: 'IN_PROGRESS', doneAt: null }),
@@ -216,7 +216,7 @@ describe('Flow 1: Task status → contribution analysis → contribution report'
     expect(carol.indicators.I2).toBe(0);
     expect(carol.flag).toEqual({ id: flag.id, status: 'OPEN', source: 'RULE' });
     expect(t.analysisStore.flags).toHaveLength(1);
-    expect(flag.explanation).toContain('3 of I1–I4 below threshold 0.5: I2 = 0.00 × Fair Share');
+    expect(flag.explanation).toContain('3 trong số I1–I4 dưới ngưỡng 0.5: I2 = 0.00 × Fair Share');
     expect(report.body.analysisRun.id).toBe(t.analysisStore.runs[1].id);
   });
 
@@ -287,7 +287,7 @@ describe('Flow 1: Task status → contribution analysis → contribution report'
     const report = await api('get', `/projects/${t.projectId}/report`, t.instructor);
     expect(report.body).toMatchObject({ analysisRun: null, missingData: [NO_ANALYSIS_YET] });
     expect(t.analysisStore.flags).toEqual([]);
-    expect(t.notifications.rows).toEqual([]);
+    expect(t.notifications.rows.filter((n) => n.type === 'FLAG_RAISED')).toEqual([]);
 
     expect(await runAnalysis()).toMatchObject({ status: 'SUCCEEDED', newFlags: 1 });
   });

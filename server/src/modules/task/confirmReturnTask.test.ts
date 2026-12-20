@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { TaskReturnedEvent } from './domain/TaskEvents.js';
+import { TaskReturnedEvent } from '../../common/event/TaskEvents.js';
 import { NOW, buildTaskApp, type Account } from './testing/taskApp.js';
 
 let t: ReturnType<typeof buildTaskApp>;

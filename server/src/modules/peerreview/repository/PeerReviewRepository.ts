@@ -319,7 +319,7 @@ export class PrismaPeerReviewRepository implements IPeerReviewRepository {
         status: 'ACTIVE',
         student_group: { project_id: round.project_id },
       },
-      select: { id: true },
+      select: { id: true, app_user: { select: { name: true } } },
     });
     const submitted = new Set(
       round.peer_review_submission
@@ -330,7 +330,9 @@ export class PrismaPeerReviewRepository implements IPeerReviewRepository {
       roundId,
       totalMembers: members.length,
       submittedMembers: submitted.size,
-      missingMemberIds: members.map((member) => member.id).filter((id) => !submitted.has(id)),
+      missingMembers: members
+        .filter((member) => !submitted.has(member.id))
+        .map((member) => ({ memberId: member.id, name: member.app_user.name })),
     };
   }
 

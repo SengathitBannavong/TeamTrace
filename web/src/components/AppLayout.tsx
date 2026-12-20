@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, ChevronsUpDown, Menu } from 'lucide-react';
+import { Bell, Menu } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Role } from '@/api/auth';
 import { notificationsApi } from '@/api/notifications';
@@ -67,14 +67,7 @@ function SidebarContent({ role, unread, name, onNavigate, onLogout }: SidebarPro
   return (
     <>
       <Brand />
-      <div className="my-4 flex items-center justify-between rounded-lg border px-3 py-2 shadow-sm">
-        <div>
-          <div className="text-xs text-muted-foreground">Project</div>
-          <div className="text-sm font-semibold">Chưa chọn Project</div>
-        </div>
-        <ChevronsUpDown className="size-4 text-muted-foreground" />
-      </div>
-      <nav className="flex flex-col gap-1">
+      <nav className="mt-4 flex flex-col gap-1">
         {NAV[role].map((item) => (
           <NavLink key={item.to} to={item.to} end className={linkClass} onClick={onNavigate}>
             {item.label}

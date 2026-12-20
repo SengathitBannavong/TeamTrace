@@ -43,7 +43,7 @@ class StubDetector implements IAnomalyDetector {
 const ruleFlag: DetectedAnomaly = {
   memberId: 'ruled',
   source: 'RULE',
-  reasons: ['Contribution Score = 0.30 × Fair Share, below threshold 0.5'],
+  reasons: ['Contribution Score = 0.30 × Fair Share, dưới ngưỡng 0.5'],
 };
 
 describe('IsolationForestDetector', () => {
@@ -104,7 +104,7 @@ describe('IsolationForestDetector', () => {
     );
 
     expect(outcome.flags[0].reasons).toEqual([
-      'Anomaly model: I3 = 0.10 × Fair Share, I5 = 1.90 × Fair Share',
+      'Mô hình phát hiện bất thường: I3 = 0.10 × Fair Share, I5 = 1.90 × Fair Share',
     ]);
   });
 
@@ -157,7 +157,7 @@ describe('mergeFlags', () => {
   const modelFlag = (memberId: string): DetectedAnomaly => ({
     memberId,
     source: 'MODEL',
-    reasons: ['Anomaly model: I3 = 0.10 × Fair Share, I4 = 0.20 × Fair Share'],
+    reasons: ['Mô hình phát hiện bất thường: I3 = 0.10 × Fair Share, I4 = 0.20 × Fair Share'],
   });
 
   it('records the source of each flag', () => {

@@ -1,11 +1,15 @@
 import type { PrismaClient } from '../../../common/persistence/prisma.js';
-import type { GroupContextForJoin, JoinRequestRecord } from '../domain/JoinRequest.js';
+import type {
+  GroupContextForJoin,
+  JoinRequestListItem,
+  JoinRequestRecord,
+} from '../domain/JoinRequest.js';
 
 export interface IJoinRequestRepository {
   getGroupContext(groupId: string, actorUserId: string): Promise<GroupContextForJoin | null>;
   findPendingByGroupAndUser(groupId: string, userId: string): Promise<JoinRequestRecord | null>;
   createPending(groupId: string, userId: string): Promise<JoinRequestRecord>;
-  listByGroup(groupId: string): Promise<JoinRequestRecord[]>;
+  listByGroup(groupId: string): Promise<JoinRequestListItem[]>;
   findById(requestId: string): Promise<JoinRequestRecord | null>;
   cancelPending(requestId: string, actorUserId: string): Promise<JoinRequestRecord>;
   approveRequest(
@@ -52,6 +56,7 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
 
     return {
       groupId: group.id,
+      groupName: group.name,
       projectId: group.project_id,
       projectStatus: group.project.status === 'ACTIVE' ? 'ACTIVE' : 'CLOSED',
       groupingLocked: group.project.grouping_locked,
@@ -81,12 +86,16 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
     return this.toRecord(row);
   }
 
-  async listByGroup(groupId: string): Promise<JoinRequestRecord[]> {
+  async listByGroup(groupId: string): Promise<JoinRequestListItem[]> {
     const rows = await this.prisma.join_request.findMany({
       where: { group_id: groupId },
       orderBy: { created_at: 'desc' },
+      include: { app_user_join_request_user_idToapp_user: { select: { name: true } } },
     });
-    return rows.map((row) => this.toRecord(row));
+    return rows.map((row) => ({
+      ...this.toRecord(row),
+      userName: row.app_user_join_request_user_idToapp_user.name,
+    }));
   }
 
   async findById(requestId: string): Promise<JoinRequestRecord | null> {
