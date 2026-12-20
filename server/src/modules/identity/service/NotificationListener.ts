@@ -5,7 +5,9 @@ import type { FlagDataChangedEvent } from '../../../common/event/FlagDataChanged
 import type { FlagDecidedEvent } from '../../../common/event/FlagDecidedEvent.js';
 import type { FlagRaisedEvent } from '../../../common/event/FlagRaisedEvent.js';
 import type { InstructorFeedbackSentEvent } from '../../../common/event/InstructorFeedbackSentEvent.js';
+import type { JoinRequestCreatedEvent } from '../../../common/event/JoinRequestCreatedEvent.js';
 import type { JoinRequestDecidedEvent } from '../../../common/event/JoinRequestDecidedEvent.js';
+import type { RepoAccessLostEvent } from '../../../common/event/RepoAccessLostEvent.js';
 import type { TaskCommentCreatedEvent } from '../../../common/event/TaskCommentCreatedEvent.js';
 import type {
   TaskAssignedEvent,
@@ -76,6 +78,22 @@ export class NotificationListener {
         'TASK_RETURNED',
         `Task "${event.title}" bị trả lại: ${preview(event.reason)}`,
         taskLink(event),
+      ),
+    );
+    events.subscribeAsync<JoinRequestCreatedEvent>('group.join-request.created', (event) =>
+      this.notifications.createForUsers(
+        [event.leaderUserId],
+        'JOIN_REQUESTED',
+        `${event.studentName} xin tham gia "${event.groupName}".`,
+        `/student/projects/${event.projectId}/groups`,
+      ),
+    );
+    events.subscribeAsync<RepoAccessLostEvent>('git.repository.access-lost', (event) =>
+      this.notifications.createForUsers(
+        event.leaderUserId ? [event.leaderUserId] : [],
+        'REPO_ACCESS_LOST',
+        `Hệ thống không còn truy cập được repository ${event.repositoryName}. Hãy kiểm tra liên kết.`,
+        `/groups/${event.groupId}/repository`,
       ),
     );
     events.subscribeAsync<JoinRequestDecidedEvent>('group.join-request.decided', (event) =>

@@ -16,6 +16,7 @@ export type JoinRequestListItem = JoinRequestRecord & { userName: string };
 export interface GroupContextForJoin {
   groupId: string;
   groupName: string;
+  leaderUserId: string | null;
   projectId: string;
   projectStatus: 'ACTIVE' | 'CLOSED';
   groupingLocked: boolean;

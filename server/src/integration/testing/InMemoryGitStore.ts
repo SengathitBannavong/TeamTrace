@@ -160,9 +160,12 @@ export class InMemoryGitStore implements IGitSyncRepository, IGitDataRepository 
     }
   }
 
+  leaderUserId: string | null = null;
+
   async markAccessLost(gitRepositoryId: string) {
     const link = this.links.rows.find((l) => l.id === gitRepositoryId);
     if (link) link.linkStatus = 'ACCESS_LOST';
+    return this.leaderUserId;
   }
 
   async commitsOfProject(projectId: string): Promise<CommitSnapshot[]> {

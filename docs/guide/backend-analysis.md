@@ -88,6 +88,7 @@ Someone with no relation to the Project gets 404; a related person without the r
 | `TaskSubmittedEvent` | `TaskService.submitForReview` | `TASK_SUBMITTED` to whoever may confirm (BR-10) |
 | `TaskReturnedEvent` | `TaskService.returnTask` | `TASK_RETURNED` to the assignee, with the reason |
 | `JoinRequestDecidedEvent` | `GroupJoinService` approve, reject | `JOIN_REQUEST_DECIDED` to the Student |
-| `RepoAccessLostEvent` | `GitSyncService` | No listener yet |
+| `JoinRequestCreatedEvent` | `GroupJoinService.requestJoin` | `JOIN_REQUESTED` to the Group Leader |
+| `RepoAccessLostEvent` | `GitSyncService` | `REPO_ACCESS_LOST` to the Group Leader, once per loss |
 
 `EventBus.publish` runs sync listeners and starts async listeners without waiting; `publishAsync` waits for the async listeners. Both log listener errors instead of failing the request. See [05 Design §5](../../spec/05-design.md).

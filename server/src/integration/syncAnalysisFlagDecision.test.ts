@@ -350,6 +350,10 @@ describe('Flow 2: GitHub sync → contribution analysis → Instructor decision 
     expect(t.git.runs[0]).toMatchObject({ status: 'FAILED', error: 'access lost' });
     expect(t.repositoryLink.id).toBe(t.git.links.rows[0].id);
     expect(t.git.links.rows[0].linkStatus).toBe('ACCESS_LOST');
+    await eventually(() => t.notifications.rows.length > 0);
+    expect(t.notifications.rows).toMatchObject([
+      { userId: t.leader.id, type: 'REPO_ACCESS_LOST', link: `/groups/${t.groupId}/repository` },
+    ]);
     expect(t.analysisStore.runs).toEqual([]);
     const again = await api('post', `/groups/${t.groupId}/repository/sync`, t.leader);
     expect(again.status).toBe(404);

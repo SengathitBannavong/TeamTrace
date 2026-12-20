@@ -162,6 +162,7 @@ Every change writes a `FlagEvent` (actor or system, from, to, reason, time) and,
 | `TaskSubmittedEvent` | TaskService | NotificationListener → confirmer |
 | `TaskReturnedEvent` | TaskService | NotificationListener → assignee |
 | `TaskCommentCreatedEvent` | TaskService | NotificationListener → assignee and Group Leader (excluding the commenter) |
+| `JoinRequestCreatedEvent` | GroupJoinService | NotificationListener → Group Leader |
 | `JoinRequestDecidedEvent` | GroupJoinService | NotificationListener → requesting Student |
 | `GitSyncCompletedEvent` | GitSyncService | AnalysisTriggerListener → `runAnalysis(SCHEDULED)` |
 | `RepoAccessLostEvent` | GitSyncService | NotificationListener → Group Leader |

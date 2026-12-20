@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DomainEvent } from '../../common/event/DomainEvent.js';
+import { JoinRequestCreatedEvent } from '../../common/event/JoinRequestCreatedEvent.js';
 import { JoinRequestDecidedEvent } from '../../common/event/JoinRequestDecidedEvent.js';
 import type { IAuthService } from '../identity/service/AuthService.js';
 import { createApp } from '../../app.js';
@@ -20,6 +21,7 @@ class FakeJoinRequestRepository implements IJoinRequestRepository {
   context: GroupContextForJoin = {
     groupId: GROUP_ID,
     groupName: 'Nhóm 6',
+    leaderUserId: LEADER_ID,
     projectId: '55555555-5555-4555-8555-555555555555',
     projectStatus: 'ACTIVE',
     groupingLocked: false,
@@ -61,7 +63,7 @@ class FakeJoinRequestRepository implements IJoinRequestRepository {
       createdAt: new Date('2026-12-10T00:00:00.000Z'),
     };
     this.requests.push(item);
-    return item;
+    return { ...item, userName: 'Student' };
   }
 
   async listByGroup(groupId: string) {
@@ -203,6 +205,9 @@ describe('Group join requests', () => {
     const joinRequest = await service.requestJoin(GROUP_ID, STUDENT_ID);
 
     expect(joinRequest.status).toBe('PENDING');
+    expect(published).toEqual([
+      new JoinRequestCreatedEvent(repo.context.projectId, 'Nhóm 6', 'Student', LEADER_ID),
+    ]);
     expect(repo.requests).toHaveLength(1);
   });
 

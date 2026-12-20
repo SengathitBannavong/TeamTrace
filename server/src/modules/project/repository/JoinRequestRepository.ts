@@ -8,7 +8,7 @@ import type {
 export interface IJoinRequestRepository {
   getGroupContext(groupId: string, actorUserId: string): Promise<GroupContextForJoin | null>;
   findPendingByGroupAndUser(groupId: string, userId: string): Promise<JoinRequestRecord | null>;
-  createPending(groupId: string, userId: string): Promise<JoinRequestRecord>;
+  createPending(groupId: string, userId: string): Promise<JoinRequestListItem>;
   listByGroup(groupId: string): Promise<JoinRequestListItem[]>;
   findById(requestId: string): Promise<JoinRequestRecord | null>;
   cancelPending(requestId: string, actorUserId: string): Promise<JoinRequestRecord>;
@@ -20,6 +20,8 @@ export interface IJoinRequestRepository {
   ): Promise<JoinRequestRecord>;
   rejectRequest(requestId: string, decidedBy: string): Promise<JoinRequestRecord>;
 }
+
+const withName = { app_user_join_request_user_idToapp_user: { select: { name: true } } };
 
 export class PrismaJoinRequestRepository implements IJoinRequestRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -57,6 +59,7 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
     return {
       groupId: group.id,
       groupName: group.name,
+      leaderUserId: activeMembers.find((member) => member.is_leader)?.user_id ?? null,
       projectId: group.project_id,
       projectStatus: group.project.status === 'ACTIVE' ? 'ACTIVE' : 'CLOSED',
       groupingLocked: group.project.grouping_locked,
@@ -79,23 +82,21 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
     return row ? this.toRecord(row) : null;
   }
 
-  async createPending(groupId: string, userId: string): Promise<JoinRequestRecord> {
+  async createPending(groupId: string, userId: string): Promise<JoinRequestListItem> {
     const row = await this.prisma.join_request.create({
       data: { group_id: groupId, user_id: userId, status: 'PENDING' },
+      include: withName,
     });
-    return this.toRecord(row);
+    return this.toListItem(row);
   }
 
   async listByGroup(groupId: string): Promise<JoinRequestListItem[]> {
     const rows = await this.prisma.join_request.findMany({
       where: { group_id: groupId },
       orderBy: { created_at: 'desc' },
-      include: { app_user_join_request_user_idToapp_user: { select: { name: true } } },
+      include: withName,
     });
-    return rows.map((row) => ({
-      ...this.toRecord(row),
-      userName: row.app_user_join_request_user_idToapp_user.name,
-    }));
+    return rows.map((row) => this.toListItem(row));
   }
 
   async findById(requestId: string): Promise<JoinRequestRecord | null> {
@@ -142,6 +143,14 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
       data: { status: 'REJECTED', decided_by: decidedBy, decided_at: new Date() },
     });
     return this.toRecord(row);
+  }
+
+  private toListItem(
+    row: Parameters<PrismaJoinRequestRepository['toRecord']>[0] & {
+      app_user_join_request_user_idToapp_user: { name: string };
+    },
+  ): JoinRequestListItem {
+    return { ...this.toRecord(row), userName: row.app_user_join_request_user_idToapp_user.name };
   }
 
   private toRecord(row: {

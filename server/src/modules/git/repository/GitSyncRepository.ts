@@ -16,7 +16,8 @@ export interface IGitSyncRepository {
     error?: string,
   ): Promise<SyncRun>;
   saveChanges(gitRepositoryId: string, changes: GitChanges): Promise<void>;
-  markAccessLost(gitRepositoryId: string): Promise<void>;
+  /** Returns the Group Leader, who has to fix the link. */
+  markAccessLost(gitRepositoryId: string): Promise<string | null>;
 }
 
 export class PrismaGitSyncRepository implements IGitSyncRepository {
@@ -164,11 +165,17 @@ export class PrismaGitSyncRepository implements IGitSyncRepository {
     });
   }
 
-  async markAccessLost(gitRepositoryId: string): Promise<void> {
-    await this.prisma.git_repository.update({
+  async markAccessLost(gitRepositoryId: string): Promise<string | null> {
+    const { group_id } = await this.prisma.git_repository.update({
       where: { id: gitRepositoryId },
       data: { link_status: 'ACCESS_LOST' },
+      select: { group_id: true },
     });
+    const leader = await this.prisma.group_member.findFirst({
+      where: { group_id, is_leader: true, status: 'ACTIVE' },
+      select: { user_id: true },
+    });
+    return leader?.user_id ?? null;
   }
 }
 
