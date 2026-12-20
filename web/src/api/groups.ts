@@ -25,6 +25,9 @@ export type JoinRequest = {
   createdAt: string;
 };
 
+// Only the list carries the name: it is what the Group Leader decides on.
+export type JoinRequestListItem = JoinRequest & { userName: string };
+
 export const groupApi = {
   list: (projectId: string) =>
     // MISS-API: using mock this time
@@ -47,7 +50,7 @@ export const groupApi = {
   cancelRequest: (requestId: string) =>
     api<JoinRequest>(`/join-requests/${requestId}`, { method: 'DELETE' }),
   listRequests: (groupId: string) =>
-    api<{ items: JoinRequest[] }>(`/groups/${groupId}/join-requests`),
+    api<{ items: JoinRequestListItem[] }>(`/groups/${groupId}/join-requests`),
   approve: (requestId: string) =>
     api<JoinRequest>(`/join-requests/${requestId}/approve`, { method: 'POST' }),
   reject: (requestId: string) =>

@@ -109,7 +109,7 @@ npm run demo:seed          # loads the demo Projects and accounts (run once, or 
 
 Without npm: `docker compose --profile demo up -d --build --wait` and `docker compose run --rm seed`.
 
-Open **http://localhost:8080** (`DEMO_PORT` in `.env` changes the port) and sign in with password `teamtrace-demo`:
+Open **`http://localhost:8080`** (`DEMO_PORT` in `.env` changes the port) and sign in with password `teamtrace-demo`:
 
 | Role | Account | Show |
 |---|---|---|

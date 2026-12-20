@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { TaskSubmittedEvent } from './domain/TaskEvents.js';
+import { TaskSubmittedEvent } from '../../common/event/TaskEvents.js';
 import { TaskQuery } from './service/TaskQuery.js';
 import { NOW, buildTaskApp, type Account } from './testing/taskApp.js';
 

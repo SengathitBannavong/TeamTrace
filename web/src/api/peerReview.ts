@@ -51,7 +51,7 @@ export const peerReviewApi = {
       roundId: string;
       totalMembers: number;
       submittedMembers: number;
-      missingMemberIds: string[];
+      missingMembers: { memberId: string; name: string }[];
     }>(`/peer-review-rounds/${roundId}/progress`),
   getMySubmission: (roundId: string) =>
     api<{

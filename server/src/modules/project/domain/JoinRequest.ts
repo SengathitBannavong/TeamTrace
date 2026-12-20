@@ -10,8 +10,12 @@ export interface JoinRequestRecord {
   createdAt: Date;
 }
 
+/** What the Group Leader sees: who is asking, not only an id. */
+export type JoinRequestListItem = JoinRequestRecord & { userName: string };
+
 export interface GroupContextForJoin {
   groupId: string;
+  groupName: string;
   projectId: string;
   projectStatus: 'ACTIVE' | 'CLOSED';
   groupingLocked: boolean;

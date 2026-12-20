@@ -130,7 +130,9 @@ export class InMemoryPeerReviewRepository implements IPeerReviewRepository {
       roundId,
       totalMembers: ids.length,
       submittedMembers: uniqueSubmitted.length,
-      missingMemberIds: ids.filter((id) => !uniqueSubmitted.includes(id)),
+      missingMembers: (context?.groupMembers ?? [])
+        .filter((member) => !uniqueSubmitted.includes(member.memberId))
+        .map(({ memberId, name }) => ({ memberId, name })),
     });
   }
 

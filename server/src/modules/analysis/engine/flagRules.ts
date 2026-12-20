@@ -50,7 +50,7 @@ export function evaluateRules(input: {
 
     if (score < k) {
       rules.push('LOW_SCORE');
-      reasons.push(`Contribution Score = ${f(score)} × Fair Share, below threshold ${k}`);
+      reasons.push(`Contribution Score = ${f(score)} × Fair Share, dưới ngưỡng ${k}`);
     }
 
     const present = WORK_INDICATORS.filter((c) => values[c] !== null);
@@ -58,7 +58,7 @@ export function evaluateRules(input: {
     if (low.length >= MIN_LOW_INDICATORS) {
       rules.push('LOW_INDICATORS');
       const list = low.map((c) => `${c} = ${f(values[c] as number)} × Fair Share`).join(', ');
-      reasons.push(`${low.length} of I1–I4 below threshold ${k}: ${list}`);
+      reasons.push(`${low.length} trong số I1–I4 dưới ngưỡng ${k}: ${list}`);
     }
 
     const i6 = values.I6;
@@ -68,7 +68,7 @@ export function evaluateRules(input: {
       if (gap >= PEER_GAP_MIN) {
         rules.push('PEER_GAP');
         reasons.push(
-          `I6 = ${f(i6)} × Fair Share, ${f(gap)} away from the I1–I4 mean ${f(mean)} (at least ${PEER_GAP_MIN})`,
+          `I6 = ${f(i6)} × Fair Share, lệch ${f(gap)} so với trung bình I1–I4 là ${f(mean)} (từ ${PEER_GAP_MIN} trở lên)`,
         );
       }
     }

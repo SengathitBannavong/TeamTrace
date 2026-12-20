@@ -148,9 +148,9 @@ describe('combined flags and reasons', () => {
     expect(flag.score).toBe(0.25);
     expect(flag.rules).toEqual(['LOW_SCORE', 'LOW_INDICATORS', 'PEER_GAP']);
     expect(flag.reasons).toEqual([
-      'Contribution Score = 0.25 × Fair Share, below threshold 0.5',
-      '3 of I1–I4 below threshold 0.5: I1 = 0.25 × Fair Share, I2 = 0.25 × Fair Share, I3 = 0.25 × Fair Share',
-      'I6 = 1.50 × Fair Share, 1.06 away from the I1–I4 mean 0.44 (at least 0.5)',
+      'Contribution Score = 0.25 × Fair Share, dưới ngưỡng 0.5',
+      '3 trong số I1–I4 dưới ngưỡng 0.5: I1 = 0.25 × Fair Share, I2 = 0.25 × Fair Share, I3 = 0.25 × Fair Share',
+      'I6 = 1.50 × Fair Share, lệch 1.06 so với trung bình I1–I4 là 0.44 (từ 0.5 trở lên)',
     ]);
   });
 

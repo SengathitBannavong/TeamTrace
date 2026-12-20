@@ -3,6 +3,14 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../../common/event/EventBus.js';
+import type { DomainEvent } from '../../common/event/DomainEvent.js';
+import { JoinRequestDecidedEvent } from '../../common/event/JoinRequestDecidedEvent.js';
+import {
+  TaskAssignedEvent,
+  TaskReassignedEvent,
+  TaskReturnedEvent,
+  TaskSubmittedEvent,
+} from '../../common/event/TaskEvents.js';
 import { TaskCommentCreatedEvent } from '../../common/event/TaskCommentCreatedEvent.js';
 import { SESSION_COOKIE } from '../../common/http/AuthMiddleware.js';
 import { AppError, errorHandler } from '../../common/http/errors.js';
@@ -114,6 +122,54 @@ describe('Notifications', () => {
         link: '/groups/group-1/tasks?taskId=task-1',
       },
     ]);
+  });
+
+  const created = async (event: DomainEvent) => {
+    const notifications = new InMemoryNotifications();
+    const events = new EventBus();
+    new NotificationListener(notifications).subscribe(events);
+    await events.publishAsync(event);
+    return notifications.created.map(({ userIds, type, content }) => ({ userIds, type, content }));
+  };
+
+  it('tells the assignee about a new Task, but not a Leader who assigns themselves', async () => {
+    expect(await created(new TaskAssignedEvent('t1', 'g1', 'API', bob, alice))).toEqual([
+      { userIds: [bob], type: 'TASK_ASSIGNED', content: 'Bạn được giao Task "API".' },
+    ]);
+    expect(await created(new TaskAssignedEvent('t1', 'g1', 'API', alice, alice))).toEqual([]);
+  });
+
+  it('tells both the new and the previous assignee, except the Leader who moved it (US-16)', async () => {
+    const both = await created(new TaskReassignedEvent('t1', 'g1', 'API', alice, bob, 'leader'));
+    expect(both.map(({ userIds, type }) => [userIds, type])).toEqual([
+      [[bob], 'TASK_ASSIGNED'],
+      [[alice], 'TASK_REASSIGNED'],
+    ]);
+    const own = await created(new TaskReassignedEvent('t1', 'g1', 'API', alice, bob, alice));
+    expect(own.map(({ type }) => type)).toEqual(['TASK_ASSIGNED']);
+  });
+
+  it('tells the confirmers about a submitted Task', async () => {
+    expect(await created(new TaskSubmittedEvent('t1', 'g1', 'API', alice, [bob]))).toEqual([
+      { userIds: [bob], type: 'TASK_SUBMITTED', content: 'Task "API" đang chờ bạn xác nhận.' },
+    ]);
+  });
+
+  it('keeps a long return reason inside notification.content (500)', async () => {
+    const [row] = await created(
+      new TaskReturnedEvent('t1', 'g1', 'T'.repeat(200), bob, 'r'.repeat(1000)),
+    );
+    expect(row).toMatchObject({ userIds: [bob], type: 'TASK_RETURNED' });
+    expect(row!.content.length).toBeLessThanOrEqual(500);
+  });
+
+  it.each([
+    ['APPROVED', 'đã được chấp nhận'],
+    ['REJECTED', 'bị từ chối'],
+  ] as const)('tells the Student their join request is %s', async (decision, text) => {
+    const [row] = await created(new JoinRequestDecidedEvent('p1', 'Nhóm 6', bob, decision));
+    expect(row).toMatchObject({ userIds: [bob], type: 'JOIN_REQUEST_DECIDED' });
+    expect(row!.content).toContain(text);
   });
 
   it('lists only the caller own notifications, newest first, with the unread count', async () => {

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { groupApi, type GroupMember, type JoinRequest, type ProjectGroup } from '@/api/groups';
+import {
+  groupApi,
+  type GroupMember,
+  type JoinRequestListItem,
+  type ProjectGroup,
+} from '@/api/groups';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -10,7 +15,7 @@ import { MockBanner } from '@/components/MockBanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
-import { canLeave, explainGroupError, findMyGroup, pendingRequests, shortId } from '@/lib/group';
+import { canLeave, explainGroupError, findMyGroup, pendingRequests } from '@/lib/group';
 
 type GroupsLoad =
   | { state: 'loading' }
@@ -29,7 +34,7 @@ export function ProjectGroupsPage() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [myRequests, setMyRequests] = useState<Record<string, string>>({});
-  const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const [requests, setRequests] = useState<JoinRequestListItem[]>([]);
   const [leaving, setLeaving] = useState(false);
   const [newLeader, setNewLeader] = useState<GroupMember | null>(null);
 
@@ -116,7 +121,7 @@ export function ProjectGroupsPage() {
       toast.success('Đã huỷ yêu cầu tham gia.');
     });
 
-  const decide = (request: JoinRequest, approve: boolean) =>
+  const decide = (request: JoinRequestListItem, approve: boolean) =>
     run(async () => {
       await (approve ? groupApi.approve(request.id) : groupApi.reject(request.id));
       setRequests((current) => current.filter((item) => item.id !== request.id));
@@ -211,7 +216,7 @@ export function ProjectGroupsPage() {
                   key={request.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3"
                 >
-                  <span className="text-sm">Sinh viên #{shortId(request.userId)}</span>
+                  <span className="text-sm">{request.userName}</span>
                   <span className="flex gap-2">
                     <Button size="sm" disabled={busy} onClick={() => void decide(request, true)}>
                       Chấp nhận

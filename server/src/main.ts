@@ -147,7 +147,7 @@ const app = createApp({
     new JwtTokenService(config.JWT_SECRET, config.JWT_EXPIRES_IN_HOURS),
   ),
   users: userService,
-  groupJoin: new GroupJoinService(new PrismaJoinRequestRepository(prisma)),
+  groupJoin: new GroupJoinService(new PrismaJoinRequestRepository(prisma), events),
   groupManagement: groupService,
   projects: projectService,
   git: new GitRepositoryService(

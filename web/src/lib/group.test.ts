@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
-import type { JoinRequest, ProjectGroup } from '@/api/groups';
+import type { JoinRequestListItem, ProjectGroup } from '@/api/groups';
 import { canLeave, explainGroupError, findMyGroup, pendingRequests } from './group';
 
 const group = (overrides: Partial<ProjectGroup> = {}): ProjectGroup => ({
@@ -14,10 +14,11 @@ const group = (overrides: Partial<ProjectGroup> = {}): ProjectGroup => ({
   ...overrides,
 });
 
-const request = (status: JoinRequest['status']): JoinRequest => ({
+const request = (status: JoinRequestListItem['status']): JoinRequestListItem => ({
   id: 'r',
   groupId: 'g1',
   userId: 'u3',
+  userName: 'Chi',
   status,
   decidedBy: null,
   decidedAt: null,

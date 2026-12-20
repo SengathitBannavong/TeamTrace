@@ -1,5 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { DomainEvent } from '../../common/event/DomainEvent.js';
+import { JoinRequestDecidedEvent } from '../../common/event/JoinRequestDecidedEvent.js';
 import type { IAuthService } from '../identity/service/AuthService.js';
 import { createApp } from '../../app.js';
 import { HealthService } from '../health/service/HealthService.js';
@@ -17,6 +19,7 @@ const REQUEST_ID = '44444444-4444-4444-8444-444444444444';
 class FakeJoinRequestRepository implements IJoinRequestRepository {
   context: GroupContextForJoin = {
     groupId: GROUP_ID,
+    groupName: 'Nhóm 6',
     projectId: '55555555-5555-4555-8555-555555555555',
     projectStatus: 'ACTIVE',
     groupingLocked: false,
@@ -62,7 +65,9 @@ class FakeJoinRequestRepository implements IJoinRequestRepository {
   }
 
   async listByGroup(groupId: string) {
-    return this.requests.filter((item) => item.groupId === groupId);
+    return this.requests
+      .filter((item) => item.groupId === groupId)
+      .map((item) => ({ ...item, userName: 'Student' }));
   }
 
   async findById(requestId: string) {
@@ -134,10 +139,16 @@ describe('Group join requests', () => {
   let repo: FakeJoinRequestRepository;
   let service: GroupJoinService;
   let app: ReturnType<typeof appFor>;
+  let published: DomainEvent[];
 
   beforeEach(() => {
     repo = new FakeJoinRequestRepository();
-    service = new GroupJoinService(repo);
+    published = [];
+    service = new GroupJoinService(repo, {
+      publishAsync: async (event) => {
+        published.push(event);
+      },
+    });
     app = appFor(service);
   });
 
@@ -225,6 +236,29 @@ describe('Group join requests', () => {
     const approved = await service.approveJoinRequest(REQUEST_ID, LEADER_ID);
 
     expect(approved).toMatchObject({ status: 'APPROVED', decidedBy: LEADER_ID });
+    expect(published).toEqual([
+      new JoinRequestDecidedEvent(repo.context.projectId, 'Nhóm 6', STUDENT_ID, 'APPROVED'),
+    ]);
+  });
+
+  it('tells the Student when the Group Leader rejects (US-11)', async () => {
+    await repo.createPending(GROUP_ID, STUDENT_ID);
+
+    await service.rejectJoinRequest(REQUEST_ID, LEADER_ID);
+
+    expect(published).toEqual([
+      new JoinRequestDecidedEvent(repo.context.projectId, 'Nhóm 6', STUDENT_ID, 'REJECTED'),
+    ]);
+  });
+
+  it('gives the Group Leader the name of the Student asking to join', async () => {
+    await repo.createPending(GROUP_ID, STUDENT_ID);
+
+    const res = await request(app)
+      .get(`/api/v1/groups/${GROUP_ID}/join-requests`)
+      .set('Cookie', 'teamtrace_session=leader-session');
+
+    expect(res.body.items).toMatchObject([{ userId: STUDENT_ID, userName: 'Student' }]);
   });
 
   it('does not expose join requests to a non-leader', async () => {

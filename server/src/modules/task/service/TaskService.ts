@@ -14,7 +14,7 @@ import {
   TaskReassignedEvent,
   TaskReturnedEvent,
   TaskSubmittedEvent,
-} from '../domain/TaskEvents.js';
+} from '../../../common/event/TaskEvents.js';
 import { changesOf, type TaskHistoryEntry } from '../domain/TaskHistory.js';
 import { isComplexityPoints, isWithinProjectPeriod } from '../domain/TaskRules.js';
 import { ALLOWED, type TaskAction } from '../domain/TaskTransitions.js';
@@ -108,7 +108,9 @@ export class TaskService implements ITaskService {
       complexityPoints: complexityPoints!,
       assigneeMemberId: assignee!.memberId,
     });
-    this.events.publish(new TaskAssignedEvent(task.id, groupId, task.title, assignee!.userId));
+    this.events.publish(
+      new TaskAssignedEvent(task.id, groupId, task.title, assignee!.userId, actorId),
+    );
     return task;
   }
 
@@ -196,6 +198,7 @@ export class TaskService implements ITaskService {
           updated.title,
           task.assignee?.userId ?? null,
           assignee.userId,
+          actorId,
         ),
       );
     }

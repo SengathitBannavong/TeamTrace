@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { TaskReassignedEvent } from './domain/TaskEvents.js';
+import { TaskReassignedEvent } from '../../common/event/TaskEvents.js';
 import { TaskQuery } from './service/TaskQuery.js';
 import { NOW, buildTaskApp, type Account } from './testing/taskApp.js';
 
@@ -53,7 +53,14 @@ describe('PATCH /tasks/:taskId (US-16)', () => {
     await edit(t.leader, { assigneeMemberId: t.member2.memberId });
 
     expect(t.events.published).toEqual([
-      new TaskReassignedEvent(taskId, t.groupId, 'Viết API đăng nhập', t.member.id, t.member2.id),
+      new TaskReassignedEvent(
+        taskId,
+        t.groupId,
+        'Viết API đăng nhập',
+        t.member.id,
+        t.member2.id,
+        t.leader.id,
+      ),
     ]);
   });
 
