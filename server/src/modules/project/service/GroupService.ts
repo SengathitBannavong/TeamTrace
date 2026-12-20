@@ -10,6 +10,7 @@ import {
   type GroupSummary,
   type MemberProfile,
   type ProjectGroup,
+  type UngroupedStudent,
   type ProjectPeriod,
   type ProjectRoster,
   type ReportRoster,
@@ -31,6 +32,8 @@ export interface IGroupService {
   listMyGroups(userId: string): Promise<GroupSummary[]>;
   /** UC06: null means the caller may not know the Project exists. */
   listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null>;
+  /** UC23: Project members in no Group; null unless the caller is an Instructor of the Project. */
+  listUngroupedStudents(projectId: string, userId: string): Promise<UngroupedStudent[] | null>;
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null>;
   getRoster(projectId: string): Promise<ProjectRoster | null>;
   getReportRoster(projectId: string): Promise<ReportRoster | null>;
@@ -74,6 +77,10 @@ export class GroupService implements IGroupService {
 
   listProjectGroups(projectId: string, userId: string): Promise<ProjectGroup[] | null> {
     return this.groups.listProjectGroups(projectId, userId);
+  }
+
+  listUngroupedStudents(projectId: string, userId: string): Promise<UngroupedStudent[] | null> {
+    return this.groups.listUngroupedStudents(projectId, userId);
   }
 
   getProjectPeriod(projectId: string): Promise<ProjectPeriod | null> {

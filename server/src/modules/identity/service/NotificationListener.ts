@@ -119,7 +119,7 @@ export class NotificationListener {
         event.instructorUserIds,
         'FLAG_RAISED',
         `Có ${event.newFlags} cờ đóng góp mới cần xem xét.`,
-        '/instructor',
+        `/instructor/projects/${event.projectId}/flags`,
       ),
     );
     events.subscribeAsync<FlagDataChangedEvent>('analysis.flag.data-changed', (event) =>
@@ -127,7 +127,7 @@ export class NotificationListener {
         event.instructorUserIds,
         'FLAG_DATA_CHANGED',
         `Dữ liệu của ${event.changedFlags} cờ đã xác nhận thay đổi đáng kể, hãy xem lại.`,
-        '/instructor',
+        `/instructor/projects/${event.projectId}/flags`,
       ),
     );
     events.subscribeAsync<FlagDecidedEvent>('analysis.flag.decided', (event) =>
@@ -137,7 +137,7 @@ export class NotificationListener {
         event.decision === 'CONFIRMED'
           ? 'Giảng viên đã xác nhận cờ đóng góp của bạn.'
           : 'Giảng viên đã bác bỏ cờ đóng góp của bạn.',
-        '/student',
+        `/student/flags/${event.flagId}`,
       ),
     );
     events.subscribeAsync<ExplanationRequestedEvent>('analysis.explanation.requested', (event) =>

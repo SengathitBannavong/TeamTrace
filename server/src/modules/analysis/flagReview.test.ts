@@ -248,7 +248,7 @@ describe('flag review endpoints', () => {
         userIds: [aliceUser],
         type: 'FLAG_DECIDED',
         content: 'Giảng viên đã xác nhận cờ đóng góp của bạn.',
-        link: '/student',
+        link: `/student/flags/${flagId}`,
       },
     ]);
   });

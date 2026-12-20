@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { feedbackApi, type FeedbackRecipientGroup } from '@/api/feedback';
+import { groupApi, type ProjectGroup, type UngroupedStudent } from '@/api/groups';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
@@ -21,7 +21,8 @@ type MoveTarget = { userId: string; name: string; fromGroupId: string };
 export function InstructorGroupingPage() {
   const [projects, setProjects] = useState<StudentProject[]>([]);
   const [projectId, setProjectId] = useState('');
-  const [groups, setGroups] = useState<FeedbackRecipientGroup[]>([]);
+  const [groups, setGroups] = useState<ProjectGroup[]>([]);
+  const [ungrouped, setUngrouped] = useState<UngroupedStudent[]>([]);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -52,14 +53,17 @@ export function InstructorGroupingPage() {
   useEffect(() => {
     let active = true;
     if (!projectId) return;
-    void feedbackApi
-      .listRecipients(projectId)
-      .then(({ groups: listed }) => {
-        if (active) setGroups(listed);
+    void groupApi
+      .list(projectId)
+      .then(({ groups: listed, ungrouped: free = [] }) => {
+        if (!active) return;
+        setGroups(listed);
+        setUngrouped(free);
       })
       .catch((err: unknown) => {
         if (!active) return;
         setGroups([]);
+        setUngrouped([]);
         toast.error(groupingErrorMessage(err, 'Không thể tải danh sách Group.'));
       });
     return () => {
@@ -89,7 +93,11 @@ export function InstructorGroupingPage() {
     setBusy(true);
     try {
       await projectApi.assignStudent(project.id, moving.userId, targetGroupId);
-      toast.success(`Đã chuyển ${moving.name} sang Group mới.`);
+      toast.success(
+        moving.fromGroupId
+          ? `Đã chuyển ${moving.name} sang Group mới.`
+          : `Đã thêm ${moving.name} vào Group.`,
+      );
       setMoving(null);
       setReloadKey((key) => key + 1);
     } catch (err) {
@@ -99,10 +107,10 @@ export function InstructorGroupingPage() {
     }
   }
 
-  function openMove(student: { id: string; name: string }, fromGroupId: string) {
+  function openMove(student: { userId: string; name: string }, fromGroupId: string) {
     const first = moveTargets(groups, fromGroupId)[0];
     setTargetGroupId(first?.id ?? '');
-    setMoving({ userId: student.id, name: student.name, fromGroupId });
+    setMoving({ userId: student.userId, name: student.name, fromGroupId });
   }
 
   return (
@@ -111,7 +119,8 @@ export function InstructorGroupingPage() {
       <header>
         <h1 className="text-xl font-semibold">Phân nhóm</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Khoá phân nhóm và chuyển Student giữa các Group, kể cả khi đã khoá hoặc Group đầy.
+          Khoá phân nhóm, thêm Student vào Group và chuyển Student giữa các Group, kể cả khi đã khoá
+          hoặc Group đầy.
         </p>
       </header>
 
@@ -157,11 +166,37 @@ export function InstructorGroupingPage() {
             )}
           </div>
 
+          {ungrouped.length > 0 && (
+            <section className="rounded-lg border p-4">
+              <h2 className="font-semibold">
+                Student chưa có Group{' '}
+                <span className="text-sm font-normal text-muted-foreground">
+                  ({ungrouped.length} Student)
+                </span>
+              </h2>
+              <ul className="mt-2 divide-y">
+                {ungrouped.map((student) => (
+                  <li
+                    key={student.userId}
+                    className="flex items-center justify-between gap-3 py-2 text-sm"
+                  >
+                    <span className="min-w-0 truncate">{student.name}</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy || groups.length === 0}
+                      onClick={() => openMove(student, '')}
+                    >
+                      Thêm vào Group
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {groups.length === 0 ? (
-            <EmptyState
-              title="Project chưa có Group nào."
-              description="Student chưa vào Group không hiển thị ở đây."
-            />
+            <EmptyState title="Project chưa có Group nào." />
           ) : (
             <div className="space-y-4">
               {groups.map((group) => (
@@ -169,19 +204,31 @@ export function InstructorGroupingPage() {
                   <h2 className="font-semibold">
                     {group.name}{' '}
                     <span className="text-sm font-normal text-muted-foreground">
-                      ({group.students.length} Student)
+                      ({group.members.length} Student)
                     </span>
+                    {project && group.members.length < project.minGroupSize && (
+                      <span className="ml-2 text-sm font-normal text-danger-fg">
+                        Dưới mức tối thiểu {project.minGroupSize} thành viên
+                      </span>
+                    )}
                   </h2>
-                  {group.students.length === 0 ? (
+                  {group.members.length === 0 ? (
                     <p className="mt-2 text-sm text-muted-foreground">Group chưa có Student.</p>
                   ) : (
                     <ul className="mt-2 divide-y">
-                      {group.students.map((student) => (
+                      {group.members.map((student) => (
                         <li
-                          key={student.id}
+                          key={student.userId}
                           className="flex items-center justify-between gap-3 py-2 text-sm"
                         >
-                          <span className="min-w-0 truncate">{student.name}</span>
+                          <span className="min-w-0 truncate">
+                            {student.name}
+                            {student.isLeader && (
+                              <span className="ml-2 text-xs text-muted-foreground">
+                                Group Leader
+                              </span>
+                            )}
+                          </span>
                           <Button
                             variant="outline"
                             size="sm"
@@ -217,7 +264,7 @@ export function InstructorGroupingPage() {
       <Dialog open={moving !== null} onOpenChange={(open) => !open && setMoving(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Chuyển nhóm</DialogTitle>
+            <DialogTitle>{moving?.fromGroupId ? 'Chuyển nhóm' : 'Thêm vào Group'}</DialogTitle>
             <DialogDescription>Chọn Group đích cho {moving?.name}.</DialogDescription>
           </DialogHeader>
           <label className="block space-y-1 text-sm">
@@ -239,7 +286,7 @@ export function InstructorGroupingPage() {
               Huỷ
             </Button>
             <Button disabled={busy || !targetGroupId} onClick={() => void moveStudent()}>
-              Chuyển
+              {moving?.fromGroupId ? 'Chuyển' : 'Thêm'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -28,6 +28,9 @@ const EMPTY: NewProjectInput = {
   classCode: '',
   startDate: '',
   endDate: '',
+  // Same defaults as the server.
+  minGroupSize: 3,
+  maxGroupSize: 5,
 };
 
 export function ProjectFormDialog({ project, onClose, onSaved }: Props) {
@@ -39,7 +42,7 @@ export function ProjectFormDialog({ project, onClose, onSaved }: Props) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const set = (field: keyof NewProjectInput) => (value: string) =>
+  const set = (field: keyof NewProjectInput) => (value: string | number) =>
     setForm((current) => ({ ...current, [field]: value }));
 
   async function submit(event: FormEvent) {
@@ -58,7 +61,13 @@ export function ProjectFormDialog({ project, onClose, onSaved }: Props) {
     try {
       const { project: saved } = editing
         ? await projectApi.update(project.id, codes)
-        : await projectApi.create({ ...codes, name: form.name.trim(), startDate: form.startDate });
+        : await projectApi.create({
+            ...codes,
+            name: form.name.trim(),
+            startDate: form.startDate,
+            minGroupSize: form.minGroupSize,
+            maxGroupSize: form.maxGroupSize,
+          });
       onSaved(saved);
     } catch (err) {
       setServerError(
@@ -137,6 +146,34 @@ export function ProjectFormDialog({ project, onClose, onSaved }: Props) {
                 type="date"
                 value={form.endDate}
                 onChange={(e) => set('endDate')(e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              id="minGroupSize"
+              label="Thành viên tối thiểu / Group"
+              error={errors.minGroupSize}
+            >
+              <Input
+                id="minGroupSize"
+                type="number"
+                min={1}
+                max={10}
+                value={form.minGroupSize || ''}
+                disabled={editing}
+                onChange={(e) => set('minGroupSize')(Number(e.target.value))}
+              />
+            </Field>
+            <Field id="maxGroupSize" label="Thành viên tối đa / Group" error={errors.maxGroupSize}>
+              <Input
+                id="maxGroupSize"
+                type="number"
+                min={1}
+                max={10}
+                value={form.maxGroupSize || ''}
+                disabled={editing}
+                onChange={(e) => set('maxGroupSize')(Number(e.target.value))}
               />
             </Field>
           </div>

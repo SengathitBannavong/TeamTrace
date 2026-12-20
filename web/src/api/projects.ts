@@ -12,6 +12,8 @@ export type StudentProject = {
   closesAt: string;
   status: 'ACTIVE' | 'CLOSED';
   groupingLocked: boolean;
+  minGroupSize: number;
+  maxGroupSize: number;
   joinCode?: string;
   flagThresholdK?: number;
   weights?: IndicatorWeights;
@@ -29,6 +31,8 @@ export type NewProjectInput = {
   classCode: string;
   startDate: string;
   endDate: string;
+  minGroupSize: number;
+  maxGroupSize: number;
 };
 
 export type ProjectEdit = Partial<

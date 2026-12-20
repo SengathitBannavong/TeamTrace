@@ -29,6 +29,8 @@ export type ProjectGroup = {
   members: { userId: string; name: string; isLeader: boolean }[];
 };
 
+export type UngroupedStudent = { userId: string; name: string };
+
 export type ProjectPeriod = { startDate: Date; endDate: Date };
 
 // What the analysis needs from a Project: every member (ACTIVE or LEFT) so Indicators stay cumulative (BR-24).

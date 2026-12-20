@@ -6,7 +6,6 @@ import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
-import { MockBanner } from '@/components/MockBanner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,7 +45,6 @@ export function AdminHomePage() {
   const [role, setRole] = useState<Role | ''>('');
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [isMock, setIsMock] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [lockTarget, setLockTarget] = useState<ManagedUser | null>(null);
@@ -62,10 +60,9 @@ export function AdminHomePage() {
     let active = true;
     adminApi
       .listUsers(q, role)
-      .then(({ data, isMock: mocked }) => {
+      .then((result) => {
         if (!active) return;
-        setUsers(data.users);
-        setIsMock(mocked);
+        setUsers(result.users);
         setError(null);
       })
       .catch((err: unknown) => {
@@ -155,8 +152,6 @@ export function AdminHomePage() {
           {error}
         </p>
       )}
-
-      {isMock && <MockBanner />}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Đang tải tài khoản…</p>

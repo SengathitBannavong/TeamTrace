@@ -34,7 +34,7 @@ React 19 + Vite + Tailwind 4 + shadcn/ui, in [web/src](../../web/src/). UI text 
 | [flags.ts](../../web/src/api/flags.ts) | Flag list, detail, decisions, explanations, `/me/flags` |
 | [notifications.ts](../../web/src/api/notifications.ts) | List with unread count, mark read |
 
-In development, `admin.ts` and `groups.ts` fall back to mock data (`MockBanner` says so) when the server answers its catch-all "Route not found" ([missingApi.ts](../../web/src/api/missingApi.ts)). A production build never does.
+The server answers errors in English. `api()` in [client.ts](../../web/src/api/client.ts) replaces the text with the Vietnamese one from [errorMessage.ts](../../web/src/api/errorMessage.ts), chosen by `reason`, field or code. Add a line there when the server gets a new `reason`.
 
 ## Routes
 

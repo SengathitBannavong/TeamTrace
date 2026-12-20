@@ -58,6 +58,11 @@ export function validateProjectForm(form: NewProjectInput): ProjectFormErrors {
   else if (form.startDate && form.endDate <= form.startDate) {
     errors.endDate = 'Ngày kết thúc phải sau ngày bắt đầu.';
   }
+  const { minGroupSize: min, maxGroupSize: max } = form;
+  const size = (n: number) => Number.isInteger(n) && n >= 1 && n <= 10;
+  if (!size(min)) errors.minGroupSize = 'Số thành viên từ 1 đến 10.';
+  if (!size(max)) errors.maxGroupSize = 'Số thành viên từ 1 đến 10.';
+  else if (min > max) errors.maxGroupSize = 'Tối đa phải lớn hơn hoặc bằng tối thiểu.';
   return errors;
 }
 

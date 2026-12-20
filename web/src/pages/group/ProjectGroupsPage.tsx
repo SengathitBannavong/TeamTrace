@@ -11,7 +11,6 @@ import { projectApi, type StudentProject } from '@/api/projects';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
-import { MockBanner } from '@/components/MockBanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
@@ -19,7 +18,7 @@ import { canLeave, explainGroupError, findMyGroup, pendingRequests } from '@/lib
 
 type GroupsLoad =
   | { state: 'loading' }
-  | { state: 'ready'; groups: ProjectGroup[]; isMock: boolean }
+  | { state: 'ready'; groups: ProjectGroup[] }
   | { state: 'error'; message: string };
 
 export function ProjectGroupsPage() {
@@ -42,7 +41,7 @@ export function ProjectGroupsPage() {
     () =>
       groupApi
         .list(projectId)
-        .then(({ data, isMock }) => setLoad({ state: 'ready', groups: data.groups, isMock }))
+        .then((result) => setLoad({ state: 'ready', groups: result.groups }))
         .catch((err: unknown) => setLoad({ state: 'error', message: explainGroupError(err) })),
     [projectId],
   );
@@ -151,7 +150,6 @@ export function ProjectGroupsPage() {
   return (
     <div className="space-y-6">
       <Toaster />
-      {load.state === 'ready' && load.isMock && <MockBanner />}
       <header className="space-y-1">
         <Link to="/student/groups" className="text-sm text-primary hover:underline">
           ← Project &amp; Group

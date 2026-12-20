@@ -19,9 +19,11 @@ export function groupManagementRouter(
 
   router.get('/projects/:projectId/groups', signedIn, async (req, res) => {
     const { projectId } = projectIdParam.parse(req.params);
-    const groups = await service.listProjectGroups(projectId, sessionUser(res).id);
+    const userId = sessionUser(res).id;
+    const groups = await service.listProjectGroups(projectId, userId);
     if (!groups) throw new AppError('NOT_FOUND', 'Project not found');
-    res.json({ groups });
+    const ungrouped = await service.listUngroupedStudents(projectId, userId);
+    res.json(ungrouped ? { groups, ungrouped } : { groups });
   });
 
   router.post('/projects/:projectId/groups', signedIn, requireRole('STUDENT'), async (req, res) => {
