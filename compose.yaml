@@ -1,5 +1,12 @@
-# Local development stack. Usage: cp .env.example .env && docker compose up -d
-# backend and web services are added once T15 creates server/ and web/.
+# Local development stack. Usage: cp .env.example .env && docker compose up -d   (database only)
+# Demo environment (README → Demo environment): npm run demo:up, then npm run demo:seed.
+x-app: &app
+  build: .
+  image: teamtrace-demo
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   db:
     image: postgres:17
@@ -19,6 +26,59 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # The API, built and run as in production. GitHub sync stays off: the seed data does not need it.
+  server:
+    <<: *app
+    profiles: [demo]
+    restart: unless-stopped
+    working_dir: /app/server
+    command: ["node", "dist/main.js"]
+    environment: &server-env
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-teamtrace}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_EXPIRES_IN_HOURS: ${JWT_EXPIRES_IN_HOURS:-8}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-10000}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The built web app; /api goes to the server, so the httpOnly cookie stays same-origin.
+  web:
+    <<: *app
+    profiles: [demo]
+    restart: unless-stopped
+    working_dir: /app/web
+    command: ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
+    environment:
+      API_PROXY_TARGET: http://server:3000
+    ports:
+      - "${DEMO_PORT:-8080}:5173"
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5173/api/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-off: docker compose run --rm seed. Replaces earlier seed data, so it never runs on its own.
+  seed:
+    <<: *app
+    profiles: [tools]
+    working_dir: /app/server
+    command: ["npx", "tsx", "src/seed.ts"]
+    environment:
+      <<: *server-env
+      NODE_ENV: development
 
 volumes:
   db-data:

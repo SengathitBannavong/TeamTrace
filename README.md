@@ -96,6 +96,43 @@ Sign in with password `teamtrace-demo` as `admin@seed.teamtrace.test` (Admin), `
 
 The behaviours, their parameters and these labels are assumptions to review after the first evaluation round (ADR 0002). Change them in `server/src/modules/seed/domain/Behaviour.ts`.
 
+## Demo environment
+
+Runs the whole application in Docker, built as for production, with the sample data above. Needs only Docker (Docker Desktop on Windows and macOS); Node.js is not required on the demo machine.
+
+```bash
+cp .env.example .env       # once; set JWT_SECRET to a long random value, e.g. the output of
+                           # node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+npm run demo:up            # builds the image, starts database, API and web app, waits until healthy
+npm run demo:seed          # loads the demo Projects and accounts (run once, or again to reset them)
+```
+
+Without npm: `docker compose --profile demo up -d --build --wait` and `docker compose run --rm seed`.
+
+Open **http://localhost:8080** (`DEMO_PORT` in `.env` changes the port) and sign in with password `teamtrace-demo`:
+
+| Role | Account | Show |
+|---|---|---|
+| Instructor | `instructor@seed.teamtrace.test` | Open *IT4490 Demo — Software Design (hybrid)*, run the analysis, read the report, review and confirm or reject a Contribution Flag |
+| Student | `student01@seed.teamtrace.test` … `student38@seed.teamtrace.test` | Task board, own contribution report, Peer Review |
+| Admin | `admin@seed.teamtrace.test` | Accounts and roles |
+
+The seed stores no analysis results: flags appear after the Instructor runs the analysis (mode `HYBRID` for the 30-Student Project, `RULES_ONLY_FEW_STUDENTS` for the 8-Student one).
+
+| Command | Does |
+|---|---|
+| `npm run demo:down` | stops the demo; data is kept in the database volume |
+| `docker compose --profile demo down -v` | stops it and deletes the database; the next `demo:up` starts empty, then `demo:seed` |
+| `docker compose --profile demo logs -f server` | API log |
+
+How it runs: one image (`Dockerfile`) holds the built API, the built web app and the seed. `compose.yaml` starts it as `server` (`node dist/main.js`, `NODE_ENV=production`), `web` (`vite preview`, which forwards `/api` to `server`, so the login cookie stays same-origin) and the one-off `seed`. Plain `docker compose up -d` still starts only the database for development. The demo uses the same `db` service and volume as development; if that volume predates a change to `db/ddl.sql`, apply `db/migrations/` or recreate it as above.
+
+Limits of the demo:
+
+- Open it as `localhost` on the machine that runs it. The session cookie is `Secure` (spec/07-api.md), and browsers accept that over plain HTTP only for `localhost`; from another computer over `http://<ip>`, sign-in fails.
+- GitHub sync is off (no GitHub App credentials are passed to the container); the seed already contains commits, pull requests and reviews. The LLM point suggestion works if the `LLM_*` variables are set in `.env`.
+- Seed accounts and the demo password are for local demos only. `npm run demo:seed` replaces earlier seed data and refuses to run with `NODE_ENV=production`.
+
 ## Team
 
 | GitHub | Main modules |
