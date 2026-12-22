@@ -74,6 +74,8 @@ export default defineConfig({
         items: [
           { text: 'Getting started', link: '/README' },
           { text: 'Rules for contributors', link: '/AGENTS' },
+          { text: 'Demo and sample data', link: '/docs/guide/demo' },
+          { text: 'Setup options', link: '/docs/guide/setup' },
           { text: 'Contributing', link: '/CONTRIBUTING' },
         ],
       },
