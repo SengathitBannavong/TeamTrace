@@ -77,3 +77,13 @@ const FLAG_STATE: Partial<Record<FlagStatus, FlagState>> = {
 
 // AUTO_CLOSED has no badge state: the system closed it, nobody decided it.
 export const flagState = (status: FlagStatus): FlagState | null => FLAG_STATE[status] ?? null;
+
+// BR-26. Same default as project.unattributed_warn_ratio, which no screen can change.
+const UNATTRIBUTED_WARN_RATIO = 0.2;
+
+export function incompleteDataText(ratio: number | null): string | null {
+  if (ratio === null || ratio <= UNATTRIBUTED_WARN_RATIO) return null;
+  // One decimal, so 20.4 % does not read as "20 %, above 20 %".
+  const percent = (ratio * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+  return `${percent}% commit chưa xác định được tác giả (ngưỡng 20%). Các commit này không được tính cho ai, nên chỉ số Git của một số thành viên có thể thấp hơn thực tế.`;
+}
