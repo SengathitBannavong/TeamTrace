@@ -133,6 +133,15 @@ Limits of the demo:
 - GitHub sync is off (no GitHub App credentials are passed to the container); the seed already contains commits, pull requests and reviews. The LLM point suggestion works if the `LLM_*` variables are set in `.env`.
 - Seed accounts and the demo password are for local demos only. `npm run demo:seed` replaces earlier seed data and refuses to run with `NODE_ENV=production`.
 
+## Deployment images
+
+`deploy/` builds the API and the web app as two images, so each can be updated alone. The **Images** workflow publishes them when `main` changes:
+
+- `ghcr.io/sengathitbannavong/teamtrace-api`
+- `ghcr.io/sengathitbannavong/teamtrace-web`
+
+Tags: `sha-<commit>` for a fixed version, `latest` for the newest. The proxy in front must serve both on one domain and send `/api` to the API. Run one API container only, because the sync scheduler runs inside it.
+
 ## Team
 
 | GitHub | Main modules |
