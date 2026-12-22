@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportGroup, ReportMember, SourceTask } from '@/api/report';
 import {
+  incompleteDataText,
   countOpenFlags,
   flagState,
   groupLabelText,
@@ -105,5 +106,15 @@ describe('member report sources', () => {
     expect(shortSha('0123456789abcdef')).toBe('0123456');
     expect(flagState('AWAITING_EXPLANATION')).toBe('awaiting');
     expect(flagState('AUTO_CLOSED')).toBeNull();
+  });
+});
+
+describe('incompleteDataText (BR-26)', () => {
+  it('warns only above 20 %', () => {
+    expect(incompleteDataText(null)).toBeNull();
+    expect(incompleteDataText(0)).toBeNull();
+    expect(incompleteDataText(0.2)).toBeNull();
+    expect(incompleteDataText(0.204)).toContain('20,4%');
+    expect(incompleteDataText(0.3)).toContain('30%');
   });
 });

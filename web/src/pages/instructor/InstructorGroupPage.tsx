@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
+import { gitApi } from '@/api/git';
 import {
   getGroupActivity,
   getGroupReport,
@@ -12,10 +13,18 @@ import { AiNotice } from '@/components/AiNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { FlagBadge } from '@/components/FlagBadge';
 import { IndicatorBar } from '@/components/IndicatorBar';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Toaster } from '@/components/ui/sonner';
 import { formatDate } from '@/lib/date';
 import type { FlagState } from '@/lib/flag';
-import { DEFAULT_K, groupLabelText, INDICATORS, isExcluded, maxActivity } from '@/lib/report';
+import {
+  DEFAULT_K,
+  groupLabelText,
+  incompleteDataText,
+  INDICATORS,
+  isExcluded,
+  maxActivity,
+} from '@/lib/report';
 
 const FLAG_STATE: Record<string, FlagState> = {
   OPEN: 'open',
@@ -32,6 +41,7 @@ export function InstructorGroupPage() {
   const { projectId = '', groupId = '' } = useParams();
   const [report, setReport] = useState<GroupReport | null>(null);
   const [activity, setActivity] = useState<GroupActivity | null>(null);
+  const [unattributedRatio, setUnattributedRatio] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -53,6 +63,11 @@ export function InstructorGroupPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    // Kept apart from the report: a Group without a repository answers 404 and has nothing to warn about.
+    gitApi
+      .getRepository(groupId)
+      .then((repo) => active && setUnattributedRatio(repo.unattributedRatio))
+      .catch(() => active && setUnattributedRatio(null));
     return () => {
       active = false;
     };
@@ -61,6 +76,7 @@ export function InstructorGroupPage() {
   const data = report;
   const k = data?.flagThresholdK ?? DEFAULT_K;
   const days = activity?.days ?? [];
+  const incompleteData = incompleteDataText(unattributedRatio);
   const peak = maxActivity(days);
 
   return (
@@ -104,6 +120,12 @@ export function InstructorGroupPage() {
               title="Chưa có phân tích"
               description="Group này chưa có kết quả phân tích. Hãy chạy phân tích ở trang Project."
             />
+          )}
+          {incompleteData && (
+            <Alert>
+              <AlertTitle>Dữ liệu chưa đầy đủ</AlertTitle>
+              <AlertDescription>{incompleteData}</AlertDescription>
+            </Alert>
           )}
           {data.excludedIndicators.length > 0 && (
             <p className="text-sm text-secondary-foreground">
