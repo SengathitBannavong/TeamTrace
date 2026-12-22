@@ -7,6 +7,7 @@ TeamTrace is a web app for university group projects. Instructors create Project
 ## Start here
 
 - [Getting started](../README.md): run the app and the sample data locally.
+- [Demo and sample data](./guide/demo.md) and [Setup options](./guide/setup.md): the Docker demo, seed accounts, GitHub sync, LLM and deployment images.
 - [Rules for contributors](../AGENTS.md): layering, permission checks, flag privacy and the Git workflow. CI enforces most of them.
 - [Contributing](../CONTRIBUTING.md): branches, commits and pull requests.
 

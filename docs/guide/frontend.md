@@ -103,6 +103,9 @@ Use these instead of new markup; `/dev/ui` shows each one.
 
 ## Conventions
 
+- UI-R1: show Git activity by day only (`formatDate`, dd/MM/yyyy), never a time.
+- UI-R2: every screen that shows a flag keeps the `AiNotice` callout, and it cannot be dismissed.
+- UI-R5: red and the word "Free-rider" only for a flag an Instructor confirmed; Students get `FlagBadge viewer="student"`.
 - Dates are shown with `formatDate` from [lib/date.ts](../../web/src/lib/date.ts) (dd/MM/yyyy). Deadlines are the end of the chosen day in Asia/Ho_Chi_Minh.
 - Errors from the server arrive as `ApiError` (`status`, `code`, `details`). Turn them into a sentence that says what happened and what to do; see `explainTaskError` in [lib/task.ts](../../web/src/lib/task.ts).
 - Toasts use `sonner`. After an action, replace the item in state with the one the server returns rather than reloading the page.
