@@ -20,6 +20,7 @@ const BY_REASON: Record<string, string> = {
   LEADER_TRANSFER_CONFLICT: 'Group vừa thay đổi. Hãy tải lại trang rồi thử lại.',
   LEADER_TRANSFER_REQUIRED: 'Cần chuyển quyền Group Leader cho thành viên khác trước.',
   NO_GITHUB_ACCOUNT: 'Chưa liên kết tài khoản GitHub.',
+  NO_REPOSITORY_PERMISSION: 'Tài khoản GitHub của bạn không có quyền ghi vào repository này.',
   NO_REPOSITORY: 'Group chưa liên kết repository.',
   PEER_REVIEW_CLOSED: 'Vòng Peer Review đã đóng.',
   PROJECT_ALREADY_CLOSED: 'Project đã đóng trước đó.',

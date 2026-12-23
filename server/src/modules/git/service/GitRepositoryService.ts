@@ -2,6 +2,7 @@ import { AppError } from '../../../common/http/errors.js';
 import type { InstalledRepository, IGitSource } from '../../../subsystem/github/IGitSource.js';
 import type { GroupAccess, GroupRole, IGroupService } from '../../project/service/GroupService.js';
 import type { RepositoryLink, RepositoryStatus } from '../domain/RepositoryLink.js';
+import type { IGitAccountRepository } from '../repository/GitAccountRepository.js';
 import type { IRepositoryLinkRepository } from '../repository/RepositoryLinkRepository.js';
 import type { IGitDataQuery } from './GitDataQuery.js';
 import type { IGitSyncService } from './GitSyncService.js';
@@ -30,6 +31,7 @@ export class GitRepositoryService implements IGitRepositoryService {
     private readonly source: IGitSource,
     private readonly sync: Pick<IGitSyncService, 'startSync'>,
     private readonly data: Pick<IGitDataQuery, 'getUnattributedRatio'>,
+    private readonly accounts: Pick<IGitAccountRepository, 'findByUser'>,
   ) {}
 
   async getRepositoryStatus(groupId: string, userId: string): Promise<RepositoryStatus> {
@@ -47,7 +49,14 @@ export class GitRepositoryService implements IGitRepositoryService {
 
   async listCandidates(groupId: string, userId: string): Promise<InstalledRepository[]> {
     await this.access(groupId, userId, LEADER);
-    return this.source.listInstalledRepositories();
+    const login = await this.requireGithubLogin(userId);
+    const installed = await this.source.listInstalledRepositories();
+    // ponytail: one GitHub call per installed repository; list the user's own ones with their
+    // OAuth token if the App is ever installed on many.
+    const writable = await Promise.all(
+      installed.map((repo) => this.source.canWrite(repo.fullName, login)),
+    );
+    return installed.filter((_, i) => writable[i]);
   }
 
   async linkRepository(
@@ -56,12 +65,20 @@ export class GitRepositoryService implements IGitRepositoryService {
     githubRepoId: number,
   ): Promise<RepositoryLink> {
     const access = await this.access(groupId, userId, LEADER, true);
+    const login = await this.requireGithubLogin(userId);
     // AC1: only repositories where the GitHub App is installed.
     const installed = (await this.source.listInstalledRepositories()).find(
       (repo) => repo.githubRepoId === githubRepoId,
     );
     if (!installed) {
       throw conflict('The GitHub App is not installed on this repository', 'APP_NOT_INSTALLED');
+    }
+    // A Leader links only a repository they work in, never one of another Group or class.
+    if (!(await this.source.canWrite(installed.fullName, login))) {
+      throw conflict(
+        'Your GitHub account cannot write to this repository',
+        'NO_REPOSITORY_PERMISSION',
+      );
     }
     // AC3: one repository cannot feed two Groups of the same Project.
     if (await this.links.isLinkedInOtherGroup(access.projectId, groupId, githubRepoId)) {
@@ -111,6 +128,12 @@ export class GitRepositoryService implements IGitRepositoryService {
       throw conflict('The Project is closed', 'PROJECT_CLOSED');
     }
     return access;
+  }
+
+  private async requireGithubLogin(userId: string): Promise<string> {
+    const account = await this.accounts.findByUser(userId);
+    if (!account) throw conflict('No GitHub account is linked', 'NO_GITHUB_ACCOUNT');
+    return account.githubLogin;
   }
 
   private async requireLink(groupId: string): Promise<RepositoryLink> {

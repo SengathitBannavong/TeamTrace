@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router';
+import { Link, Outlet, useOutletContext, useParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { DetailHeader } from '@/components/DetailHeader';
 import { EmptyState } from '@/components/EmptyState';
-import { Toaster } from '@/components/ui/sonner';
-import { formatDate } from '@/lib/date';
-import { cn } from 'cn';
+import { Tabs } from '@/components/Tabs';
+import { projectFacts } from '@/lib/project';
 
 const TABS = [
   { to: '', label: 'Tổng quan' },
@@ -57,7 +56,6 @@ export function InstructorProjectLayout() {
 
   return (
     <div className="space-y-4">
-      <Toaster />
       <header>
         <Link
           to={closed ? '/instructor/archive' : '/instructor'}
@@ -70,14 +68,7 @@ export function InstructorProjectLayout() {
           facts={
             project
               ? [
-                  { label: 'Học phần', value: project.courseCode },
-                  { label: 'Lớp', value: project.classCode },
-                  { label: 'Học kỳ', value: project.term },
-                  {
-                    label: 'Thời gian',
-                    value: `${formatDate(project.startDate)} – ${formatDate(project.endDate)}`,
-                  },
-                  { label: 'Trạng thái', value: closed ? 'Đã đóng, chỉ xem' : 'Đang hoạt động' },
+                  ...projectFacts(project),
                   {
                     label: 'Join Code',
                     value: !closed && project.joinCode && (
@@ -89,25 +80,7 @@ export function InstructorProjectLayout() {
           }
         />
       </header>
-      <nav aria-label="Các phần của Project" className="flex gap-1 overflow-x-auto border-b">
-        {TABS.map((tab) => (
-          <NavLink
-            key={tab.to}
-            to={tab.to}
-            end
-            className={({ isActive }) =>
-              cn(
-                'shrink-0 border-b-2 px-3 py-2 text-sm',
-                isActive
-                  ? 'border-primary font-semibold text-primary'
-                  : 'border-transparent text-secondary-foreground hover:text-foreground',
-              )
-            }
-          >
-            {tab.label}
-          </NavLink>
-        ))}
-      </nav>
+      <Tabs tabs={TABS} />
       {error ? (
         <EmptyState title="Không tải được Project" description={error} />
       ) : context ? (

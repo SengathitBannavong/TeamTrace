@@ -132,7 +132,10 @@ export class ContributionAnalysisService implements IContributionAnalysisService
       excludedIndicators: result?.excludedIndicators ?? [],
       contributionScore: result?.contributionScore ?? null,
       indicators: result?.indicators ?? {},
-      flags,
+      // The reason of a decision is the Instructor's own note, as in FlagReviewService.getFlag.
+      flags: isInstructor
+        ? flags
+        : flags.map((f) => ({ ...f, decision: f.decision && { ...f.decision, reason: null } })),
       peerReviews,
       sources: { tasks, ...git },
     };

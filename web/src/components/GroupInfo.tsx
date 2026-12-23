@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from 'cn';
 import { ApiError } from '@/api/client';
 import { groupApi, type GroupInfo as Info } from '@/api/groups';
 import { Button } from '@/components/ui/button';
@@ -15,14 +16,19 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
-/** UC06: the topic, short description and document link of a Group; nothing when all are empty. */
-export function GroupInfo({ group }: { group: Info }) {
+/** UC06: the topic, short description and document link of a Group; nothing when all are empty. `short` cuts the description for a list. */
+export function GroupInfo({ group, short = false }: { group: Info; short?: boolean }) {
   if (!group.topic && !group.description && !group.documentUrl) return null;
   return (
     <div className="space-y-1 text-sm">
       {group.topic && <p className="text-base font-medium wrap-anywhere">{group.topic}</p>}
       {group.description && (
-        <p className="whitespace-pre-line wrap-anywhere text-secondary-foreground">
+        <p
+          className={cn(
+            'whitespace-pre-line wrap-anywhere text-secondary-foreground',
+            short && 'line-clamp-2',
+          )}
+        >
           {group.description}
         </p>
       )}

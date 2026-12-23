@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Link } from 'react-router';
 import { ApiError } from '@/api/client';
 import { getMemberReport, getMyReports, type MemberReport, type MyReport } from '@/api/report';
 import { AiNotice } from '@/components/AiNotice';
 import { EmptyState } from '@/components/EmptyState';
-import { FlagBadge } from '@/components/FlagBadge';
+import { FlagStatusBadge } from '@/components/FlagStatusBadge';
 import { IndicatorBar } from '@/components/IndicatorBar';
+import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/date';
-import { indicatorRows, openFlags, scoreText } from '@/lib/myIndicators';
+import { canAnswer } from '@/lib/flagExplanation';
+import { indicatorRows, openFlags, scoreMeaning, scoreText } from '@/lib/myIndicators';
 
 type Loaded = { membership: MyReport; report: MemberReport };
 
@@ -37,7 +40,12 @@ export function StudentIndicatorsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Chỉ số của tôi</h1>
+      <header>
+        <h1 className="text-xl font-semibold">Chỉ số của tôi</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Phần đóng góp của bạn so với trung bình của Group. 1.00 là bằng trung bình.
+        </p>
+      </header>
       <AiNotice />
       {error ? (
         <EmptyState title="Không tải được chỉ số" description={error} />
@@ -49,86 +57,94 @@ export function StudentIndicatorsPage() {
           description="Chỉ số được tính cho thành viên của một Group trong Project."
         />
       ) : (
-        loaded.map(({ membership, report }) => (
-          <MyGroupIndicators key={membership.memberId} membership={membership} report={report} />
-        ))
+        <div className="space-y-3">
+          {loaded.map((item, i) => (
+            <MyGroupIndicators key={item.membership.memberId} {...item} open={i === 0} />
+          ))}
+        </div>
       )}
     </div>
   );
 }
 
-function MyGroupIndicators({ membership, report }: Loaded) {
+function MyGroupIndicators({ membership, report, open }: Loaded & { open: boolean }) {
   const flags = openFlags(report);
+  const score = report.analysisRun && report.contributionScore;
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">
-          {membership.projectName} · {membership.groupName}
-        </h2>
-        {report.analysisRun && (
-          <span className="text-sm text-muted-foreground">
-            Phân tích gần nhất: {formatDate(report.analysisRun.finishedAt)}
-          </span>
-        )}
-      </header>
-
-      {membership.isLeader && (
-        <Link
-          to={`/student/groups/${membership.groupId}/indicators`}
-          className="inline-block text-sm text-primary hover:underline"
-        >
-          Group Leader: xem Indicator Task và Git của cả Group
-        </Link>
-      )}
-
-      <p className="font-mono text-lg">
-        Contribution Score {scoreText(report)}
-        <span className="ml-2 font-sans text-sm text-muted-foreground">(1.00 = Fair Share)</span>
-      </p>
-
-      <ul>
-        {indicatorRows(report).map((row) => (
-          <li key={row.key} className="border-b py-1 last:border-b-0">
-            {row.kind === 'value' ? (
-              <IndicatorBar label={row.label} value={row.value} k={report.flagThresholdK} />
-            ) : (
-              <div className="flex items-center gap-3 py-1 text-sm">
-                <span className="w-40 shrink-0">{row.label}</span>
-                <span className="text-muted-foreground">
-                  {row.kind === 'excluded' ? 'bị loại vì cả Group chưa có dữ liệu' : 'chưa có'}
-                </span>
-              </div>
-            )}
-          </li>
+    <details open={open} className="group rounded-xl border bg-card">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-6 gap-y-2 rounded-xl p-4 hover:bg-muted sm:flex-nowrap [&::-webkit-details-marker]:hidden">
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+          <h2 className="font-semibold wrap-anywhere">{membership.projectName}</h2>
+          <p className="text-sm text-muted-foreground">
+            {membership.groupName} · {membership.isLeader ? 'Group Leader' : 'Thành viên'}
+          </p>
+        </div>
+        {flags.map((flag) => (
+          <FlagStatusBadge key={flag.id} status={flag.status} viewer="student" />
         ))}
-      </ul>
-
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Contribution Flag</h3>
-        {flags.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Không có cờ nào đang chờ xem xét.</p>
+        {typeof score === 'number' ? (
+          <div className="ml-auto text-right">
+            <p className="text-2xl leading-tight font-semibold tabular-nums">{scoreText(report)}</p>
+            <p className="text-xs text-muted-foreground">{scoreMeaning(score)}</p>
+          </div>
         ) : (
-          <ul className="space-y-2">
+          <p className="ml-auto text-sm text-muted-foreground">{scoreText(report)}</p>
+        )}
+        <ChevronDown
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+        />
+      </summary>
+
+      <div className="space-y-4 border-t p-4">
+        {!report.analysisRun ? (
+          <p className="text-sm text-muted-foreground">
+            Chỉ số sẽ hiện sau lần phân tích đầu tiên của Project.
+          </p>
+        ) : (
+          <>
+            <ul className="max-w-3xl">
+              {indicatorRows(report).map((row) => (
+                <li key={row.key}>
+                  {row.kind === 'value' ? (
+                    <IndicatorBar label={row.label} value={row.value} k={report.flagThresholdK} />
+                  ) : (
+                    <div className="flex items-center gap-3 py-1 text-sm">
+                      <span className="w-40 shrink-0">{row.label}</span>
+                      <span className="text-muted-foreground">
+                        không tính, cả Group chưa có dữ liệu
+                      </span>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+              Vạch đậm: 1.00, trung bình của Group. Vạch đứt: {report.flagThresholdK.toFixed(2)},
+              dưới mức này thanh có màu cam. Phân tích ngày{' '}
+              {formatDate(report.analysisRun.finishedAt)}.
+            </p>
+          </>
+        )}
+        {(flags.length > 0 || membership.isLeader) && (
+          <div className="flex flex-wrap gap-2">
             {flags.map((flag) => (
-              <li key={flag.id} className="space-y-1 rounded-lg border p-3 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <FlagBadge state="open" viewer="student" />
-                  <span className="text-muted-foreground">
-                    Tạo ngày {formatDate(flag.createdAt)}
-                  </span>
-                </div>
-                <p>
-                  Cờ này là yêu cầu giảng viên xem xét, không phải kết luận. Lý do:{' '}
-                  {flag.explanation}
-                </p>
-                <Link to={`/student/flags/${flag.id}`} className="text-primary hover:underline">
-                  Xem chi tiết và giải trình
+              <Button key={flag.id} asChild variant="outline" size="sm">
+                <Link to={`/student/flags/${flag.id}`}>
+                  {canAnswer(flag.status) ? 'Giải trình cờ' : 'Vì sao có cờ này?'}
                 </Link>
-              </li>
+              </Button>
             ))}
-          </ul>
+            {membership.isLeader && (
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/student/groups/${membership.groupId}/indicators`}>
+                  Indicator của cả Group
+                </Link>
+              </Button>
+            )}
+          </div>
         )}
       </div>
-    </section>
+    </details>
   );
 }

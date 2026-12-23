@@ -10,10 +10,10 @@ import {
 } from '@/api/peerReview';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { DetailHeader } from '@/components/DetailHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Toaster } from '@/components/ui/sonner';
 import { formatDate } from '@/lib/date';
 import {
   COMMENT_MAX,
@@ -25,6 +25,15 @@ import {
 } from '@/lib/peerReview';
 import { cn } from 'cn';
 
+// Index + 1 is the score (BR-13 fixes 1–5, not the wording).
+const SCORE_LABELS = [
+  'Hầu như không đóng góp',
+  'Đóng góp ít hơn phần được giao',
+  'Hoàn thành phần được giao',
+  'Đóng góp tốt, chủ động',
+  'Đóng góp rất tốt, giúp cả nhóm',
+];
+
 function showError(err: unknown, fallback: string) {
   toast.error(err instanceof ApiError ? err.message : fallback);
 }
@@ -32,7 +41,9 @@ function showError(err: unknown, fallback: string) {
 export function StudentPeerReviewPage() {
   const [projects, setProjects] = useState<StudentProject[]>([]);
   const [projectId, setProjectId] = useState('');
+  const [openIds, setOpenIds] = useState(new Set<string>());
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [round, setRound] = useState<PeerReviewRound | null>(null);
   const [loadedFor, setLoadedFor] = useState('');
   const [ratees, setRatees] = useState<PeerReviewMember[]>([]);
@@ -49,12 +60,27 @@ export function StudentPeerReviewPage() {
     let active = true;
     void projectApi
       .listMine()
-      .then(({ projects: listed }) => {
+      .then(async ({ projects: listed }) => {
+        // Start on a Project that waits for a review. One that fails to load counts as not open.
+        const open = await Promise.all(
+          listed.map(({ id }) =>
+            peerReviewApi
+              .listRounds(id)
+              .then(({ items }) => items.some((item) => isRoundOpen(item)))
+              .catch(() => false),
+          ),
+        );
         if (!active) return;
+        const waiting = listed.filter((_, i) => open[i]);
         setProjects(listed);
-        setProjectId(listed[0]?.id ?? '');
+        setOpenIds(new Set(waiting.map(({ id }) => id)));
+        setProjectId((waiting[0] ?? listed[0])?.id ?? '');
       })
-      .catch((err: unknown) => showError(err, 'Không thể tải danh sách Project.'))
+      .catch((err: unknown) => {
+        if (!active) return;
+        setLoadFailed(true);
+        showError(err, 'Không thể tải danh sách Project.');
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -175,7 +201,6 @@ export function StudentPeerReviewPage() {
 
   return (
     <div className="space-y-6">
-      <Toaster />
       <header>
         <h1 className="text-xl font-semibold">Peer Review</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -185,20 +210,23 @@ export function StudentPeerReviewPage() {
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Đang tải Project…</p>
+      ) : loadFailed ? (
+        <EmptyState title="Không thể tải danh sách Project." description="Hãy tải lại trang." />
       ) : projects.length === 0 ? (
         <EmptyState title="Bạn chưa tham gia Project nào." />
       ) : (
         <>
-          <label className="block space-y-1 text-sm">
+          <label className="block space-y-1 text-sm sm:max-w-md">
             <span>Project</span>
             <select
-              className="w-full rounded-md border bg-background px-3 py-2"
+              className="w-full h-9 rounded-md border bg-card px-3"
               value={projectId}
               onChange={(event) => setProjectId(event.target.value)}
             >
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>
                   {project.name}
+                  {openIds.has(project.id) && ' (đang mở)'}
                 </option>
               ))}
             </select>
@@ -213,7 +241,7 @@ export function StudentPeerReviewPage() {
                 description="Giảng viên sẽ mở vòng mới khi đến hạn đánh giá."
               />
               {results.length > 0 && (
-                <section className="space-y-2 rounded-lg border p-4">
+                <section className="space-y-2 rounded-xl border bg-card p-4">
                   <h2 className="font-semibold">Điểm trung bình của bạn</h2>
                   <ul className="divide-y text-sm">
                     {results.map((result) => (
@@ -236,22 +264,44 @@ export function StudentPeerReviewPage() {
             />
           ) : (
             <section className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Hạn nộp {formatDate(round.closesAt)}
-                {submitted && ' · Bạn đã nộp. Có thể sửa và nộp lại trước hạn.'}
-                {submission?.status === 'DRAFT' && ' · Bản nháp'}
-              </p>
-              <ul className="space-y-3">
+              <DetailHeader
+                as="h2"
+                title="Vòng đang mở"
+                facts={[
+                  { label: 'Hạn nộp', value: formatDate(round.closesAt) },
+                  { label: 'Cần đánh giá', value: `${ratees.length} thành viên` },
+                  {
+                    label: 'Bài của bạn',
+                    value:
+                      submission?.status === 'SUBMITTED'
+                        ? 'Đã nộp, có thể sửa trước hạn'
+                        : submission?.status === 'DRAFT'
+                          ? 'Bản nháp, chưa nộp'
+                          : 'Chưa nộp',
+                  },
+                ]}
+              />
+              <ol
+                aria-label="Ý nghĩa điểm"
+                className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+              >
+                {SCORE_LABELS.map((label, i) => (
+                  <li key={label}>
+                    {i + 1} = {label}
+                  </li>
+                ))}
+              </ol>
+              <ul className="grid gap-3 lg:grid-cols-2">
                 {ratees.map((member) => {
                   const draft = drafts[member.memberId];
                   const length = draft?.comment.length ?? 0;
                   return (
-                    <li key={member.memberId} className="space-y-3 rounded-lg border p-4">
+                    <li key={member.memberId} className="space-y-3 rounded-xl border bg-card p-4">
                       <div className="font-semibold">{member.name}</div>
                       <div
                         role="radiogroup"
                         aria-label={`Điểm cho ${member.name}`}
-                        className="flex gap-2"
+                        className="flex flex-wrap items-center gap-2"
                       >
                         {[1, 2, 3, 4, 5].map((score) => (
                           <Button
@@ -259,6 +309,8 @@ export function StudentPeerReviewPage() {
                             type="button"
                             role="radio"
                             aria-checked={draft?.score === score}
+                            aria-label={`${score}: ${SCORE_LABELS[score - 1]}`}
+                            title={SCORE_LABELS[score - 1]}
                             variant={draft?.score === score ? 'primary' : 'outline'}
                             size="sm"
                             className="min-w-10"
@@ -268,6 +320,11 @@ export function StudentPeerReviewPage() {
                             {score}
                           </Button>
                         ))}
+                        {draft?.score && (
+                          <span className="text-xs text-muted-foreground">
+                            {SCORE_LABELS[draft.score - 1]}
+                          </span>
+                        )}
                       </div>
                       <div className="space-y-1">
                         <Textarea

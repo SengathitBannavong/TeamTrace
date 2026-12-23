@@ -70,8 +70,20 @@ describe('generateDataset: scenarios (ADR 0002)', () => {
     expect(open).toHaveLength(1);
     expect(studentsOf(data, open[0]!.id)).toHaveLength(0);
     expect(data.ungrouped.map((s) => s.projectId)).toEqual(Array(12).fill(open[0]!.id));
-    const grouped = new Set(data.members.map((m) => m.userId));
-    expect(data.ungrouped.some((s) => grouped.has(s.userId))).toBe(false);
+  });
+
+  it('puts every Student in at least 2 Projects and some in 3, once each (BR-01)', () => {
+    const projectOf = new Map(data.groups.map((g) => [g.id, g.projectId]));
+    const joined = [
+      ...data.members.map((m) => ({ userId: m.userId, projectId: projectOf.get(m.groupId)! })),
+      ...data.ungrouped,
+    ];
+    expect(new Set(joined.map((j) => `${j.projectId} ${j.userId}`)).size).toBe(joined.length);
+    const counts = data.users
+      .filter((u) => u.role === 'STUDENT')
+      .map((u) => joined.filter((j) => j.userId === u.id).length);
+    expect(Math.min(...counts)).toBe(2);
+    expect(counts.filter((n) => n === 3)).toHaveLength(8);
   });
 
   it('uses seed-only accounts, each Student with a Linked GitHub Account', () => {
@@ -94,7 +106,7 @@ describe('generateDataset: rows satisfy db/ddl.sql and the business rules', () =
       [
         'users', 'projects', 'groups', 'members', 'ungrouped', 'tasks', 'taskStatusLogs', 'repositories',
         'commits', 'pullRequests', 'prReviews', 'peerReviewRounds', 'peerReviewSubmissions',
-        'peerRatings',
+        'peerRatings', 'feedback',
       ].sort(), // prettier-ignore
     );
   });
@@ -102,6 +114,16 @@ describe('generateDataset: rows satisfy db/ddl.sql and the business rules', () =
   it('gives every Group exactly one Group Leader (BR-02)', () => {
     for (const g of data.groups) {
       expect(data.members.filter((m) => m.groupId === g.id && m.isLeader)).toHaveLength(1);
+    }
+  });
+
+  it('gives every Group feedback, with private ones only to its own members (UC34)', () => {
+    for (const g of data.groups) {
+      const messages = data.feedback.filter((f) => f.groupId === g.id);
+      expect(messages.some((f) => f.studentId === null)).toBe(true);
+      expect(messages.some((f) => f.studentId !== null)).toBe(true);
+      const members = data.members.filter((m) => m.groupId === g.id).map((m) => m.userId);
+      for (const f of messages) if (f.studentId) expect(members).toContain(f.studentId);
     }
   });
 
@@ -254,8 +276,12 @@ describe('small vs large topic volume', () => {
           .filter((m) => groups.has(m.groupId) && m.behaviour === 'NORMAL')
           .map((m) => data.users.find((u) => u.id === m.userId)!.githubLogin),
       );
+      // A Student also commits in the repositories of other Projects.
+      const repos = new Set(
+        data.repositories.filter((r) => groups.has(r.groupId)).map((r) => r.id),
+      );
       const total = data.commits
-        .filter((c) => users.has(c.authorLogin) && !c.isMerge)
+        .filter((c) => repos.has(c.repositoryId) && users.has(c.authorLogin) && !c.isMerge)
         .reduce((s, c) => s + c.linesChanged, 0);
       return total / users.size;
     };
@@ -297,11 +323,13 @@ describe('SeedService', () => {
       'RULES_ONLY_FEW_STUDENTS',
       'RULES_ONLY_FEW_STUDENTS',
       'RULES_ONLY_FEW_STUDENTS',
+      'HYBRID',
+      'HYBRID',
     ]);
     expect(preview).toHaveLength(data.members.length);
   });
 
-  it('labels every Student once, with behaviour and the Free-rider ground truth', async () => {
+  it('labels every Student once per Project, with behaviour and the Free-rider ground truth', async () => {
     const { manifest } = await new SeedService(
       new FakeSeedRepository(),
       hasher,
@@ -310,7 +338,10 @@ describe('SeedService', () => {
 
     const labelled = manifest.projects.flatMap((p) => p.groups.flatMap((g) => g.members));
     expect(labelled).toHaveLength(data.members.length);
-    expect(new Set(labelled.map((m) => m.email)).size).toBe(labelled.length);
+    for (const p of manifest.projects) {
+      const emails = p.groups.flatMap((g) => g.members.map((m) => m.email));
+      expect(new Set(emails).size, p.name).toBe(emails.length);
+    }
     for (const m of labelled) {
       expect(m.freeRider).toBe(IS_FREE_RIDER[m.behaviour]);
       expect(m.description.length).toBeGreaterThan(0);

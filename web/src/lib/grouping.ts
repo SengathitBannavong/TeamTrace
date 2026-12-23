@@ -23,6 +23,7 @@ export type ProjectStudent = {
   // null: in the Project but in no Group.
   group: { id: string; name: string } | null;
   isLeader: boolean;
+  memberId?: string;
 };
 
 // Students without a Group come first: they are the ones waiting for a place.

@@ -35,8 +35,16 @@ export type ProjectGroup = GroupInfo & {
   id: string;
   name: string;
   leaderId: string;
-  /** `studentCode` is filled only for an Instructor of the Project. */
-  members: { userId: string; name: string; isLeader: boolean; studentCode?: string | null }[];
+  /** `memberId` and `studentCode` are filled only for an Instructor of the Project. */
+  members: {
+    userId: string;
+    name: string;
+    isLeader: boolean;
+    memberId?: string;
+    studentCode?: string | null;
+  }[];
+  /** UC24: the caller's own pending join request to this Group, if any. */
+  myRequestId?: string;
 };
 
 export type UngroupedStudent = { userId: string; name: string; studentCode?: string | null };

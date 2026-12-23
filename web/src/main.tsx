@@ -27,6 +27,7 @@ import { UiKitPage } from './pages/dev/UiKitPage';
 import { StudentHomePage } from './pages/student/StudentHomePage';
 import { StudentGroupsPage } from './pages/student/StudentGroupsPage';
 import { StudentPeerReviewPage } from './pages/student/StudentPeerReviewPage';
+import { StudentProjectLayout } from './pages/student/StudentProjectLayout';
 import { StudentFeedbackPage } from './pages/student/StudentFeedbackPage';
 import { StudentFlagPage } from './pages/student/StudentFlagPage';
 import { StudentFlagsPage } from './pages/student/StudentFlagsPage';
@@ -47,20 +48,27 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<RoleHomeRedirect />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="profile" element={<ProfilePage />} />
-              <Route path="groups/:groupId/repository" element={<GroupRepositoryPage />} />
-              <Route path="groups/:groupId/tasks" element={<TaskBoardPage />} />
+              <Route element={<StudentProjectLayout />}>
+                <Route path="groups/:groupId/repository" element={<GroupRepositoryPage />} />
+                <Route path="groups/:groupId/tasks" element={<TaskBoardPage />} />
+                <Route element={<RequireAuth roles={['STUDENT']} />}>
+                  <Route
+                    path="student/projects/:projectId/groups"
+                    element={<ProjectGroupsPage />}
+                  />
+                  <Route
+                    path="student/groups/:groupId/indicators"
+                    element={<LeaderGroupIndicatorsPage />}
+                  />
+                </Route>
+              </Route>
               {import.meta.env.DEV && <Route path="dev/ui" element={<UiKitPage />} />}
               <Route element={<RequireAuth roles={['STUDENT']} />}>
                 <Route path="student" element={<StudentHomePage />} />
                 <Route path="student/groups" element={<StudentGroupsPage />} />
-                <Route path="student/projects/:projectId/groups" element={<ProjectGroupsPage />} />
                 <Route path="student/feedback" element={<StudentFeedbackPage />} />
                 <Route path="student/peer-review" element={<StudentPeerReviewPage />} />
                 <Route path="student/indicators" element={<StudentIndicatorsPage />} />
-                <Route
-                  path="student/groups/:groupId/indicators"
-                  element={<LeaderGroupIndicatorsPage />}
-                />
                 <Route path="student/flags" element={<StudentFlagsPage />} />
                 <Route path="student/flags/:flagId" element={<StudentFlagPage />} />
               </Route>

@@ -83,6 +83,7 @@ export function generateDataset({ seed = DEFAULT_SEED, now, plan = DEMO_PLAN }: 
       peerReviewRounds: [],
       peerReviewSubmissions: [],
       peerRatings: [],
+      feedback: [],
     },
     counters: { student: 0, repo: 0, review: 5_000_000 },
   };
@@ -110,7 +111,42 @@ export function generateDataset({ seed = DEFAULT_SEED, now, plan = DEMO_PLAN }: 
     githubUserId: null,
     githubLogin: null,
   });
+  addFeedback(ctx);
   return ctx.data;
+}
+
+// Neutral about contribution: the Instructor has not judged anyone yet.
+const GROUP_FEEDBACK = [
+  'tiến độ đúng kế hoạch. Tuần tới nhóm hãy hoàn thiện phần kiểm thử và cập nhật tài liệu.',
+  'các Task nên chia nhỏ hơn để dễ theo dõi. Mỗi Task chỉ nên làm trong 2–3 ngày.',
+  'phần demo tốt. Nhóm nhớ review Pull Request của nhau trước khi merge.',
+];
+const PRIVATE_FEEDBACK =
+  'Em làm tốt vai trò Group Leader. Hãy nhắc các bạn cập nhật trạng thái Task hằng tuần.';
+
+/** One message per Group and a private one to its Leader, in the last days of the Project. */
+function addFeedback({ rng, now, data }: Context) {
+  data.groups.forEach((group, i) => {
+    const { instructorId, closedAt } = data.projects.find((p) => p.id === group.projectId)!;
+    const end = closedAt ? +closedAt : now;
+    const leader = data.members.find((m) => m.groupId === group.id && m.isLeader)!;
+    const message = (studentId: string | null, content: string, daysAgo: number) =>
+      data.feedback.push({
+        id: rng.uuid(),
+        groupId: group.id,
+        studentId,
+        instructorId,
+        content,
+        createdAt: new Date(end - daysAgo * DAY),
+      });
+    // Shifted per Project, so a Student in several Projects reads different messages.
+    const text =
+      GROUP_FEEDBACK[
+        (i + data.projects.findIndex((p) => p.id === group.projectId)) % GROUP_FEEDBACK.length
+      ]!;
+    message(null, `Đề tài “${group.topic}”: ${text}`, 6 + (i % 5));
+    message(leader.userId, PRIVATE_FEEDBACK, 2 + (i % 3));
+  });
 }
 
 function addProject(base: Context, plan: ProjectPlan, index: number, instructorId: string) {
@@ -122,7 +158,7 @@ function addProject(base: Context, plan: ProjectPlan, index: number, instructorI
     id: rng.uuid(),
     name: plan.name,
     term: plan.archive?.term ?? '20261',
-    courseCode: 'IT4490',
+    courseCode: plan.courseCode ?? 'IT4490',
     classCode: String(157240 + index),
     startDate: new Date(startDay * DAY),
     endDate: new Date((vnDay(now) + plan.weeksLeft * 7) * DAY),
@@ -133,7 +169,11 @@ function addProject(base: Context, plan: ProjectPlan, index: number, instructorI
   };
   data.projects.push(project);
 
-  for (const groupPlan of plan.groups) addGroup(ctx, project, startDay, groupPlan);
+  plan.groups.forEach((groupPlan, g) => {
+    // Dealt out in turn, so teammates differ from one Project to the next.
+    const existing = plan.students?.filter((_, i) => i % plan.groups.length === g);
+    addGroup(ctx, project, startDay, groupPlan, existing);
+  });
 
   const start = vnDayStart(startDay);
   for (let i = 0; i < (plan.ungrouped ?? 0); i++) {
@@ -150,7 +190,13 @@ function addProject(base: Context, plan: ProjectPlan, index: number, instructorI
   addPeerReviewRound(ctx, project, now - 9 * DAY, now - 2 * DAY);
 }
 
-function addGroup(ctx: Context, project: SeedProject, startDay: number, plan: GroupPlan) {
+function addGroup(
+  ctx: Context,
+  project: SeedProject,
+  startDay: number,
+  plan: GroupPlan,
+  existing?: number[],
+) {
   const { rng, now, data } = ctx;
   const volume = TOPIC_VOLUME[plan.kind];
   const start = vnDayStart(startDay);
@@ -176,7 +222,7 @@ function addGroup(ctx: Context, project: SeedProject, startDay: number, plan: Gr
   data.repositories.push(repo);
 
   const members = plan.members.map((behaviour, i) => {
-    const user = addStudent(ctx);
+    const user = existing ? studentByNumber(data, existing[i]!) : addStudent(ctx);
     const member: SeedMember = {
       id: rng.uuid(),
       groupId,
@@ -252,6 +298,9 @@ function addGroup(ctx: Context, project: SeedProject, startDay: number, plan: Gr
     });
   }
 }
+
+const studentByNumber = (data: Dataset, n: number) =>
+  data.users.filter((u) => u.role === 'STUDENT')[n - 1]!;
 
 function addStudent(ctx: Context): SeedUser {
   const n = ++ctx.counters.student;

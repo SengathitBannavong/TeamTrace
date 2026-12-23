@@ -55,7 +55,7 @@ Plain `docker compose up -d` still starts only the database. The demo shares the
 
 ## Sample data
 
-Two running demo Projects with Groups, a new one without Groups to try grouping on, and an archived one. The Students follow the behaviour types of [ADR 0002](../adr/0002-synthetic-evaluation-dataset.md), including Free-riders. For development, load them without the Docker demo:
+Four running demo Projects with Groups (three courses), a new one without Groups to try grouping on, and an archived one. Every Student is in at least 2 Projects, and `student01`–`student08` are in 3. The Students follow the behaviour types of [ADR 0002](../adr/0002-synthetic-evaluation-dataset.md), including Free-riders. For development, load them without the Docker demo:
 
 ```bash
 docker compose up -d     # or any PostgreSQL with db/ddl.sql applied; DATABASE_URL in .env
@@ -68,10 +68,12 @@ npm run seed             # same data every time; another dataset: npm run seed -
 | IT4490 Demo — Small class (rules only) | 8 | 2: code-centric, with a non-code role | `RULES_ONLY_FEW_STUDENTS` |
 | IT4490 Demo — Web Project (archived) | 12 | 3: with a non-code role, code-centric, frontend/backend split | already analysed (`RULES_ONLY_FEW_STUDENTS`), flags decided, closed; Term 20252 |
 | IT4490 Demo — New class (no Groups yet) | 12 (`student51`–`student62`) | none; grouping is open | nothing to analyse yet |
+| IT3090 Demo — Databases | 35 (`student01`–`student35`) | 7 of 5 Students | `HYBRID` |
+| IT4409 Demo — Web Technology | 35 (`student36`–`student62`, `student01`–`student08`) | 7 of 5 Students | `HYBRID` |
 
 What the seed does:
 
-- **Writes** accounts, Projects (10 and 8 weeks in, so past warm-up), Groups, Tasks with their history, linked GitHub accounts, commits, pull requests, reviews and two closed Peer Review rounds.
+- **Writes** accounts, Projects (the running ones with Groups are 7 to 10 weeks in, so past warm-up), Groups, Tasks with their history, linked GitHub accounts, commits, pull requests, reviews, two closed Peer Review rounds and Instructor feedback (one message per Group, one private to its Leader).
 - **Does not write** Indicators, Contribution Scores, analysis runs or flags of the running Projects. Those come only from the analysis (UC16).
 - **Finishes the archived Project**: a closed Project accepts no analysis (BR-27), so the seed runs the same engine on it, confirms the flags of its Free-riders, rejects the others and closes it.
 - **Running it again** replaces the earlier seed data and touches nothing else.

@@ -71,7 +71,7 @@ const flag: MemberFlag = {
   decision: null,
 };
 
-function setup(options: { analysed?: boolean } = {}) {
+function setup(options: { analysed?: boolean; flag?: MemberFlag } = {}) {
   const runs: IAnalysisRepository = {
     startRun: () => Promise.reject(new Error('unused')),
     findRun: async () => null,
@@ -81,7 +81,7 @@ function setup(options: { analysed?: boolean } = {}) {
     failInterruptedRuns: async () => 0,
     findMemberResult: async (_p, _g, memberId) =>
       options.analysed === false || memberId !== alice ? null : result,
-    listMemberFlags: async (memberId) => (memberId === alice ? [flag] : []),
+    listMemberFlags: async (memberId) => (memberId === alice ? [options.flag ?? flag] : []),
     findProjectResults: async () => null,
     listCurrentFlags: async () => new Map(),
   };
@@ -186,6 +186,20 @@ describe('ContributionAnalysisService.getMemberReport', () => {
     expect(report.contributionScore).toBe(0.42);
     expect(report.flags).toHaveLength(1);
     expect(report.peerReviews).toBeNull();
+  });
+
+  it('hides the reason of a flag decision from the Student', async () => {
+    const decision = {
+      status: 'REJECTED' as const,
+      actorName: 'Instructor',
+      reason: 'Private note of the Instructor',
+      occurredAt: new Date('2026-10-13T03:00:00Z'),
+    };
+    const service = setup({ flag: { ...flag, status: 'REJECTED', decision } });
+    const seenBy = async (viewer: string) =>
+      (await service.getMemberReport(groupId, alice, viewer)).flags[0]?.decision;
+    expect(await seenBy(instructorId)).toEqual(decision);
+    expect(await seenBy(aliceUser)).toEqual({ ...decision, reason: null });
   });
 
   it('refuses the Group Leader and other members (BR-29, NFR-12)', async () => {

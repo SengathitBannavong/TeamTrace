@@ -9,6 +9,15 @@ export const LINK_MAX = 500;
 // FR30: only while the Instructor's request is open; a decided flag takes no answer.
 export const canAnswer = (status: FlagStatus): boolean => status === 'AWAITING_EXPLANATION';
 
+/** What a decided or waiting flag means for the Student, and what to do next. */
+export const NEXT_STEP: Record<Exclude<FlagStatus, 'AWAITING_EXPLANATION'>, string> = {
+  OPEN: 'Giảng viên chưa quyết định. Bạn sẽ nhận thông báo nếu cần giải trình.',
+  CONFIRMED:
+    'Giảng viên đã xác nhận cờ này sau khi xem dữ liệu. Nếu có thắc mắc, hãy trao đổi trực tiếp với giảng viên.',
+  REJECTED: 'Giảng viên đã bác bỏ cờ này. Bạn không cần làm gì thêm.',
+  AUTO_CLOSED: 'Hệ thống đã tự đóng cờ này. Bạn không cần làm gì thêm.',
+};
+
 function isHttps(url: string): boolean {
   try {
     return new URL(url).protocol === 'https:';

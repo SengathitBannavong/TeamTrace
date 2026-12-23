@@ -254,20 +254,26 @@ export class PrismaGroupRepository implements IGroupRepository {
     const rows = await this.prisma.group_member.findMany({
       where: { student_group: { project_id: projectId }, status: 'ACTIVE' },
       select: {
+        id: true,
         group_id: true,
         user_id: true,
         is_leader: true,
         app_user: { select: { name: true, student_code: true } },
       },
     });
+    const pending = await this.prisma.join_request.findMany({
+      where: { student_group: { project_id: projectId }, user_id: userId, status: 'PENDING' },
+      select: { id: true, group_id: true },
+    });
     return groups.map((g) => {
+      const myRequest = pending.find((r) => r.group_id === g.id);
       const members = rows
         .filter((m) => m.group_id === g.id)
         .map((m) => ({
           userId: m.user_id,
           name: m.app_user.name,
           isLeader: m.is_leader,
-          ...(instructor && { studentCode: m.app_user.student_code }),
+          ...(instructor && { memberId: m.id, studentCode: m.app_user.student_code }),
         }))
         .sort((a, b) => Number(b.isLeader) - Number(a.isLeader) || a.name.localeCompare(b.name));
       return {
@@ -278,6 +284,7 @@ export class PrismaGroupRepository implements IGroupRepository {
         documentUrl: g.document_url,
         leaderId: members.find((m) => m.isLeader)?.userId ?? '',
         members,
+        ...(myRequest && { myRequestId: myRequest.id }),
       };
     });
   }

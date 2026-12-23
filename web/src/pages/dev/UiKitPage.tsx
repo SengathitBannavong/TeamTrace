@@ -40,7 +40,6 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { Toaster } from '@/components/ui/sonner';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -57,7 +56,6 @@ export function UiKitPage() {
   const [confirm, setConfirm] = useState<'normal' | 'danger' | null>(null);
   return (
     <div className="space-y-8">
-      <Toaster />
       <h1 className="text-3xl font-bold">UI kit</h1>
 
       <Section title="Button">

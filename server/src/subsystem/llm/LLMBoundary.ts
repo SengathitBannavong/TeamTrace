@@ -28,10 +28,21 @@ export class LLMBoundary implements ILLMBoundary {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
-      throw new LLMUnavailableException('LLM request failed or timed out', { cause: error });
+      const timedOut = error instanceof Error && error.name === 'TimeoutError';
+      throw new LLMUnavailableException(
+        'LLM request failed or timed out',
+        { cause: error },
+        timedOut ? 'TIMEOUT' : 'OTHER',
+      );
     }
     // Quota (429), auth and 5xx all mean "no suggestion now".
-    if (!res.ok) throw new LLMUnavailableException(`LLM answered HTTP ${res.status}`);
+    if (!res.ok) {
+      throw new LLMUnavailableException(
+        `LLM answered HTTP ${res.status}`,
+        {},
+        res.status === 429 ? 'QUOTA' : 'OTHER',
+      );
+    }
 
     try {
       const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };

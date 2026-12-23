@@ -129,6 +129,16 @@ export type SeedPeerRating = {
   comment: string;
 };
 
+/** What an Instructor wrote to a Group, or to one of its Students when `studentId` is set. */
+export type SeedFeedback = {
+  id: string;
+  groupId: string;
+  studentId: string | null;
+  instructorId: string;
+  content: string;
+  createdAt: Date;
+};
+
 export type Dataset = {
   users: SeedUser[];
   projects: SeedProject[];
@@ -144,4 +154,5 @@ export type Dataset = {
   peerReviewRounds: SeedPeerReviewRound[];
   peerReviewSubmissions: SeedPeerReviewSubmission[];
   peerRatings: SeedPeerRating[];
+  feedback: SeedFeedback[];
 };

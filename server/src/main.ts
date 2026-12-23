@@ -117,6 +117,7 @@ const githubOAuth: IGitHubOAuth =
         ),
       )
     : new UnconfiguredGitHubOAuth();
+const gitAccounts = new PrismaGitAccountRepository(prisma);
 const gitSyncRepository = new PrismaGitSyncRepository(prisma);
 const gitSyncService = new GitSyncService(gitSyncRepository, github, events);
 const gitDataQuery = new GitDataQuery(new PrismaGitDataRepository(prisma));
@@ -158,10 +159,11 @@ const app = createApp({
     github,
     gitSyncService,
     gitDataQuery,
+    gitAccounts,
   ),
   gitClaims: new GitClaimService(new PrismaEmailClaimRepository(prisma), groupService, events),
   gitAccount: new GitAccountService(
-    new PrismaGitAccountRepository(prisma),
+    gitAccounts,
     githubOAuth,
     new GitHubOAuthState(config.JWT_SECRET),
     oauthSettings,

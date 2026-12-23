@@ -248,15 +248,19 @@ describe('Flow 2: GitHub sync → contribution analysis → Instructor decision 
     expect(reject.status).toBe(200);
     expect(reject.body.flag).toMatchObject({ status: 'REJECTED', version: 1 });
 
-    const detail = await api('get', `/flags/${flag.id}`, t.carol);
+    const detail = await api('get', `/flags/${flag.id}`, t.instructor);
     expect(detail.status).toBe(200);
-    expect(detail.body.events.at(-1)).toMatchObject({
+    const decision = {
       fromStatus: 'OPEN',
       toStatus: 'REJECTED',
       actorName: 'Thầy Hùng',
       reason: 'Carol paired with Lan on the login module; agreed in class.',
       occurredAt: expect.any(String),
-    });
+    };
+    expect(detail.body.events.at(-1)).toMatchObject(decision);
+    // The Student learns the decision, not the Instructor's note.
+    const own = await api('get', `/flags/${flag.id}`, t.carol);
+    expect(own.body.events.at(-1)).toMatchObject({ ...decision, reason: null });
     expect(t.groups.freeRiders.size).toBe(0);
 
     await api('post', `/projects/${t.projectId}/analysis-runs`, t.instructor).expect(202);

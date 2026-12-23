@@ -47,6 +47,7 @@ export class InMemoryGroupRepository implements IGroupRepository {
   readonly projects: StoredProject[] = [];
   readonly groups: ({ id: string; projectId: string; name: string } & Partial<GroupInfo>)[] = [];
   readonly members: StoredMember[] = [];
+  readonly pendingRequests: { id: string; groupId: string; userId: string }[] = [];
 
   async findGroupingStateForMember(
     projectId: string,
@@ -155,9 +156,17 @@ export class InMemoryGroupRepository implements IGroupRepository {
       .filter((g) => g.projectId === projectId)
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((g) => {
+        const myRequest = this.pendingRequests.find(
+          (r) => r.groupId === g.id && r.userId === userId,
+        );
         const members = this.members
           .filter((m) => m.groupId === g.id && m.active)
-          .map((m) => ({ userId: m.userId, name: m.name ?? m.userId, isLeader: m.isLeader }))
+          .map((m) => ({
+            userId: m.userId,
+            name: m.name ?? m.userId,
+            isLeader: m.isLeader,
+            ...(project.instructorIds?.includes(userId) && { memberId: m.id ?? m.userId }),
+          }))
           .sort((a, b) => Number(b.isLeader) - Number(a.isLeader) || a.name.localeCompare(b.name));
         return {
           id: g.id,
@@ -167,6 +176,7 @@ export class InMemoryGroupRepository implements IGroupRepository {
           documentUrl: g.documentUrl ?? null,
           leaderId: members.find((m) => m.isLeader)?.userId ?? '',
           members,
+          ...(myRequest && { myRequestId: myRequest.id }),
         };
       });
   }

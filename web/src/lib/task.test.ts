@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { errorMessage } from '@/api/errorMessage';
 import { ApiError } from '@/api/client';
 import type { Task } from '@/api/task';
 import {
@@ -9,6 +10,7 @@ import {
   describeHistory,
   isValidReturnReason,
   explainTaskError,
+  filterTasks,
   isOverdue,
   taskCode,
   tasksByStatus,
@@ -57,6 +59,12 @@ describe('explainTaskError', () => {
       fields: [{ path: ['deadline'], message: 'x' }],
     });
     expect(explainTaskError(err)).toContain('thời gian của Project');
+  });
+
+  it('keeps the wait-a-minute text for too many AI suggestions', () => {
+    const text = errorMessage('RATE_LIMITED');
+    expect(explainTaskError(new ApiError(429, 'RATE_LIMITED', text))).toBe(text);
+    expect(text).toContain('một phút');
   });
 
   it('explains permission and closed Project errors', () => {
@@ -207,5 +215,36 @@ describe('editing', () => {
         reason: 'Thiếu test',
       }),
     ).toBe('In Review → In Progress. Lý do: Thiếu test');
+  });
+});
+
+describe('board order and filter', () => {
+  const at = (day: string) => `2026-10-${day}T16:59:59.000Z`;
+  const who = (memberId: string) => ({ memberId, userId: memberId, name: memberId });
+
+  it('puts the nearest deadline first, and the latest finished Task first in Done', () => {
+    const columns = tasksByStatus([
+      task({ id: 'late', status: 'TODO', deadline: at('20') }),
+      task({ id: 'soon', status: 'TODO', deadline: at('10') }),
+      task({ id: 'old', status: 'DONE', doneAt: at('01') }),
+      task({ id: 'new', status: 'DONE', doneAt: at('09') }),
+    ]);
+    expect(columns.TODO.map((t) => t.id)).toEqual(['soon', 'late']);
+    expect(columns.DONE.map((t) => t.id)).toEqual(['new', 'old']);
+  });
+
+  it('combines the person with "overdue only"', () => {
+    const tasks = [
+      task({ id: 'a-late', status: 'TODO', deadline: at('10'), assignee: who('a') }),
+      task({ id: 'a-ok', status: 'TODO', deadline: at('20'), assignee: who('a') }),
+      task({ id: 'b-late', status: 'TODO', deadline: at('10'), assignee: who('b') }),
+      task({ id: 'nobody', status: 'TODO', deadline: at('20'), assignee: null }),
+    ];
+    const ids = (memberId: string, overdueOnly: boolean) =>
+      filterTasks(tasks, { memberId, overdueOnly }, new Date(at('15'))).map((t) => t.id);
+    expect(ids('', false)).toHaveLength(4);
+    expect(ids('a', false)).toEqual(['a-late', 'a-ok']);
+    expect(ids('', true)).toEqual(['a-late', 'b-late']);
+    expect(ids('a', true)).toEqual(['a-late']);
   });
 });

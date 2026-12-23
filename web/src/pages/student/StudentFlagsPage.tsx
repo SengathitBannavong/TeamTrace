@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '@/api/client';
 import { listMyFlags, type FlagRecord } from '@/api/flags';
+import { projectApi } from '@/api/projects';
 import { AiNotice } from '@/components/AiNotice';
 import { EmptyState } from '@/components/EmptyState';
-import { FlagBadge } from '@/components/FlagBadge';
+import { FlagStatusBadge } from '@/components/FlagStatusBadge';
 import { formatDate } from '@/lib/date';
-import { canAnswer } from '@/lib/flagExplanation';
 
 export function StudentFlagsPage() {
   const [flags, setFlags] = useState<FlagRecord[] | null>(null);
+  const [projectNames, setProjectNames] = useState(new Map<string, string>());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -21,6 +22,11 @@ export function StudentFlagsPage() {
       .catch((err: unknown) => {
         if (active) setError(err instanceof ApiError ? err.message : 'Không thể tải cờ của bạn.');
       });
+    // Only names the rows; without it they still show the Group.
+    projectApi
+      .listMine()
+      .then((r) => active && setProjectNames(new Map(r.projects.map((p) => [p.id, p.name]))))
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -42,20 +48,17 @@ export function StudentFlagsPage() {
             <li key={f.id}>
               <Link
                 to={`/student/flags/${f.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4 hover:bg-muted"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card p-4 text-sm hover:bg-muted sm:grid sm:grid-cols-[minmax(0,1fr)_6rem_12rem]"
               >
-                <span>
-                  <span className="font-medium">{f.groupName}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {' '}
-                    · {formatDate(f.createdAt)}
+                <span className="w-full min-w-0">
+                  <span className="block truncate text-base font-medium">
+                    {projectNames.get(f.projectId) ?? f.groupName}
                   </span>
+                  <span className="block truncate text-muted-foreground">{f.groupName}</span>
                 </span>
-                <span className="flex items-center gap-2 text-sm">
-                  {canAnswer(f.status) && (
-                    <span className="font-medium text-warning-fg">Cần giải trình</span>
-                  )}
-                  <FlagBadge state="open" viewer="student" />
+                <span className="text-muted-foreground">{formatDate(f.createdAt)}</span>
+                <span>
+                  <FlagStatusBadge status={f.status} viewer="student" />
                 </span>
               </Link>
             </li>

@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { taskApi, type TaskComment as TaskCommentData } from '@/api/task';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +18,13 @@ export function TaskComments({ taskId, canComment }: { taskId: string; canCommen
   const [links, setLinks] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const listRef = useRef<HTMLOListElement>(null);
+  const count = load.state === 'ready' ? load.comments.length : 0;
+
+  // Like a chat: open at the newest comment, and stay there after sending one.
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [count]);
 
   useEffect(() => {
     let active = true;
@@ -47,7 +54,6 @@ export function TaskComments({ taskId, canComment }: { taskId: string; canCommen
 
     setSubmitting(true);
     setSubmitError(null);
-    setSuccess(false);
     try {
       const { comment } = await taskApi.addComment(taskId, {
         content: cleanContent,
@@ -60,7 +66,7 @@ export function TaskComments({ taskId, canComment }: { taskId: string; canCommen
       );
       setContent('');
       setLinks([]);
-      setSuccess(true);
+      toast.success('Đã gửi bình luận.');
     } catch (error) {
       setSubmitError(explainTaskError(error));
     } finally {
@@ -70,7 +76,10 @@ export function TaskComments({ taskId, canComment }: { taskId: string; canCommen
 
   return (
     <section className="space-y-3 border-t pt-3">
-      <h3 className="text-sm font-semibold">Bình luận</h3>
+      <h3 className="text-sm font-semibold">
+        Bình luận
+        {count > 0 && <span className="font-normal text-muted-foreground"> ({count})</span>}
+      </h3>
       {load.state === 'loading' && <p className="text-sm">Đang tải bình luận…</p>}
       {load.state === 'error' && (
         <p role="alert" className="text-sm text-danger-fg">
@@ -81,14 +90,25 @@ export function TaskComments({ taskId, canComment }: { taskId: string; canCommen
         (load.comments.length === 0 ? (
           <p className="text-sm text-muted-foreground">Chưa có bình luận nào.</p>
         ) : (
-          <ol className="space-y-3">
+          <ol
+            ref={listRef}
+            tabIndex={0}
+            aria-label="Danh sách bình luận"
+            className="max-h-64 space-y-2 overflow-y-auto overscroll-contain rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             {load.comments.map((comment) => (
               <li key={comment.id} className="space-y-1 rounded-md bg-muted/50 p-3">
                 <p className="text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{comment.authorName}</span>
                   {' · '}
                   <time dateTime={comment.createdAt}>
-                    {new Date(comment.createdAt).toLocaleString('vi-VN')}
+                    {new Date(comment.createdAt).toLocaleString('vi-VN', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
                   </time>
                 </p>
                 <p className="whitespace-pre-wrap break-words text-sm">{comment.content}</p>
@@ -126,7 +146,7 @@ export function TaskComments({ taskId, canComment }: { taskId: string; canCommen
             value={content}
             onChange={(event) => setContent(event.target.value)}
             maxLength={2000}
-            rows={3}
+            rows={2}
             placeholder="Nhập nội dung bình luận…"
             disabled={submitting}
           />
@@ -176,11 +196,6 @@ export function TaskComments({ taskId, canComment }: { taskId: string; canCommen
           {submitError && (
             <p role="alert" className="text-sm text-danger-fg">
               {submitError}
-            </p>
-          )}
-          {success && (
-            <p role="status" className="text-sm text-success-fg">
-              Đã gửi bình luận.
             </p>
           )}
         </form>

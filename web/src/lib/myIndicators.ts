@@ -1,4 +1,5 @@
 import type { IndicatorKey, MemberReport } from '@/api/report';
+import { FAIR_SHARE } from './indicator';
 import { INDICATORS } from './report';
 
 export type IndicatorRow =
@@ -23,6 +24,13 @@ export const scoreText = (report: Pick<MemberReport, 'analysisRun' | 'contributi
   if (!report.analysisRun) return 'Chưa có phân tích';
   if (report.contributionScore === null) return 'Chưa đủ dữ liệu để tính';
   return report.contributionScore.toFixed(2);
+};
+
+/** Plain words for the shown score; within 0.05 of Fair Share counts as average. */
+export const scoreMeaning = (score: number) => {
+  const diff = Number(score.toFixed(2)) - FAIR_SHARE;
+  if (Math.abs(diff) <= 0.05 + Number.EPSILON) return 'bằng trung bình Group';
+  return diff > 0 ? 'cao hơn trung bình Group' : 'thấp hơn trung bình Group';
 };
 
 export const OPEN_FLAG_STATUSES = ['OPEN', 'AWAITING_EXPLANATION'] as const;

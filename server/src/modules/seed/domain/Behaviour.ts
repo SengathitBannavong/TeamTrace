@@ -162,6 +162,8 @@ export type GroupPlan = {
 };
 export type ProjectPlan = {
   name: string;
+  /** Default IT4490. */
+  courseCode?: string;
   weeksElapsed: number;
   weeksLeft: number;
   groups: GroupPlan[];
@@ -169,11 +171,17 @@ export type ProjectPlan = {
   ungrouped?: number;
   /** A finished Project of an earlier Term: everything above is moved `weeksAgo` into the past. */
   archive?: { term: string; weeksAgo: number };
+  /** Students of earlier Projects by number (1 = student01), dealt out one per Group in turn. */
+  students?: number[];
 };
+
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 // Project 1 has ≥ 20 eligible Students so the model runs (BR-18, mode HYBRID); Project 2 has
 // fewer, so the analysis falls back to rules only (RULES_ONLY_FEW_STUDENTS, NFR-17). New
-// Projects go last so the earlier ones stay the same for a given seed.
+// Projects go last so the earlier ones stay the same for a given seed. The last two are other
+// courses of the same Students: everyone is in at least 2 Projects, student01–student08 in 3.
 export const DEMO_PLAN: ProjectPlan[] = [
   {
     name: 'IT4490 Demo — Software Design (hybrid)',
@@ -288,5 +296,121 @@ export const DEMO_PLAN: ProjectPlan[] = [
     weeksLeft: 14,
     groups: [],
     ungrouped: 12,
+  },
+  {
+    name: 'IT3090 Demo — Databases',
+    courseCode: 'IT3090',
+    weeksElapsed: 9,
+    weeksLeft: 5,
+    students: range(1, 35),
+    groups: [
+      {
+        name: 'Group 1',
+        kind: 'CODE_CENTRIC',
+        topic: 'Quản lý điểm sinh viên',
+        description: 'Lưu điểm, tính GPA và tra cứu bảng điểm theo học kỳ.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'INACTIVE'],
+      },
+      {
+        name: 'Group 2',
+        kind: 'NON_CODE_ROLE',
+        topic: 'Cơ sở dữ liệu bệnh viện',
+        description: 'Hồ sơ bệnh nhân, lịch trực và đơn thuốc.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'DOC_ROLE'],
+      },
+      {
+        name: 'Group 3',
+        kind: 'CODE_CENTRIC',
+        topic: 'Đặt vé xem phim',
+        description: 'Suất chiếu, chọn ghế và giữ chỗ khi nhiều người đặt cùng lúc.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'NORMAL'],
+      },
+      {
+        name: 'Group 4',
+        kind: 'FRONTEND_BACKEND_SPLIT',
+        topic: 'Quản lý kho hàng',
+        description: 'Nhập, xuất, tồn kho và cảnh báo hàng sắp hết.',
+        members: ['FRONTEND', 'FRONTEND', 'BACKEND', 'BACKEND', 'LAST_MINUTE_RUSH'],
+      },
+      {
+        name: 'Group 5',
+        kind: 'NON_CODE_ROLE',
+        topic: 'Quản lý phòng trọ',
+        description: 'Hợp đồng thuê, chỉ số điện nước và hoá đơn hằng tháng.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'DOC_ROLE', 'INACTIVE'],
+      },
+      {
+        name: 'Group 6',
+        kind: 'CODE_CENTRIC',
+        topic: 'Quản lý chuyến bay',
+        description: 'Lịch bay, hành khách và hạng vé.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'NORMAL'],
+      },
+      {
+        name: 'Group 7',
+        kind: 'CODE_CENTRIC',
+        topic: 'Quản lý giải bóng đá',
+        description: 'Đội bóng, lịch thi đấu và bảng xếp hạng.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'INACTIVE'],
+      },
+    ],
+  },
+  {
+    name: 'IT4409 Demo — Web Technology',
+    courseCode: 'IT4409',
+    weeksElapsed: 7,
+    weeksLeft: 7,
+    students: [...range(36, 62), ...range(1, 8)],
+    groups: [
+      {
+        name: 'Group 1',
+        kind: 'CODE_CENTRIC',
+        topic: 'Mạng xã hội cho sinh viên',
+        description: 'Đăng bài, bình luận và kết bạn trong trường.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'INACTIVE'],
+      },
+      {
+        name: 'Group 2',
+        kind: 'NON_CODE_ROLE',
+        topic: 'Blog chia sẻ công thức nấu ăn',
+        description: 'Viết công thức, tìm theo nguyên liệu và lưu món yêu thích.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'DOC_ROLE'],
+      },
+      {
+        name: 'Group 3',
+        kind: 'CODE_CENTRIC',
+        topic: 'Đi chung xe đến trường',
+        description: 'Đăng chuyến, ghép người cùng tuyến và nhắn tin.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'INACTIVE'],
+      },
+      {
+        name: 'Group 4',
+        kind: 'FRONTEND_BACKEND_SPLIT',
+        topic: 'Nghe nhạc trực tuyến',
+        description: 'Phát nhạc, tạo danh sách phát và gợi ý bài hát.',
+        members: ['FRONTEND', 'FRONTEND', 'BACKEND', 'BACKEND', 'LAST_MINUTE_RUSH'],
+      },
+      {
+        name: 'Group 5',
+        kind: 'CODE_CENTRIC',
+        topic: 'Khảo sát trực tuyến',
+        description: 'Tạo biểu mẫu, thu câu trả lời và xem biểu đồ.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'NORMAL'],
+      },
+      {
+        name: 'Group 6',
+        kind: 'NON_CODE_ROLE',
+        topic: 'Bán đồ cũ trong ký túc xá',
+        description: 'Đăng món đồ, trả giá và hẹn nơi giao.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'DOC_ROLE', 'INACTIVE'],
+      },
+      {
+        name: 'Group 7',
+        kind: 'CODE_CENTRIC',
+        topic: 'Lịch học và nhắc việc',
+        description: 'Nhập thời khoá biểu và nhắc bài tập đến hạn.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'NORMAL', 'NORMAL'],
+      },
+    ],
   },
 ];

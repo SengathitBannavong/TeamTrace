@@ -52,6 +52,13 @@ export class FakeGitSource implements IGitSource {
     return this.installed;
   }
 
+  /** `login fullName` pairs refused by canWrite. */
+  readonly readOnly = new Set<string>();
+
+  async canWrite(fullName: string, githubLogin: string): Promise<boolean> {
+    return !this.readOnly.has(`${githubLogin} ${fullName}`);
+  }
+
   async hasAccess(repo: RepoRef): Promise<boolean> {
     this.throwIfFailed(repo);
     return true;

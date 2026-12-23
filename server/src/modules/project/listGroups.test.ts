@@ -102,6 +102,18 @@ describe('GET /api/v1/projects/:projectId/groups (UC06)', () => {
     expect(res.body.groups.map((g: { name: string }) => g.name)).toEqual(['Alpha', 'Zulu']);
     // UC23: the Student who left is free to be added to a Group; Students never get this list.
     expect(res.body.ungrouped).toEqual([{ userId: left.id, name: left.id }]);
+    // The Instructor opens a Student's report with this id; the Student above gets none.
+    expect(res.body.groups[0].members[0].memberId).toBeTruthy();
+  });
+
+  it('gives a Student only their own pending join request (UC24)', async () => {
+    groups.pendingRequests.push({ id: 'r-1', groupId, userId: left.id });
+    const requestIds = async (cookie: string) =>
+      (await list(cookie)).body.groups.map((g: { myRequestId?: string }) => g.myRequestId);
+
+    expect(await requestIds(left.cookie)).toEqual(['r-1', undefined]);
+    expect(await requestIds(leader.cookie)).toEqual([undefined, undefined]);
+    expect(await requestIds(instructor.cookie)).toEqual([undefined, undefined]);
   });
 
   it('answers 404 to someone outside the Project', async () => {

@@ -18,6 +18,10 @@ export class GitHubSubsystem implements IGitSource {
     return this.controller.listInstalledRepositories();
   }
 
+  canWrite(fullName: string, githubLogin: string): Promise<boolean> {
+    return this.controller.canWrite(fullName, githubLogin);
+  }
+
   hasAccess(repo: RepoRef): Promise<boolean> {
     return this.controller.hasAccess(repo);
   }

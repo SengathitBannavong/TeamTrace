@@ -30,6 +30,7 @@ describe('parseSuggestion', () => {
   it.each([
     ['not JSON', 'hello'],
     ['points 4', JSON.stringify({ points: 4, overFive: false, reason: 'x' })],
+    ['too vague', JSON.stringify({ points: null, overFive: false, reason: 'x', splitParts: [] })],
     ['no reason', JSON.stringify({ points: 2, overFive: false })],
     ['long reason', JSON.stringify({ points: 2, overFive: false, reason: 'x'.repeat(301) })],
     ['overFive with one part', JSON.stringify({ overFive: true, reason: 'x', splitParts: ['A'] })],
@@ -80,15 +81,20 @@ describe('LLMBoundary', () => {
     });
   });
 
-  it.each([429, 500, 503])('HTTP %i is unavailable', async (status) => {
+  it.each([
+    [429, 'QUOTA'],
+    [500, 'OTHER'],
+    [503, 'OTHER'],
+  ])('HTTP %i is unavailable: %s', async (status, problem) => {
     vi.stubGlobal('fetch', async () => new Response('', { status }));
-    await expect(boundary().complete('s', 'u')).rejects.toThrow(LLMUnavailableException);
+    const failure = expect(boundary().complete('s', 'u')).rejects;
+    await failure.toMatchObject({ name: 'LLMUnavailableException', problem });
   });
 
   it('a timeout is unavailable', async () => {
     vi.stubGlobal('fetch', async () => {
       throw new DOMException('timed out', 'TimeoutError');
     });
-    await expect(boundary().complete('s', 'u')).rejects.toThrow(LLMUnavailableException);
+    await expect(boundary().complete('s', 'u')).rejects.toMatchObject({ problem: 'TIMEOUT' });
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { Lock, LockOpen, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { groupApi, type GroupMember, type ProjectGroup, type UngroupedStudent } from '@/api/groups';
@@ -28,6 +29,9 @@ type MoveTarget = { userId: string; name: string; fromGroupId: string };
 export function InstructorGroupingPage() {
   const { project, closed, updateProject } = useProject();
   const projectId = project.id;
+  const groupPath = (groupId: string) => `/instructor/projects/${projectId}/groups/${groupId}`;
+  const studentPath = (groupId: string, memberId?: string) =>
+    memberId && `${groupPath(groupId)}/members/${memberId}`;
   const [groups, setGroups] = useState<ProjectGroup[]>([]);
   const [ungrouped, setUngrouped] = useState<UngroupedStudent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -213,11 +217,24 @@ export function InstructorGroupingPage() {
                       className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm"
                     >
                       <span className="min-w-0 flex-1 basis-40 truncate">
-                        <StudentName name={student.name} code={student.studentCode} />
+                        <StudentName
+                          name={student.name}
+                          code={student.studentCode}
+                          to={
+                            student.group
+                              ? studentPath(student.group.id, student.memberId)
+                              : undefined
+                          }
+                        />
                       </span>
                       <span className="flex items-center gap-2 sm:w-56">
                         {student.group ? (
-                          <span className="truncate">{student.group.name}</span>
+                          <Link
+                            to={groupPath(student.group.id)}
+                            className="truncate hover:text-primary hover:underline"
+                          >
+                            {student.group.name}
+                          </Link>
                         ) : (
                           <Badge className="bg-warning-bg text-warning-fg">Chưa có Group</Badge>
                         )}
@@ -285,11 +302,18 @@ export function InstructorGroupingPage() {
                 }
               />
             ) : (
-              <div className="grid items-start gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
                 {groups.map((group) => (
                   <section key={group.id} className="rounded-xl border bg-card p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h2 className="font-semibold wrap-anywhere">{group.name}</h2>
+                      <h2 className="font-semibold wrap-anywhere">
+                        <Link
+                          to={groupPath(group.id)}
+                          className="hover:text-primary hover:underline"
+                        >
+                          {group.name}
+                        </Link>
+                      </h2>
                       <span className="text-sm text-muted-foreground">
                         {group.members.length}/{project.maxGroupSize} Student
                         {!closed && (
@@ -321,7 +345,11 @@ export function InstructorGroupingPage() {
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <span className="truncate">
-                                <StudentName name={student.name} code={student.studentCode} />
+                                <StudentName
+                                  name={student.name}
+                                  code={student.studentCode}
+                                  to={studentPath(group.id, student.memberId)}
+                                />
                               </span>
                               {student.isLeader && <Badge variant="secondary">Leader</Badge>}
                             </span>

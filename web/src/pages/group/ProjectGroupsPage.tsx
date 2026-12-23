@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { TriangleAlert } from 'lucide-react';
+import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import {
   groupApi,
@@ -7,15 +8,20 @@ import {
   type JoinRequestListItem,
   type ProjectGroup,
 } from '@/api/groups';
-import { projectApi, type StudentProject } from '@/api/projects';
+import { projectApi } from '@/api/projects';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { DetailHeader } from '@/components/DetailHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { GroupInfo, GroupInfoDialog } from '@/components/GroupInfo';
+import { Avatar } from '@/components/TaskCard';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Toaster } from '@/components/ui/sonner';
 import { canLeave, explainGroupError, findMyGroup, pendingRequests } from '@/lib/group';
+import { useStudentProject } from '@/pages/student/StudentProjectLayout';
+import { cn } from 'cn';
 
 type GroupsLoad =
   | { state: 'loading' }
@@ -26,14 +32,13 @@ export function ProjectGroupsPage() {
   const { projectId = '' } = useParams();
   const { user } = useAuth();
   const userId = user?.id ?? '';
-  const [project, setProject] = useState<StudentProject | null>(null);
+  const { project, reloadProject } = useStudentProject();
   const [load, setLoad] = useState<GroupsLoad>({ state: 'loading' });
   // The Group list may be unavailable, so a Group the Student just created is remembered locally.
   const [created, setCreated] = useState<ProjectGroup | null>(null);
   const [left, setLeft] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [myRequests, setMyRequests] = useState<Record<string, string>>({});
   const [requests, setRequests] = useState<JoinRequestListItem[]>([]);
   const [leaving, setLeaving] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -51,16 +56,13 @@ export function ProjectGroupsPage() {
 
   useEffect(() => {
     void refresh();
-    void projectApi
-      .listMine()
-      .then(({ projects }) => setProject(projects.find((p) => p.id === projectId) ?? null))
-      .catch(() => undefined);
-  }, [refresh, projectId]);
+  }, [refresh]);
 
   const groups = load.state === 'ready' ? load.groups : [];
   const mine = left ? undefined : (findMyGroup(groups, userId) ?? created ?? undefined);
   const isLeader = mine?.leaderId === userId;
   const mineId = mine?.id;
+  const others = groups.filter((g) => g.id !== mineId);
   const locked = project?.groupingLocked ?? false;
   const closed = project?.status === 'CLOSED';
 
@@ -105,22 +107,22 @@ export function ProjectGroupsPage() {
       setLeft(false);
       setName('');
       toast.success(`Đã tạo Group “${group.name}”. Bạn là Group Leader.`);
-      await refresh();
+      await Promise.all([refresh(), reloadProject()]);
     });
   }
 
   const requestJoin = (group: ProjectGroup) =>
     run(async () => {
-      const request = await groupApi.requestJoin(group.id);
-      setMyRequests((current) => ({ ...current, [group.id]: request.id }));
+      await groupApi.requestJoin(group.id);
       toast.success(`Đã gửi yêu cầu tham gia “${group.name}”.`);
+      await refresh();
     });
 
-  const cancelRequest = (group: ProjectGroup) =>
+  const cancelRequest = (requestId: string) =>
     run(async () => {
-      await groupApi.cancelRequest(myRequests[group.id]);
-      setMyRequests(({ [group.id]: _removed, ...rest }) => rest);
+      await groupApi.cancelRequest(requestId);
       toast.success('Đã huỷ yêu cầu tham gia.');
+      await refresh();
     });
 
   const decide = (request: JoinRequestListItem, approve: boolean) =>
@@ -138,7 +140,7 @@ export function ProjectGroupsPage() {
       setLeft(true);
       setCreated(null);
       toast.success('Bạn đã rời Group.');
-      await refresh();
+      await Promise.all([refresh(), reloadProject()]);
     });
 
   const deleteGroup = () =>
@@ -148,7 +150,7 @@ export function ProjectGroupsPage() {
       setLeft(true);
       setCreated(null);
       toast.success('Đã xoá Group.');
-      await refresh();
+      await Promise.all([refresh(), reloadProject()]);
     });
 
   const transferLeader = (member: GroupMember) =>
@@ -157,42 +159,41 @@ export function ProjectGroupsPage() {
       await groupApi.transferLeader(mine.id, member.userId);
       setCreated(null);
       toast.success(`${member.name} là Group Leader mới.`);
-      await refresh();
+      await Promise.all([refresh(), reloadProject()]);
     });
+
+  const waiting = groups.find((group) => group.myRequestId);
+
+  const canJoin = !mine && !locked && !closed;
 
   return (
     <div className="space-y-6">
-      <Toaster />
-      <header className="space-y-1">
-        <Link to="/student/groups" className="text-sm text-primary hover:underline">
-          ← Project &amp; Group
-        </Link>
-        <h1 className="text-xl font-semibold">{project?.name ?? 'Project'}</h1>
-        {locked && (
-          <p className="text-sm text-muted-foreground">
-            Giảng viên đã khoá chia Group: không thể tạo, tham gia hoặc rời Group.
-          </p>
-        )}
-        {closed && <p className="text-sm text-muted-foreground">Project đã đóng.</p>}
-      </header>
-
+      {load.state === 'ready' && project && !mine && !closed && (
+        <Alert role="status" className="border-warning-border bg-warning-bg text-warning-fg">
+          <TriangleAlert />
+          <AlertTitle>Bạn chưa có Group</AlertTitle>
+          <AlertDescription className="text-foreground">
+            {locked
+              ? 'Giảng viên đã khoá chia Group nên bạn không thể tự vào. Hãy liên hệ Giảng viên để được thêm vào một Group.'
+              : waiting
+                ? `Đã gửi yêu cầu tham gia “${waiting.name}”. Hãy chờ Group Leader chấp nhận.`
+                : others.length > 0
+                  ? 'Hãy tạo Group mới hoặc xin tham gia một Group bên dưới.'
+                  : 'Hãy tạo Group đầu tiên của Project.'}
+          </AlertDescription>
+        </Alert>
+      )}
       {mine && (
-        <section className="space-y-3 rounded-lg border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-xs text-muted-foreground">Group của tôi</div>
-              <h2 className="font-semibold">{mine.name}</h2>
-              <p className="text-xs text-muted-foreground">
-                {isLeader ? 'Bạn là Group Leader' : 'Bạn là thành viên'}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline" size="sm">
-                <Link to={`/groups/${mine.id}/tasks`}>Bảng Task</Link>
-              </Button>
-              <Button asChild variant="outline" size="sm">
-                <Link to={`/groups/${mine.id}/repository`}>Repository</Link>
-              </Button>
+        <DetailHeader
+          as="h2"
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              {mine.name}
+              <Badge className="bg-info-bg text-info-fg">Group của tôi</Badge>
+            </span>
+          }
+          actions={
+            <>
               {isLeader && !closed && (
                 <Button
                   variant="outline"
@@ -213,7 +214,7 @@ export function ProjectGroupsPage() {
                   Xoá Group
                 </Button>
               )}
-              {!isLeader && !locked && (
+              {!isLeader && !closed && !locked && (
                 <Button
                   variant="destructive"
                   size="sm"
@@ -223,21 +224,59 @@ export function ProjectGroupsPage() {
                   Rời Group
                 </Button>
               )}
-            </div>
-          </div>
+            </>
+          }
+          facts={[
+            { label: 'Vai trò của bạn', value: isLeader ? 'Group Leader' : 'Thành viên' },
+            {
+              label: 'Số thành viên',
+              value: `${mine.members.length}${project ? `/${project.maxGroupSize}` : ''} Student`,
+            },
+          ]}
+          footer={
+            mine.members.length > 0 && (
+              <ul aria-label="Thành viên" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {mine.members.map((member) => (
+                  <li
+                    key={member.userId}
+                    className="flex min-w-0 items-center gap-3 rounded-lg border p-3 text-sm"
+                  >
+                    <Avatar name={member.name} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">
+                        {member.name}
+                        {member.userId === userId && (
+                          <span className="font-normal text-muted-foreground"> (bạn)</span>
+                        )}
+                      </p>
+                      {member.isLeader ? (
+                        <p className="text-xs text-muted-foreground">Group Leader</p>
+                      ) : isLeader && !closed ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setNewLeader(member)}
+                          className="text-xs text-primary hover:underline"
+                          aria-label={`Chuyển Group Leader cho ${member.name}`}
+                        >
+                          Chuyển Leader
+                        </button>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">Thành viên</p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        >
           <GroupInfo group={mine} />
-          {mine.members.length > 0 && (
-            <MemberList
-              members={mine.members}
-              disabled={busy}
-              onMakeLeader={isLeader && !closed ? setNewLeader : undefined}
-            />
-          )}
-        </section>
+        </DetailHeader>
       )}
 
-      {isLeader && mine && (
-        <section className="space-y-3 rounded-lg border bg-card p-4">
+      {isLeader && mine && (requests.length > 0 || (!locked && !closed)) && (
+        <section className="space-y-3 rounded-xl border bg-card p-4">
           <h2 className="font-semibold">Yêu cầu tham gia Group</h2>
           {requests.length === 0 ? (
             <p className="text-sm text-muted-foreground">Chưa có yêu cầu nào đang chờ.</p>
@@ -270,7 +309,7 @@ export function ProjectGroupsPage() {
       )}
 
       {!mine && !locked && !closed && (
-        <section className="space-y-3 rounded-lg border bg-card p-4">
+        <section className="space-y-3 rounded-xl border bg-card p-4">
           <h2 className="font-semibold">Tạo Group mới</h2>
           <form className="flex flex-col gap-2 sm:flex-row" onSubmit={onCreate}>
             <Input
@@ -288,32 +327,57 @@ export function ProjectGroupsPage() {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Các Group trong Project</h2>
+        <h2 className="text-lg font-semibold">
+          {mine ? 'Các Group khác' : 'Các Group trong Project'}
+        </h2>
         {load.state === 'loading' ? (
           <p className="text-sm">Đang tải…</p>
         ) : load.state === 'error' ? (
           <p role="alert" className="text-sm text-danger-fg">
             {load.message}
           </p>
-        ) : groups.length === 0 ? (
-          <EmptyState title="Project chưa có Group nào" description="Hãy tạo Group đầu tiên." />
+        ) : others.length === 0 ? (
+          mine ? (
+            <EmptyState title="Chưa có Group nào khác" />
+          ) : (
+            <EmptyState title="Project chưa có Group nào" description="Hãy tạo Group đầu tiên." />
+          )
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {groups.map((group) => {
-              const requestId = myRequests[group.id];
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {/* Subgrid: header, members and button line up across the cards of a row. */}
+            {others.map((group) => {
+              const requestId = group.myRequestId;
               return (
-                <li key={group.id} className="space-y-2 rounded-lg border bg-card p-4">
-                  <h3 className="font-semibold">{group.name}</h3>
-                  <GroupInfo group={group} />
+                <li
+                  key={group.id}
+                  className={cn(
+                    'grid grid-rows-subgrid gap-0 rounded-xl border bg-card',
+                    canJoin ? 'row-span-3' : 'row-span-2',
+                  )}
+                >
+                  <div className="space-y-2 p-4">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="min-w-0 font-semibold wrap-anywhere">{group.name}</h3>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {group.members.length}
+                        {project && `/${project.maxGroupSize}`} Student
+                      </span>
+                    </div>
+                    {group.topic || group.description || group.documentUrl ? (
+                      <GroupInfo group={group} short />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Chưa có đề tài.</p>
+                    )}
+                  </div>
                   <MemberList members={group.members} />
-                  {!mine && !locked && !closed && (
-                    <div>
+                  {canJoin && (
+                    <div className="border-t px-4 py-3">
                       {requestId ? (
                         <Button
                           size="sm"
                           variant="outline"
                           disabled={busy}
-                          onClick={() => void cancelRequest(group)}
+                          onClick={() => void cancelRequest(requestId)}
                         >
                           Huỷ yêu cầu
                         </Button>
@@ -371,34 +435,20 @@ export function ProjectGroupsPage() {
   );
 }
 
-function MemberList({
-  members,
-  disabled,
-  onMakeLeader,
-}: {
-  members: GroupMember[];
-  disabled?: boolean;
-  onMakeLeader?: (member: GroupMember) => void;
-}) {
+function MemberList({ members }: { members: GroupMember[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    <ul className="grid grid-cols-2 content-start gap-x-3 gap-y-2 border-t px-4 py-3 text-sm">
       {members.map((member) => (
-        <li key={member.userId}>
-          {member.name}
-          {member.isLeader && (
-            <span className="ml-1 text-xs text-muted-foreground">(Group Leader)</span>
+        <li
+          key={member.userId}
+          className={cn(
+            'flex min-w-0 items-center gap-2',
+            member.isLeader && 'order-first col-span-2',
           )}
-          {onMakeLeader && !member.isLeader && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onMakeLeader(member)}
-              className="ml-1 text-xs text-primary hover:underline"
-              aria-label={`Chuyển Group Leader cho ${member.name}`}
-            >
-              Chuyển Leader
-            </button>
-          )}
+        >
+          <Avatar name={member.name} />
+          <span className="min-w-0 truncate">{member.name}</span>
+          {member.isLeader && <Badge variant="secondary">Leader</Badge>}
         </li>
       ))}
     </ul>

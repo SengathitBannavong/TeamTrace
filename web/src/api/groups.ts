@@ -5,6 +5,8 @@ export type GroupMember = {
   userId: string;
   name: string;
   isLeader: boolean;
+  // Sent to an Instructor of the Project only.
+  memberId?: string;
   studentCode?: string | null;
 };
 
@@ -20,6 +22,8 @@ export type ProjectGroup = GroupInfo & {
   name: string;
   leaderId: string;
   members: GroupMember[];
+  /** The signed-in Student's own pending join request to this Group. */
+  myRequestId?: string;
 };
 
 export type UngroupedStudent = { userId: string; name: string; studentCode?: string | null };

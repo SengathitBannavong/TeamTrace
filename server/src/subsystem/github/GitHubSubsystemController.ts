@@ -41,6 +41,8 @@ export type GitHubReview = {
 
 export interface IGitHubBoundary {
   listInstalledRepositories(): Promise<InstalledRepository[]>;
+  /** GitHub's own words: admin, write, read or none. Everyone has `read` on a public repository. */
+  getPermission(fullName: string, githubLogin: string): Promise<string>;
   getRepository(repo: RepoRef): Promise<{ defaultBranch: string }>;
   listCommits(
     repo: RepoRef,
@@ -77,6 +79,17 @@ export class GitHubSubsystemController {
 
   listInstalledRepositories(): Promise<InstalledRepository[]> {
     return this.call(() => this.boundary.listInstalledRepositories());
+  }
+
+  async canWrite(fullName: string, githubLogin: string): Promise<boolean> {
+    try {
+      const permission = await this.call(() => this.boundary.getPermission(fullName, githubLogin));
+      return permission === 'admin' || permission === 'write';
+    } catch (error) {
+      // GitHub answers 404 for an unknown user, too.
+      if (error instanceof RepoAccessLostException) return false;
+      throw error;
+    }
   }
 
   async hasAccess(repo: RepoRef): Promise<boolean> {

@@ -121,10 +121,12 @@ function TaskFormBody({
   const [errors, setErrors] = useState<TaskFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // UC28: suggestion is for reference only; 404 means the feature is off, so hide the button.
+  // UC28: suggestion is for reference only; 404 means the feature is off on this server.
   const [suggestOff, setSuggestOff] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState<SuggestResult | null>(null);
+
+  const noTitle = form.title.trim() === '';
 
   async function suggestPoints() {
     setSuggesting(true);
@@ -138,11 +140,7 @@ function TaskFormBody({
       );
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setSuggestOff(true);
-      else
-        setSuggestion({
-          suggestion: null,
-          message: 'Không thể gợi ý lúc này, vui lòng tự chọn điểm.',
-        });
+      else setSuggestion({ suggestion: null, message: explainTaskError(err) });
     } finally {
       setSuggesting(false);
     }
@@ -253,24 +251,43 @@ function TaskFormBody({
           ))}
         </div>
         <FieldError message={errors.complexityPoints} />
-        {!suggestOff && (
+        {suggestOff ? (
+          <p role="status" className="pt-1 text-sm text-muted-foreground">
+            Hệ thống này chưa bật gợi ý bằng AI. Hãy tự chọn điểm.
+          </p>
+        ) : (
           <div className="space-y-1.5 pt-1">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={suggesting || form.title.trim() === ''}
+              disabled={suggesting || noTitle}
+              aria-describedby={noTitle ? 'suggest-hint' : undefined}
               onClick={() => void suggestPoints()}
             >
               {suggesting ? 'Đang gợi ý…' : 'Gợi ý điểm'}
             </Button>
+            {noTitle && (
+              <p id="suggest-hint" className="text-xs text-muted-foreground">
+                Nhập tên Task để AI gợi ý điểm. Mô tả càng rõ, gợi ý càng sát.
+              </p>
+            )}
             {suggestion?.suggestion === null && (
-              <p className="text-sm text-muted-foreground">{suggestion.message}</p>
+              <p role="status" className="text-sm text-muted-foreground">
+                {suggestion.message}
+              </p>
             )}
             {suggestion?.suggestion && (
               <div className="space-y-1 text-sm">
                 {suggestion.suggestion.overFive ? (
-                  <p>Nên tách thành: {suggestion.suggestion.splitParts.join('; ')}</p>
+                  <>
+                    <p>Task này lớn hơn 5 điểm. Nên tách thành:</p>
+                    <ul className="list-disc space-y-0.5 pl-5">
+                      {suggestion.suggestion.splitParts.map((part) => (
+                        <li key={part}>{part}</li>
+                      ))}
+                    </ul>
+                  </>
                 ) : (
                   <div className="flex items-center gap-2">
                     <span>Gợi ý: {suggestion.suggestion.points} điểm</span>

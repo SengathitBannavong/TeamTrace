@@ -173,7 +173,7 @@ Endpoints a Group Leader can call never return another member's flag, Contributi
 Body adds `term`, `courseCode`, `classCode` to the existing fields (limits in 03-use-cases). Every Project in a response carries them with `status` (`ACTIVE` / `CLOSED`) and `closesAt` (end date + 30 days, BR-33). `GET /projects` returns `ACTIVE` first, then `CLOSED`, each by `term` descending. A closed Project rejects every write with `409 CONFLICT`, `details.reason = "PROJECT_CLOSED"`, including PATCH of the end date. `GET /projects/:projectId` adds `instructors: [{ id, name, email }]` when the caller is an Instructor of the Project.
 
 ### GET `/projects/:projectId/groups` (UC06, UC23)
-Returns `{ groups: [{ id, name, topic, description, documentUrl, leaderId, members: [{ userId, name, isLeader }] }] }`. An Instructor of the Project also receives `ungrouped: [{ userId, name }]`, the Project members in no Group, to add them with `PUT /projects/:projectId/students/:userId/group`. Assigning a Student cancels their pending join requests in the Project.
+Returns `{ groups: [{ id, name, topic, description, documentUrl, leaderId, members: [{ userId, name, isLeader }] }] }`. An Instructor of the Project also receives `memberId` and `studentCode` on each member, and `ungrouped: [{ userId, name }]`, the Project members in no Group, to add them with `PUT /projects/:projectId/students/:userId/group`. Assigning a Student cancels their pending join requests in the Project. A Student with a pending join request finds its id as `myRequestId` on that Group; nobody else sees it there.
 
 ### Changing a Group (UC06, UC23)
 - `POST /projects/:projectId/groups` → `201 { group: { id, projectId, name, leaderId } }`. A Student sends `{ name }` and becomes the Leader. An Instructor sends `{ name, leaderId }`, also after the lock; a Student who is in another Group is moved, but its Leader gets 409 `LEADER_TRANSFER_REQUIRED`. 409 `GROUP_NAME_TAKEN`.
@@ -207,11 +207,14 @@ Body `{ title, description, deadline, complexityPoints, assigneeMemberId }`. Rul
 | Errors | 403; 409 `INVALID_TRANSITION` | 403; 409 | 400; 403; 409 |
 
 ### POST `/groups/:groupId/tasks/suggest-points` (UC28)
-Body `{ title, description }` — only these go to the LLM. → `200 { suggestion: { points, overFive, reason, splitParts } }`, or `200 { suggestion: null, message }` on timeout (10 s), quota, 5xx or invalid output. 400 without title; 403 not Leader; 404 when the feature is off; 409 Project closed; 429 `RATE_LIMITED`. Nothing stored (BR-28). Rate limit 10 requests / minute / user (per server process).
+Body `{ title, description }` — only these go to the LLM. → `200 { suggestion: { points, overFive, reason, splitParts } }`, or `200 { suggestion: null, message }` on timeout (10 s), quota, 5xx, invalid output or a Task too vague to estimate; `message` names which of these it was, in Vietnamese. 400 without title; 403 not Leader; 404 when the feature is off; 409 Project closed; 429 `RATE_LIMITED`. Nothing stored (BR-28). Rate limit 10 requests / minute / user (per server process).
 
 ### GET `/tasks/:taskId/comments` · POST `/tasks/:taskId/comments` (UC11, FR14)
 
 `GET` returns `{ comments: [{ id, taskId, authorId, authorName, content, links, createdAt }] }` in chronological order; requires an active Group member or an Instructor of the Project. `POST` accepts `{ content, links? }`, where trimmed `content` is 1–2000 characters and each of the optional `links` is a valid HTTP(S) URL no longer than 2048 characters. It returns `201 { comment }`. The server verifies active membership from the Task's Group; an Instructor may read but cannot comment. Closed Projects are read-only. New comments publish a notification to the assignee and Group Leader, excluding the author and duplicate recipients, with a link to the Task. Notification failures are logged and do not roll back the saved comment.
+
+### GET `/groups/:groupId/repository/candidates` · PUT `/groups/:groupId/repository` (UC08, FR10)
+Lists only repositories that have the system's GitHub App installed **and** that the Leader's linked GitHub account may write to; `PUT` checks both again. Errors (409): `NO_GITHUB_ACCOUNT` (link it first, UC07), `APP_NOT_INSTALLED`, `NO_REPOSITORY_PERMISSION`, `REPOSITORY_ALREADY_LINKED`, `PROJECT_CLOSED`.
 
 ### POST `/groups/:groupId/repository/sync` (UC15 manual)
 → `202 { syncRunId, status: "RUNNING" }`. 404 no linked repository; 409 `ALREADY_RUNNING`. GET `/groups/:groupId/repository` → `{ fullName, linkStatus, lastSyncedAt, lastRun: { status, error }, unattributedRatio }`.
@@ -269,10 +272,10 @@ Reads the latest SUCCEEDED run only; never calls GitHub or the model (NFR-01). E
   }
 }
 ```
-`joinedAt` is the join date of this Group (BR-06). `sources` are the records behind I1–I2 (Tasks assigned to the member), I3–I4 (attributed, non-merge commits in the Project period) and I5 (reviews of others' PRs); Git items carry a day only (NFR-13). Peer Reviews come from closed rounds, with reviewer names. Before the first SUCCEEDED run `analysisRun` is `null`, the Indicators are empty and `sources` are still returned. Access: an Instructor of the Project sees everything; the Student sees their own report with `peerReviews: null` (NFR-11); another member, the Group Leader included, gets 403 (BR-29); anyone else 404.
+`joinedAt` is the join date of this Group (BR-06). `sources` are the records behind I1–I2 (Tasks assigned to the member), I3–I4 (attributed, non-merge commits in the Project period) and I5 (reviews of others' PRs); Git items carry a day only (NFR-13). Peer Reviews come from closed rounds, with reviewer names. Before the first SUCCEEDED run `analysisRun` is `null`, the Indicators are empty and `sources` are still returned. Access: an Instructor of the Project sees everything; the Student sees their own report with `peerReviews: null` (NFR-11) and `decision.reason: null`; another member, the Group Leader included, gets 403 (BR-29); anyone else 404.
 
 ### POST `/flags/:flagId/confirm` · `/reject` · `/reopen` (UC18) · `/request-explanation` (UC32)
-Body `{ reason, version }` (`request-explanation` uses `content`); reason 10–2000. Executes `UPDATE … WHERE id = ? AND version = ?`, writes `flag_event` + `flag_event_indicator` snapshot (+ score), `confirm` calls `IProjectTeamService.markFreeRider`, publishes `FlagDecidedEvent`. → `200` flag with new `version`. Errors: 400; 403; 404; 409 `INVALID_TRANSITION`; 409 `VERSION_CONFLICT` (reload).
+Body `{ reason, version }` (`request-explanation` uses `content`); reason 10–2000. Executes `UPDATE … WHERE id = ? AND version = ?`, writes `flag_event` + `flag_event_indicator` snapshot (+ score), `confirm` calls `IProjectTeamService.markFreeRider`, publishes `FlagDecidedEvent`. → `200` flag with new `version`. Errors: 400; 403; 404; 409 `INVALID_TRANSITION`; 409 `VERSION_CONFLICT` (reload). The reason of a decision is for Instructors: `GET /flags/:flagId` sends the Student `reason: null` for every event except the request for an explanation.
 
 ### POST `/flags/:flagId/explanations` (UC19)
 Body `{ content, evidenceLink }` (content 1–2000, `https` URL) → `201`, Instructors notified. 403 not the flagged Student; 409 flag not `AWAITING_EXPLANATION`.

@@ -1,6 +1,7 @@
 import { useAuth } from '@/auth/AuthContext';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { projectApi, type StudentProject } from '@/api/projects';
 import { getProjectReport, type ProjectReport } from '@/api/report';
 import { ActionMenu } from '@/components/ActionMenu';
@@ -36,6 +37,7 @@ export function InstructorHomePage({ archive = false }: { archive?: boolean }) {
   const [closeTarget, setCloseTarget] = useState<StudentProject | null>(null);
   const [newCodeFor, setNewCodeFor] = useState<StudentProject | null>(null);
   const [confirmationName, setConfirmationName] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   // null: closed; 'new': create; a Project: edit it.
   const [formFor, setFormFor] = useState<StudentProject | 'new' | null>(null);
 
@@ -48,13 +50,16 @@ export function InstructorHomePage({ archive = false }: { archive?: boolean }) {
       await navigator.clipboard.writeText(code);
       setCopiedId(projectId);
     } catch {
-      setError('Không thể sao chép. Hãy chọn và sao chép Join Code bằng tay.');
+      toast.error('Không thể sao chép. Hãy chọn và sao chép Join Code bằng tay.');
     }
   }
 
   function saved(project: StudentProject) {
     setProjects((current) => [project, ...current.filter((item) => item.id !== project.id)]);
     setFormFor(null);
+    toast.success(
+      formFor === 'new' ? `Đã tạo Project “${project.name}”.` : `Đã lưu Project “${project.name}”.`,
+    );
     refreshMenu();
   }
 
@@ -77,39 +82,39 @@ export function InstructorHomePage({ archive = false }: { archive?: boolean }) {
   }, []);
 
   async function regenerateJoinCode(project: StudentProject) {
-    setError(null);
     try {
       const { project: updated } = await projectApi.regenerateJoinCode(project.id);
       setProjects((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setCopiedId(null);
+      toast.success(`Đã tạo Join Code mới: ${updated.joinCode}. Mã cũ không còn dùng được.`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không thể tạo Join Code mới.');
+      toast.error(err instanceof ApiError ? err.message : 'Không thể tạo Join Code mới.');
     }
   }
 
   async function closeProject(project: StudentProject) {
-    setError(null);
     try {
       const { project: closed } = await projectApi.close(project.id);
       setProjects((current) => current.map((item) => (item.id === closed.id ? closed : item)));
+      toast.success(`Đã đóng Project “${closed.name}”. Xem lại trong mục Lưu trữ.`);
       refreshMenu();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không thể đóng Project.');
+      toast.error(err instanceof ApiError ? err.message : 'Không thể đóng Project.');
     }
   }
 
   async function confirmDelete(event: FormEvent) {
     event.preventDefault();
     if (!deleteProject) return;
-    setError(null);
     try {
       await projectApi.delete(deleteProject.id, confirmationName);
       setProjects((current) => current.filter((item) => item.id !== deleteProject.id));
+      toast.success(`Đã xoá Project “${deleteProject.name}”.`);
       setDeleteProject(null);
       setConfirmationName('');
       refreshMenu();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không thể xoá Project.');
+      setDeleteError(err instanceof ApiError ? err.message : 'Không thể xoá Project.');
     }
   }
 
@@ -143,7 +148,7 @@ export function InstructorHomePage({ archive = false }: { archive?: boolean }) {
             <li key={project.id} className="space-y-3 rounded-xl border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="font-semibold">
+                  <h2 className="font-semibold wrap-anywhere">
                     <Link to={`/instructor/projects/${project.id}`} className="hover:underline">
                       {project.name}
                     </Link>
@@ -179,6 +184,7 @@ export function InstructorHomePage({ archive = false }: { archive?: boolean }) {
                         onSelect: () => {
                           setConfirmationName('');
                           setDeleteProject(project);
+                          setDeleteError(null);
                         },
                       },
                     ]}
@@ -264,9 +270,18 @@ export function InstructorHomePage({ archive = false }: { archive?: boolean }) {
             </DialogHeader>
             <Input
               value={confirmationName}
-              onChange={(event) => setConfirmationName(event.target.value)}
+              onChange={(event) => {
+                setConfirmationName(event.target.value);
+                setDeleteError(null);
+              }}
               placeholder={deleteProject?.name}
+              aria-label="Tên Project để xác nhận"
             />
+            {deleteError && (
+              <p role="alert" className="text-sm text-danger-fg">
+                {deleteError}
+              </p>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDeleteProject(null)}>
                 Huỷ

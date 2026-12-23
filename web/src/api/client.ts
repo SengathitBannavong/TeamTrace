@@ -14,6 +14,13 @@ export class ApiError extends Error {
   }
 }
 
+let sessionEnded: (message: string) => void = () => {};
+
+/** Called when the API refuses a signed-in page: the session expired or the account was locked. */
+export function onSessionEnded(listener: (message: string) => void) {
+  sessionEnded = listener;
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(BASE + path, {
     ...init,
@@ -24,7 +31,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const e = body?.error ?? {};
     const code = e.code ?? 'INTERNAL';
-    throw new ApiError(res.status, code, errorMessage(code, e.details), e.details);
+    const message = errorMessage(code, e.details);
+    // The /auth endpoints answer the same codes to someone who is not signed in yet.
+    if (!path.startsWith('/auth/') && (code === 'UNAUTHENTICATED' || code === 'ACCOUNT_LOCKED')) {
+      sessionEnded(message);
+    }
+    throw new ApiError(res.status, code, message, e.details);
   }
   return body as T;
 }

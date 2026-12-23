@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { feedbackApi, type InstructorFeedback } from '@/api/feedback';
+import { getMyReports } from '@/api/report';
+import { EmptyState } from '@/components/EmptyState';
+import { FeedbackList } from '@/components/FeedbackList';
 
 export function StudentFeedbackPage() {
   const [feedback, setFeedback] = useState<InstructorFeedback[]>([]);
+  const [projectOf, setProjectOf] = useState(new Map<string, string>());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +26,12 @@ export function StudentFeedbackPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    // Only names the rows; without it they still show the Group.
+    getMyReports()
+      .then(
+        (r) => active && setProjectOf(new Map(r.reports.map((g) => [g.groupId, g.projectName]))),
+      )
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -42,24 +52,17 @@ export function StudentFeedbackPage() {
           {error}
         </p>
       ) : feedback.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-          Chưa có nhận xét nào.
-        </p>
+        <EmptyState
+          title="Chưa có nhận xét nào"
+          description="Bạn sẽ nhận thông báo khi giảng viên gửi nhận xét."
+        />
       ) : (
-        <ul className="space-y-3">
-          {feedback.map((item) => (
-            <li key={item.id} className="space-y-2 rounded-lg border bg-card p-4">
-              <div className="flex flex-wrap justify-between gap-2">
-                <h2 className="font-semibold">{item.groupName}</h2>
-                <time className="text-xs text-muted-foreground">
-                  {new Date(item.createdAt).toLocaleDateString('vi-VN')}
-                </time>
-              </div>
-              <p className="text-sm">{item.content}</p>
-              <p className="text-xs text-muted-foreground">Từ {item.instructorName}</p>
-            </li>
-          ))}
-        </ul>
+        <FeedbackList
+          items={feedback}
+          reading
+          subheading={(item) => projectOf.get(item.groupId)}
+          heading={(item) => `${item.groupName} · ${item.studentId ? 'riêng bạn' : 'cả Group'}`}
+        />
       )}
     </div>
   );
