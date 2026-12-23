@@ -12,12 +12,14 @@
   "scripts": {
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
-    "lint": "eslint . && prettier --check server web *.js *.json",
-    "format": "prettier --write server web *.js *.json",
+    "lint": "eslint . && prettier --check server web scripts *.js *.json",
+    "format": "prettier --write server web scripts *.js *.json",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces",
     "build": "npm run build --workspaces",
     "seed": "npm run seed -w server --",
+    "real": "node --env-file-if-exists=.env scripts/data.mjs real",
+    "backup": "node --env-file-if-exists=.env scripts/data.mjs backup",
     "demo:up": "docker compose --profile demo up -d --build --wait",
     "demo:seed": "docker compose run --rm seed",
     "demo:down": "docker compose --profile demo down"

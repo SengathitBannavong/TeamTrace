@@ -7,6 +7,7 @@ secrets/
 **/dist
 server/src/generated/
 server/seed-labels.json
+backups/
 .git
 .github
 .vscode

@@ -59,7 +59,7 @@ export default tseslint.config(
     },
   },
 
-  { files: ['*.js', '.github/scripts/*.mjs'], languageOptions: { globals: globals.node } },
+  { files: ['*.js', '{.github/,}scripts/*.mjs'], languageOptions: { globals: globals.node } },
 
   // ---------- server ----------
   {

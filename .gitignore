@@ -12,4 +12,5 @@ coverage/
 secrets/
 *.pem
 server/seed-labels.json
+backups/
 docs/.vitepress/cache/
