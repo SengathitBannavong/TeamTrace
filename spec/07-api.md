@@ -213,6 +213,9 @@ Body `{ title, description }` — only these go to the LLM. → `200 { suggestio
 
 `GET` returns `{ comments: [{ id, taskId, authorId, authorName, content, links, createdAt }] }` in chronological order; requires an active Group member or an Instructor of the Project. `POST` accepts `{ content, links? }`, where trimmed `content` is 1–2000 characters and each of the optional `links` is a valid HTTP(S) URL no longer than 2048 characters. It returns `201 { comment }`. The server verifies active membership from the Task's Group; an Instructor may read but cannot comment. Closed Projects are read-only. New comments publish a notification to the assignee and Group Leader, excluding the author and duplicate recipients, with a link to the Task. Notification failures are logged and do not roll back the saved comment.
 
+### GET `/groups/:groupId/repository/candidates` · PUT `/groups/:groupId/repository` (UC08, FR10)
+Lists only repositories that have the system's GitHub App installed **and** that the Leader's linked GitHub account may write to; `PUT` checks both again. Errors (409): `NO_GITHUB_ACCOUNT` (link it first, UC07), `APP_NOT_INSTALLED`, `NO_REPOSITORY_PERMISSION`, `REPOSITORY_ALREADY_LINKED`, `PROJECT_CLOSED`.
+
 ### POST `/groups/:groupId/repository/sync` (UC15 manual)
 → `202 { syncRunId, status: "RUNNING" }`. 404 no linked repository; 409 `ALREADY_RUNNING`. GET `/groups/:groupId/repository` → `{ fullName, linkStatus, lastSyncedAt, lastRun: { status, error }, unattributedRatio }`.
 

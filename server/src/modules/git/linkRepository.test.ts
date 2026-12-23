@@ -17,7 +17,7 @@ import { InMemoryGroupRepository } from '../project/testing/groupFakes.js';
 import type { SyncRun } from './domain/SyncRun.js';
 import { GitRepositoryService } from './service/GitRepositoryService.js';
 import type { IGitSyncService } from './service/GitSyncService.js';
-import { InMemoryRepositoryLinkRepository } from './testing/fakes.js';
+import { InMemoryGitAccountRepository, InMemoryRepositoryLinkRepository } from './testing/fakes.js';
 
 class StubSync implements Pick<IGitSyncService, 'startSync'> {
   readonly started: string[] = [];
@@ -41,6 +41,7 @@ let users: InMemoryUserRepository;
 let tokens: JwtTokenService;
 let groups: InMemoryGroupRepository;
 let links: InMemoryRepositoryLinkRepository;
+let accounts: InMemoryGitAccountRepository;
 let source: FakeGitSource;
 let sync: StubSync;
 let app: express.Express;
@@ -64,9 +65,14 @@ function build(gitSource: FakeGitSource | UnconfiguredGitSource) {
     health: new HealthService({ databaseUp: async () => true }),
     auth: new AuthService(users, hasher, tokens),
     users: new UserService(users, hasher),
-    git: new GitRepositoryService(links, groupService, gitSource, sync, {
-      getUnattributedRatio: async () => 0.25,
-    }),
+    git: new GitRepositoryService(
+      links,
+      groupService,
+      gitSource,
+      sync,
+      { getUnattributedRatio: async () => 0.25 },
+      accounts,
+    ),
   });
 }
 
@@ -79,7 +85,7 @@ function addGroup(id: string, project: string, leaderId: string, members: string
   links.groupProject.set(id, project);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   users = new InMemoryUserRepository();
   tokens = new JwtTokenService('test-secret-that-is-at-least-32-characters', 8);
   groups = new InMemoryGroupRepository();
@@ -98,6 +104,8 @@ beforeEach(() => {
   groupId = randomUUID();
   groups.addProject(projectId, [leader.id, member.id], { instructorIds: [instructor.id] });
   addGroup(groupId, projectId, leader.id, [member.id]);
+  accounts = new InMemoryGitAccountRepository();
+  await accounts.save(leader.id, 1, 'lan');
   app = build(source);
 });
 
@@ -120,6 +128,28 @@ describe('GET candidates', () => {
     expect((await request(app).get(url('/candidates')).set('Cookie', outsider.cookie)).status).toBe(
       404,
     );
+  });
+
+  it('leaves out repositories the Leader cannot write to, and refuses to link them', async () => {
+    source.readOnly.add('lan org/beta');
+    const res = await request(app).get(url('/candidates')).set('Cookie', leader.cookie);
+    expect(res.body.repositories).toEqual([{ githubRepoId: 1, fullName: 'org/alpha' }]);
+
+    const refused = await link(leader.cookie, 2);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.details.reason).toBe('NO_REPOSITORY_PERMISSION');
+    expect(links.rows).toHaveLength(0);
+  });
+
+  it('asks a Leader without a GitHub account to link one first (UC07)', async () => {
+    await accounts.remove(leader.id);
+    for (const res of [
+      await request(app).get(url('/candidates')).set('Cookie', leader.cookie),
+      await link(leader.cookie, 1),
+    ]) {
+      expect(res.status).toBe(409);
+      expect(res.body.error.details.reason).toBe('NO_GITHUB_ACCOUNT');
+    }
   });
 
   it('answers 503 when GitHub is not configured', async () => {
@@ -151,6 +181,7 @@ describe('PUT /groups/:groupId/repository (US-23)', () => {
 
   it('refuses a repository linked to another Group of the same Project (AC3)', async () => {
     const otherLeader = signedIn('STUDENT');
+    await accounts.save(otherLeader.id, 2, 'other');
     const other = randomUUID();
     groups.projects[0].memberIds.push(otherLeader.id);
     addGroup(other, projectId, otherLeader.id);
@@ -167,6 +198,7 @@ describe('PUT /groups/:groupId/repository (US-23)', () => {
     const otherProject = randomUUID();
     const other = randomUUID();
     const otherLeader = signedIn('STUDENT');
+    await accounts.save(otherLeader.id, 2, 'other');
     groups.addProject(otherProject, [otherLeader.id]);
     addGroup(other, otherProject, otherLeader.id);
     await link(otherLeader.cookie, 1, other);
@@ -204,6 +236,7 @@ describe('PUT /groups/:groupId/repository (US-23)', () => {
     await request(app).delete(url()).set('Cookie', leader.cookie);
     const other = randomUUID();
     const otherLeader = signedIn('STUDENT');
+    await accounts.save(otherLeader.id, 2, 'other');
     groups.projects[0].memberIds.push(otherLeader.id);
     addGroup(other, groups.projects[0].id, otherLeader.id);
 

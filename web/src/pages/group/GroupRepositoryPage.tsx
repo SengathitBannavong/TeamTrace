@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { useLocation, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { cn } from 'cn';
 import { ApiError } from '@/api/client';
-import { gitApi, type CandidateRepository, type RepositoryStatus } from '@/api/git';
+import {
+  githubAccountApi,
+  gitApi,
+  type CandidateRepository,
+  type RepositoryStatus,
+} from '@/api/git';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { SyncStatus } from '@/components/SyncStatus';
@@ -18,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { GITHUB_MESSAGE } from '@/lib/githubLink';
 
 const POLL_MS = 3000;
 
@@ -29,6 +35,7 @@ function explain(err: unknown): string {
   if (reason === 'APP_NOT_INSTALLED') {
     return 'GitHub App của hệ thống chưa được cài trên repository này. Hãy cài App rồi tải lại trang.';
   }
+  if (reason === 'NO_REPOSITORY_PERMISSION') return err.message;
   if (reason === 'REPOSITORY_ALREADY_LINKED') {
     return 'Repository này đã được gắn với một nhóm khác trong cùng Project. Hãy chọn repository khác.';
   }
@@ -55,14 +62,28 @@ type Load =
 
 export function GroupRepositoryPage() {
   const { groupId = '' } = useParams();
+  const { pathname } = useLocation();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   // The API decides who is Leader: the candidates call only succeeds for the Leader.
   const [candidates, setCandidates] = useState<CandidateRepository[] | null>(null);
   // GitHub takes about a second to answer; until then we do not know whether this is the Leader.
+  const [needsGithub, setNeedsGithub] = useState(false);
   const [checking, setChecking] = useState(true);
   const [selected, setSelected] = useState('');
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  // Set when GitHub sends the Leader back here after linking their account.
+  const [params, setParams] = useSearchParams();
+  const flag = params.get('github');
+  const [actionError, setActionError] = useState(() => {
+    const message = flag ? GITHUB_MESSAGE[flag] : undefined;
+    return message?.error ? `${message.title}. ${message.text}` : null;
+  });
+
+  useEffect(() => {
+    if (!flag) return;
+    if (flag === 'linked') toast.success(GITHUB_MESSAGE.linked!.title, { id: 'github-linked' });
+    setParams({}, { replace: true });
+  }, [flag, setParams]);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
 
   const refresh = useCallback(
@@ -90,6 +111,11 @@ export function GroupRepositoryPage() {
       .listCandidates(groupId)
       .then((r) => setCandidates(r.repositories))
       .catch((err: unknown) => {
+        if (err instanceof ApiError && err.details.reason === 'NO_GITHUB_ACCOUNT') {
+          setCandidates([]);
+          setNeedsGithub(true);
+          return;
+        }
         // 503 reaches only the Leader: GitHub is not configured on the server.
         if (err instanceof ApiError && err.status === 503) {
           setCandidates([]);
@@ -133,38 +159,49 @@ export function GroupRepositoryPage() {
   }
 
   const status = load.status;
-  const picker = candidates && (
-    <div className="space-y-2">
-      <div className={cn('flex flex-wrap items-center gap-2', !status && 'justify-center')}>
-        <Select value={selected} onValueChange={setSelected}>
-          <SelectTrigger className="w-72" aria-label="Chọn repository">
-            <SelectValue placeholder="Chọn repository đã cài GitHub App" />
-          </SelectTrigger>
-          <SelectContent>
-            {candidates.map((c) => (
-              <SelectItem key={c.githubRepoId} value={String(c.githubRepoId)}>
-                {c.fullName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          disabled={busy || !selected}
-          onClick={() =>
-            void act(
-              () => gitApi.link(groupId, Number(selected)),
-              'Đã liên kết repository. Đang đồng bộ…',
-            )
-          }
-        >
-          Liên kết
-        </Button>
+  const picker = needsGithub ? (
+    <Button onClick={() => window.location.assign(githubAccountApi.startUrl(pathname))}>
+      Liên kết GitHub
+    </Button>
+  ) : (
+    candidates && (
+      <div className="space-y-2">
+        <div className={cn('flex flex-wrap items-center gap-2', !status && 'justify-center')}>
+          <Select value={selected} onValueChange={setSelected} disabled={candidates.length === 0}>
+            <SelectTrigger className="w-72" aria-label="Chọn repository">
+              <SelectValue
+                placeholder={
+                  candidates.length === 0 ? 'Không có repository phù hợp' : 'Chọn repository'
+                }
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {candidates.map((c) => (
+                <SelectItem key={c.githubRepoId} value={String(c.githubRepoId)}>
+                  {c.fullName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            disabled={busy || !selected}
+            onClick={() =>
+              void act(
+                () => gitApi.link(groupId, Number(selected)),
+                'Đã liên kết repository. Đang đồng bộ…',
+              )
+            }
+          >
+            Liên kết
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Chỉ hiện repository đã cài GitHub App của hệ thống và tài khoản GitHub của bạn có quyền
+          ghi. Không thấy repository? Nhờ chủ repository cài App hoặc thêm bạn vào, rồi tải lại
+          trang.
+        </p>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Không thấy repository? Chủ repository cần cài GitHub App của hệ thống trên repository đó,
-        rồi bạn tải lại trang.
-      </p>
-    </div>
+    )
   );
 
   return (
@@ -228,7 +265,11 @@ export function GroupRepositoryPage() {
                   </Button>
                 </div>
                 <div className="space-y-2 border-t pt-4">
-                  <p className="text-sm">Đổi sang repository khác</p>
+                  <p className="text-sm">
+                    {needsGithub
+                      ? 'Muốn đổi sang repository khác? Hãy liên kết tài khoản GitHub của bạn trước.'
+                      : 'Đổi sang repository khác'}
+                  </p>
                   {picker}
                 </div>
               </>
@@ -241,9 +282,11 @@ export function GroupRepositoryPage() {
           description={
             checking
               ? 'Đang tải danh sách repository từ GitHub…'
-              : candidates
-                ? 'Chọn một repository đã cài GitHub App của hệ thống. Hệ thống sẽ đồng bộ ngay sau khi liên kết.'
-                : 'Group Leader cần liên kết repository để hệ thống lấy dữ liệu làm việc của nhóm.'
+              : needsGithub
+                ? 'Hãy liên kết tài khoản GitHub của bạn trước. Hệ thống chỉ hiện những repository mà bạn có quyền ghi.'
+                : candidates
+                  ? 'Chọn một repository đã cài GitHub App của hệ thống. Hệ thống sẽ đồng bộ ngay sau khi liên kết.'
+                  : 'Group Leader cần liên kết repository để hệ thống lấy dữ liệu làm việc của nhóm.'
           }
           action={picker || undefined}
         />

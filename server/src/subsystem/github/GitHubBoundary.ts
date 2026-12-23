@@ -35,6 +35,17 @@ export class GitHubBoundary implements IGitHubBoundary {
     return repositories;
   }
 
+  async getPermission(fullName: string, githubLogin: string): Promise<string> {
+    const { owner, name } = splitFullName(fullName);
+    const client = await this.getClient({ fullName });
+    const { data } = await client.rest.repos.getCollaboratorPermissionLevel({
+      owner,
+      repo: name,
+      username: githubLogin,
+    });
+    return data.permission;
+  }
+
   async getRepository(repo: RepoRef): Promise<{ defaultBranch: string }> {
     const { owner, name } = splitFullName(repo.fullName);
     const { data } = await (await this.getClient(repo)).rest.repos.get({ owner, repo: name });
@@ -120,7 +131,7 @@ export class GitHubBoundary implements IGitHubBoundary {
     return data;
   }
 
-  private getClient(repo: RepoRef): Promise<InstallationOctokit> {
+  private getClient(repo: Pick<RepoRef, 'fullName'>): Promise<InstallationOctokit> {
     const existing = this.clients.get(repo.fullName);
     if (existing) return existing;
 
@@ -130,7 +141,7 @@ export class GitHubBoundary implements IGitHubBoundary {
     return clientPromise;
   }
 
-  private async createClient(repo: RepoRef): Promise<InstallationOctokit> {
+  private async createClient(repo: Pick<RepoRef, 'fullName'>): Promise<InstallationOctokit> {
     const { owner, name } = splitFullName(repo.fullName);
     const { data } = await this.app.octokit.request('GET /repos/{owner}/{repo}/installation', {
       owner,

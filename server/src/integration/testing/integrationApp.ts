@@ -249,7 +249,9 @@ export async function buildIntegrationApp(gitChanges?: GitChanges) {
     users: userService,
     groupManagement: groups,
     projects: projectService,
-    git: new GitRepositoryService(git.links, groups, github, gitSync, gitData),
+    git: new GitRepositoryService(git.links, groups, github, gitSync, gitData, {
+      findByUser: async () => null,
+    }),
     tasks: new TaskService(tasks, groups, events, () => NOW),
     notifications: new NotificationService(notifications),
     analysis,

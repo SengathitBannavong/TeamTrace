@@ -31,6 +31,13 @@ class FakeGitHubBoundary implements IGitHubBoundary {
     return this.installed;
   }
 
+  permission: string | Error = 'write';
+
+  async getPermission() {
+    if (this.permission instanceof Error) throw this.permission;
+    return this.permission;
+  }
+
   async getRepository() {
     if (this.repositoryFailure) throw this.repositoryFailure;
     return { defaultBranch: 'trunk' };
@@ -82,6 +89,21 @@ describe('GitHubSubsystemController', () => {
     expect(await controller.listInstalledRepositories()).toEqual([
       { githubRepoId: 7, fullName: 'owner/repo' },
     ]);
+  });
+
+  it.each([
+    ['admin', true],
+    ['write', true],
+    ['read', false],
+    ['none', false],
+    [Object.assign(new Error('Not Found'), { status: 404 }), false],
+  ])('answers whether a user may write: %s → %s', async (permission, expected) => {
+    const boundary = new FakeGitHubBoundary();
+    boundary.permission = permission;
+
+    expect(await new GitHubSubsystemController(boundary).canWrite('owner/repo', 'lan')).toBe(
+      expected,
+    );
   });
 
   it('uses the default branch, pages commits, and skips known SHAs', async () => {
