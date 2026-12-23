@@ -24,10 +24,10 @@ Open **`http://localhost:8080`** (`DEMO_PORT` in `.env` changes the port) and si
 | Role | Account | Show |
 |---|---|---|
 | Instructor | `instructor@seed.teamtrace.test` | Open *IT4490 Demo — Software Design (hybrid)*, run the analysis, read the report, review and confirm or reject a Contribution Flag |
-| Student | `student01@seed.teamtrace.test` … `student38@seed.teamtrace.test` | Task board, own contribution report, Peer Review |
+| Student | `student01@seed.teamtrace.test` … `student62@seed.teamtrace.test` | Task board, own contribution report, Peer Review |
 | Admin | `admin@seed.teamtrace.test` | Accounts and roles |
 
-The seed stores no analysis results: flags appear after the Instructor runs the analysis (mode `HYBRID` for the 30-Student Project, `RULES_ONLY_FEW_STUDENTS` for the 8-Student one).
+The two running Projects with Groups start without analysis results: flags appear after the Instructor runs the analysis (mode `HYBRID` for the 30-Student Project, `RULES_ONLY_FEW_STUDENTS` for the 8-Student one).
 
 | Command | Does |
 |---|---|
@@ -55,7 +55,7 @@ Plain `docker compose up -d` still starts only the database. The demo shares the
 
 ## Sample data
 
-Two demo Projects whose Students follow the behaviour types of [ADR 0002](../adr/0002-synthetic-evaluation-dataset.md), including Free-riders. For development, load them without the Docker demo:
+Two running demo Projects with Groups, a new one without Groups to try grouping on, and an archived one. The Students follow the behaviour types of [ADR 0002](../adr/0002-synthetic-evaluation-dataset.md), including Free-riders. For development, load them without the Docker demo:
 
 ```bash
 docker compose up -d     # or any PostgreSQL with db/ddl.sql applied; DATABASE_URL in .env
@@ -66,17 +66,20 @@ npm run seed             # same data every time; another dataset: npm run seed -
 |---|---|---|---|
 | IT4490 Demo — Software Design (hybrid) | 30 | 7: code-centric ×2, with a non-code role ×2, frontend/backend split, small topic, large topic | `HYBRID` (≥ 20 Students, BR-18) |
 | IT4490 Demo — Small class (rules only) | 8 | 2: code-centric, with a non-code role | `RULES_ONLY_FEW_STUDENTS` |
+| IT4490 Demo — Web Project (archived) | 12 | 3: with a non-code role, code-centric, frontend/backend split | already analysed (`RULES_ONLY_FEW_STUDENTS`), flags decided, closed; Term 20252 |
+| IT4490 Demo — New class (no Groups yet) | 12 (`student51`–`student62`) | none; grouping is open | nothing to analyse yet |
 
 What the seed does:
 
 - **Writes** accounts, Projects (10 and 8 weeks in, so past warm-up), Groups, Tasks with their history, linked GitHub accounts, commits, pull requests, reviews and two closed Peer Review rounds.
-- **Does not write** Indicators, Contribution Scores, analysis runs or flags. Those come only from the analysis (UC16).
+- **Does not write** Indicators, Contribution Scores, analysis runs or flags of the running Projects. Those come only from the analysis (UC16).
+- **Finishes the archived Project**: a closed Project accepts no analysis (BR-27), so the seed runs the same engine on it, confirms the flags of its Free-riders, rejects the others and closes it.
 - **Running it again** replaces the earlier seed data and touches nothing else.
 - **Refuses to run** with `NODE_ENV=production`.
 
 ## Behaviours
 
-Each Student's behaviour goes to `server/seed-labels.json` (git-ignored), never to the database, so an Instructor reviewing flags is not biased by it. The command also prints each Student's Indicators and Contribution Score as a preview; nothing of it is stored.
+Each Student's behaviour goes to `server/seed-labels.json` (git-ignored), never to the database (except as the decided flags of the archived Project), so an Instructor reviewing flags is not biased by it. The command also prints each Student's Indicators and Contribution Score as a preview; nothing of it is stored.
 
 | Behaviour | Free-rider | Signal it should give |
 |---|---|---|

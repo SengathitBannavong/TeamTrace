@@ -25,7 +25,7 @@ Names: snake_case English. `user` → `app_user`, `group` → `student_group` (S
 
 | Area | Tables |
 |---|---|
-| Users, Projects, Groups | `app_user`, `project` (term, course code, class code; config merged in: k, warm-up, min Done Tasks, unattributed ratio), `project_instructor`, `project_member` (data notice accepted at), `indicator` (I1–I6 reference rows), `project_indicator_weight`, `student_group`, `group_member` (leader, ACTIVE / LEFT, free-rider), `join_request` |
+| Users, Projects, Groups | `app_user` (Student Code, optional and unique), `project` (term, course code, class code; config merged in: k, warm-up, min Done Tasks, unattributed ratio), `project_instructor`, `project_member` (data notice accepted at), `indicator` (I1–I6 reference rows), `project_indicator_weight`, `student_group` (topic, description, document link), `group_member` (leader, ACTIVE / LEFT, free-rider), `join_request` |
 | Tasks | `task`, `task_status_log`, `task_comment`, `task_comment_link` |
 | Git | `linked_github_account`, `git_repository`, `sync_run`, `git_commit`, `pull_request`, `pr_review`, `commit_email_claim` |
 | Peer Review | `peer_review_round`, `peer_review_submission`, `peer_rating` |

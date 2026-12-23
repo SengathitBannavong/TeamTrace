@@ -19,7 +19,7 @@ The suggestion in the Task form (UC28) is off unless `LLM_API_KEY`, `LLM_BASE_UR
 Pull a change that touches `db/ddl.sql` and the simplest way is `docker compose down -v`, which deletes the data. To keep it, run the scripts in `db/migrations/` that you have not applied yet, in file name order. Each can be run again safely.
 
 ```bash
-docker compose exec -T db psql -U postgres -d teamtrace < db/migrations/20261218_project_term.sql
+docker compose exec -T db psql -U postgres -d teamtrace < db/migrations/20261223_student_code.sql
 ```
 
 Use the `POSTGRES_USER` and `POSTGRES_DB` from your `.env` if they differ.

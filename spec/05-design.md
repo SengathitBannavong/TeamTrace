@@ -165,6 +165,7 @@ Every change writes a `FlagEvent` (actor or system, from, to, reason, time) and,
 | `JoinRequestCreatedEvent` | GroupJoinService | NotificationListener → Group Leader |
 | `JoinRequestDecidedEvent` | GroupJoinService | NotificationListener → requesting Student |
 | `GitSyncCompletedEvent` | GitSyncService | AnalysisTriggerListener → `runAnalysis(SCHEDULED)` |
+| `PeerReviewDeadlineEvent` | PeerReviewService | NotificationListener → Group members who have not submitted (round opened or deadline moved) |
 | `RepoAccessLostEvent` | GitSyncService | NotificationListener → Group Leader |
 | `FlagRaisedEvent` | ContributionAnalysisService | NotificationListener → Instructors |
 | `FlagDecidedEvent` | FlagReviewService | NotificationListener → flagged Student |
