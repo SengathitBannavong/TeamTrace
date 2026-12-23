@@ -1,3 +1,5 @@
+import type { EventBus } from '../../../common/event/EventBus.js';
+import { PeerReviewDeadlineEvent } from '../../../common/event/PeerReviewDeadlineEvent.js';
 import { AppError } from '../../../common/http/errors.js';
 import type {
   MyPeerReviewResult,
@@ -38,6 +40,7 @@ const roundClosed = () =>
 export class PeerReviewService implements IPeerReviewService {
   constructor(
     private readonly peerReviews: IPeerReviewRepository,
+    private readonly events: Pick<EventBus, 'publishAsync'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -55,8 +58,9 @@ export class PeerReviewService implements IPeerReviewService {
         fields: [{ path: ['closesAt'], message: 'Closing deadline must be in the future' }],
       });
     }
+    let round: PeerReviewRound;
     try {
-      return await this.peerReviews.openRound(projectId, input.closesAt);
+      round = await this.peerReviews.openRound(projectId, input.closesAt);
     } catch (err) {
       if (isUniqueConstraintError(err)) {
         throw new AppError('CONFLICT', 'A Peer Review round is already open', {
@@ -65,6 +69,8 @@ export class PeerReviewService implements IPeerReviewService {
       }
       throw err;
     }
+    await this.tellPendingReviewers('OPENED', round);
+    return round;
   }
 
   async listRounds(projectId: string, actorId: string): Promise<PeerReviewRound[]> {
@@ -90,8 +96,10 @@ export class PeerReviewService implements IPeerReviewService {
         fields: [{ path: ['closesAt'], message: 'Closing deadline must follow the opening time' }],
       });
     }
+    const previous = context.round.closesAt.getTime();
     const round = await this.peerReviews.extendRound(roundId, closesAt);
     if (!round) throw roundClosed();
+    if (round.closesAt.getTime() !== previous) await this.tellPendingReviewers('MOVED', round);
     return round;
   }
 
@@ -173,6 +181,16 @@ export class PeerReviewService implements IPeerReviewService {
       ratings,
     );
     return this.peerReviews.submit(roundId, context.reviewerMember!.memberId, ratings, this.now());
+  }
+
+  private async tellPendingReviewers(
+    change: PeerReviewDeadlineEvent['change'],
+    round: PeerReviewRound,
+  ): Promise<void> {
+    const { projectName, userIds } = await this.peerReviews.listPendingReviewers(round.id);
+    await this.events.publishAsync(
+      new PeerReviewDeadlineEvent(change, projectName, round.closesAt, userIds),
+    );
   }
 
   private async roundContext(roundId: string, actorId: string, instructorOnly: boolean) {

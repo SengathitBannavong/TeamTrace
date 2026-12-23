@@ -165,12 +165,8 @@ describe('Flow 1: Task status → contribution analysis → contribution report'
     expect(member.status).toBe(200);
     // ADR 0001: the explanation is built from the Indicator values.
     expect(member.body.flags).toHaveLength(1);
-    expect(member.body.flags[0].explanation).toContain(
-      'Contribution Score = 0.10 × Fair Share, dưới ngưỡng 0.5',
-    );
-    expect(member.body.flags[0].explanation).toContain(
-      '4 trong số I1–I4 dưới ngưỡng 0.5: I1 = 0.00 × Fair Share, I2 = 0.00 × Fair Share',
-    );
+    expect(member.body.flags[0].explanation).toContain('Contribution Score 0.10, dưới ngưỡng 0.5');
+    expect(member.body.flags[0].explanation).toContain('I1, I2, I3, I4 dưới 0.5');
     expect(member.body.sources.tasks).toEqual([
       expect.objectContaining({ id: carolTask, status: 'IN_PROGRESS', doneAt: null }),
     ]);
@@ -216,7 +212,7 @@ describe('Flow 1: Task status → contribution analysis → contribution report'
     expect(carol.indicators.I2).toBe(0);
     expect(carol.flag).toEqual({ id: flag.id, status: 'OPEN', source: 'RULE' });
     expect(t.analysisStore.flags).toHaveLength(1);
-    expect(flag.explanation).toContain('3 trong số I1–I4 dưới ngưỡng 0.5: I2 = 0.00 × Fair Share');
+    expect(flag.explanation).toContain('I2, I3, I4 dưới 0.5');
     expect(report.body.analysisRun.id).toBe(t.analysisStore.runs[1].id);
   });
 

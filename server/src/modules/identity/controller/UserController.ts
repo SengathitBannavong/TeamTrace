@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../service/AuthService.js';
 import type { IUserService } from '../service/UserService.js';
-import { displayName, password } from './schemas.js';
+import { displayName, password, studentCode } from './schemas.js';
 
-const profileBody = z.object({ name: displayName });
+const profileBody = z.object({ name: displayName, studentCode });
 const passwordBody = z.object({
   currentPassword: z.string().min(1).max(72),
   newPassword: password,

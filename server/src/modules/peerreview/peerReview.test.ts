@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
+import { EventBus } from '../../common/event/EventBus.js';
+import type { PeerReviewDeadlineEvent } from '../../common/event/PeerReviewDeadlineEvent.js';
 import { SESSION_COOKIE } from '../../common/http/AuthMiddleware.js';
 import { HealthService } from '../health/service/HealthService.js';
 import { AuthService, type Role } from '../identity/service/AuthService.js';
 import { JwtTokenService } from '../identity/service/TokenService.js';
 import { UserService } from '../identity/service/UserService.js';
 import { FakeHasher, InMemoryUserRepository } from '../identity/testing/fakes.js';
+import { buildProgress } from './domain/PeerReview.js';
 import { PeerReviewService } from './service/PeerReviewService.js';
 import { InMemoryPeerReviewRepository } from './testing/fakes.js';
 
@@ -27,6 +30,7 @@ let memberId: string;
 let memberMemberId: string;
 let outsiderId: string;
 let roundId: string;
+let told: PeerReviewDeadlineEvent[];
 
 function signedIn(role: Role) {
   const account = users.seed(`${randomUUID()}@uni.edu`, 'secret-pass', role);
@@ -42,11 +46,16 @@ beforeEach(() => {
   tokens = new JwtTokenService('test-secret-that-is-at-least-32-characters', 8);
   reviews = new InMemoryPeerReviewRepository();
   const hasher = new FakeHasher();
+  told = [];
+  const events = new EventBus();
+  events.subscribe<PeerReviewDeadlineEvent>('peer-review.deadline', (event) => {
+    told.push(event);
+  });
   app = createApp({
     health: new HealthService({ databaseUp: async () => true }),
     auth: new AuthService(users, hasher, tokens),
     users: new UserService(users, hasher),
-    peerReview: new PeerReviewService(reviews, () => NOW),
+    peerReview: new PeerReviewService(reviews, events, () => NOW),
   });
 
   projectId = randomUUID();
@@ -140,6 +149,33 @@ describe('Peer Review rounds (US-44)', () => {
     const duplicate = await openRound(instructorCookie);
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.error.details.reason).toBe('ROUND_ALREADY_OPEN');
+  });
+
+  it('tells every active Group member when a round opens, and nobody when it is refused', async () => {
+    expect((await openRound(instructorCookie)).status).toBe(409);
+    expect(told).toEqual([]);
+
+    reviews.rounds[0].closedAt = NOW;
+    await openRound(instructorCookie, '2026-11-01T00:00:00Z');
+    expect(told).toMatchObject([
+      { change: 'OPENED', projectName: 'Project A', studentUserIds: [reviewerId, memberId] },
+    ]);
+  });
+
+  it('tells only those who have not submitted when the deadline really moves', async () => {
+    await saveDraft(reviewerCookie, [
+      { rateeMemberId: memberMemberId, score: 4, comment: 'Đóng góp tốt' },
+    ]);
+    await submit(reviewerCookie);
+    const extend = (closesAt: string) =>
+      request(app)
+        .patch(`/api/v1/peer-review-rounds/${roundId}`)
+        .set('Cookie', instructorCookie)
+        .send({ closesAt });
+    await extend('2026-10-20T00:00:00Z');
+    expect(told).toEqual([]);
+    await extend('2026-11-01T00:00:00Z');
+    expect(told).toMatchObject([{ change: 'MOVED', studentUserIds: [memberId] }]);
   });
 
   it('extends and closes an open round', async () => {
@@ -296,5 +332,37 @@ describe('own Peer Review average (BR-14)', () => {
 
   it('is hidden from anyone outside the Project', async () => {
     expect((await results(outsiderId)).status).toBe(404);
+  });
+});
+
+describe('buildProgress (UC13)', () => {
+  const member = (memberId: string, groupName: string) => ({
+    memberId,
+    name: memberId.toUpperCase(),
+    groupId: groupName,
+    groupName,
+  });
+
+  it('counts per Group, in natural order, and ignores submissions of Students who left', () => {
+    const progress = buildProgress(
+      'r',
+      [member('a', 'Group 10'), member('b', 'Group 2'), member('c', 'Group 2')],
+      new Set(['b', 'left']),
+    );
+    expect(progress).toMatchObject({ totalMembers: 3, submittedMembers: 1 });
+    expect(progress.groups).toEqual([
+      {
+        groupId: 'Group 2',
+        name: 'Group 2',
+        totalMembers: 2,
+        missingMembers: [{ memberId: 'c', name: 'C' }],
+      },
+      {
+        groupId: 'Group 10',
+        name: 'Group 10',
+        totalMembers: 1,
+        missingMembers: [{ memberId: 'a', name: 'A' }],
+      },
+    ]);
   });
 });

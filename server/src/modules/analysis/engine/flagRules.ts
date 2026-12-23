@@ -21,7 +21,8 @@ const WORK_INDICATORS: IndicatorCode[] = ['I1', 'I2', 'I3', 'I4'];
 const MIN_LOW_INDICATORS = 3;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-const f = (n: number) => n.toFixed(2);
+// Scores are stored with 3 decimals; rounding the same way keeps the text equal to the screens.
+export const formatScore = (n: number) => Number(n.toFixed(3)).toFixed(2);
 
 export function evaluateRules(input: {
   indicators: GroupIndicators;
@@ -50,15 +51,14 @@ export function evaluateRules(input: {
 
     if (score < k) {
       rules.push('LOW_SCORE');
-      reasons.push(`Contribution Score = ${f(score)} × Fair Share, dưới ngưỡng ${k}`);
+      reasons.push(`Contribution Score ${formatScore(score)}, dưới ngưỡng ${k}`);
     }
 
     const present = WORK_INDICATORS.filter((c) => values[c] !== null);
     const low = present.filter((c) => (values[c] as number) < k);
     if (low.length >= MIN_LOW_INDICATORS) {
       rules.push('LOW_INDICATORS');
-      const list = low.map((c) => `${c} = ${f(values[c] as number)} × Fair Share`).join(', ');
-      reasons.push(`${low.length} trong số I1–I4 dưới ngưỡng ${k}: ${list}`);
+      reasons.push(`${low.join(', ')} dưới ${k}`);
     }
 
     const i6 = values.I6;
@@ -68,7 +68,7 @@ export function evaluateRules(input: {
       if (gap >= PEER_GAP_MIN) {
         rules.push('PEER_GAP');
         reasons.push(
-          `I6 = ${f(i6)} × Fair Share, lệch ${f(gap)} so với trung bình I1–I4 là ${f(mean)} (từ ${PEER_GAP_MIN} trở lên)`,
+          `Peer Review (I6 ${formatScore(i6)}) ${i6 > mean ? 'cao' : 'thấp'} hơn nhiều so với trung bình I1–I4 (${formatScore(mean)})`,
         );
       }
     }

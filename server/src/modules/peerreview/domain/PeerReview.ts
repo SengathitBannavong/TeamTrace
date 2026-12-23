@@ -44,5 +44,46 @@ export type PeerReviewProgress = {
   roundId: string;
   totalMembers: number;
   submittedMembers: number;
-  missingMembers: { memberId: string; name: string }[];
+  groups: {
+    groupId: string;
+    name: string;
+    totalMembers: number;
+    missingMembers: { memberId: string; name: string; studentCode?: string | null }[];
+  }[];
 };
+
+// Counts active members only: a submission of a Student who left the Group no longer counts.
+export function buildProgress(
+  roundId: string,
+  members: {
+    memberId: string;
+    name: string;
+    studentCode?: string | null;
+    groupId: string;
+    groupName: string;
+  }[],
+  submittedMemberIds: ReadonlySet<string>,
+): PeerReviewProgress {
+  const groups = new Map<string, PeerReviewProgress['groups'][number]>();
+  for (const { memberId, name, studentCode, groupId, groupName } of members) {
+    const group = groups.get(groupId) ?? {
+      groupId,
+      name: groupName,
+      totalMembers: 0,
+      missingMembers: [],
+    };
+    group.totalMembers += 1;
+    if (!submittedMemberIds.has(memberId)) {
+      group.missingMembers.push({ memberId, name, studentCode });
+    }
+    groups.set(groupId, group);
+  }
+  return {
+    roundId,
+    totalMembers: members.length,
+    submittedMembers: members.filter((m) => submittedMemberIds.has(m.memberId)).length,
+    groups: [...groups.values()].sort((a, b) =>
+      a.name.localeCompare(b.name, 'vi', { numeric: true }),
+    ),
+  };
+}

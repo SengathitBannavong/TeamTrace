@@ -17,7 +17,7 @@ export interface IFeedbackRepository {
 const relations = {
   student_group: { select: { name: true } },
   app_user_instructor_feedback_instructor_idToapp_user: { select: { name: true } },
-  app_user_instructor_feedback_student_idToapp_user: { select: { name: true } },
+  app_user_instructor_feedback_student_idToapp_user: { select: { name: true, student_code: true } },
 } as const;
 
 type FeedbackRow = {
@@ -29,7 +29,10 @@ type FeedbackRow = {
   created_at: Date;
   student_group: { name: string };
   app_user_instructor_feedback_instructor_idToapp_user: { name: string };
-  app_user_instructor_feedback_student_idToapp_user: { name: string } | null;
+  app_user_instructor_feedback_student_idToapp_user: {
+    name: string;
+    student_code: string | null;
+  } | null;
 };
 
 const toFeedback = (row: FeedbackRow): InstructorFeedback => ({
@@ -38,6 +41,7 @@ const toFeedback = (row: FeedbackRow): InstructorFeedback => ({
   groupName: row.student_group.name,
   studentId: row.student_id,
   studentName: row.app_user_instructor_feedback_student_idToapp_user?.name ?? null,
+  studentCode: row.app_user_instructor_feedback_student_idToapp_user?.student_code ?? null,
   instructorId: row.instructor_id,
   instructorName: row.app_user_instructor_feedback_instructor_idToapp_user.name,
   content: row.content,

@@ -103,9 +103,7 @@ describe('IsolationForestDetector', () => {
       cohort(20, [student('low', 0.7, { I1: 0.8, I3: 0.1, I4: null, I5: 1.9, I6: 0.95 })]),
     );
 
-    expect(outcome.flags[0].reasons).toEqual([
-      'Mô hình phát hiện bất thường: I3 = 0.10 × Fair Share, I5 = 1.90 × Fair Share',
-    ]);
+    expect(outcome.flags[0].reasons).toEqual(['Mô hình thấy bất thường ở I3 (0.10), I5 (1.90)']);
   });
 
   describe('fallback to rules only (NFR-17)', () => {

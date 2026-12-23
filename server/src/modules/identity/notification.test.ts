@@ -4,6 +4,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../../common/event/EventBus.js';
 import type { DomainEvent } from '../../common/event/DomainEvent.js';
+import { PeerReviewDeadlineEvent } from '../../common/event/PeerReviewDeadlineEvent.js';
 import { JoinRequestCreatedEvent } from '../../common/event/JoinRequestCreatedEvent.js';
 import { JoinRequestDecidedEvent } from '../../common/event/JoinRequestDecidedEvent.js';
 import {
@@ -162,6 +163,29 @@ describe('Notifications', () => {
     );
     expect(row).toMatchObject({ userIds: [bob], type: 'TASK_RETURNED' });
     expect(row!.content.length).toBeLessThanOrEqual(500);
+  });
+
+  it('gives the Peer Review deadline as a day in Vietnam', async () => {
+    const repo = new InMemoryNotifications();
+    const events = new EventBus();
+    new NotificationListener(repo).subscribe(events);
+    const closesAt = new Date('2026-12-30T17:30:00Z');
+    await events.publishAsync(new PeerReviewDeadlineEvent('OPENED', 'Project A', closesAt, [bob]));
+    await events.publishAsync(new PeerReviewDeadlineEvent('MOVED', 'Project A', closesAt, [bob]));
+    expect(repo.created).toEqual([
+      {
+        userIds: [bob],
+        type: 'PEER_REVIEW_OPENED',
+        content: 'Đợt Peer Review của "Project A" đã mở. Hạn nộp 31/12/2026.',
+        link: '/student/peer-review',
+      },
+      {
+        userIds: [bob],
+        type: 'PEER_REVIEW_DEADLINE',
+        content: 'Hạn nộp Peer Review của "Project A" đổi thành 31/12/2026.',
+        link: '/student/peer-review',
+      },
+    ]);
   });
 
   it('tells the Group Leader who asks to join', async () => {

@@ -5,11 +5,14 @@ import {
   AlreadyInGroupError,
   GroupLeaderTransferConflictError,
   GroupNameTakenError,
+  LeaderTransferRequiredError,
   type ActiveMember,
   type CreatedGroup,
   type Departure,
+  type GroupEdit,
   type GroupLeaderTransferResult,
   type GroupAccess,
+  type GroupRole,
   type GroupSummary,
   type MemberProfile,
   type ProjectGroup,
@@ -29,6 +32,13 @@ export interface IGroupService {
   /** Other modules ask here who the user is to a Group; null means the caller may not know the Group exists. */
   getGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null>;
   createGroup(studentId: string, projectId: string, name: string): Promise<CreatedGroup>;
+  /** UC23: the Instructor appoints the Leader (BR-02); also allowed after the lock (BR-04). */
+  createGroupFor(
+    instructorId: string,
+    projectId: string,
+    name: string,
+    leaderId: string,
+  ): Promise<CreatedGroup>;
   transferLeader(groupId: string, actorId: string, newLeaderId: string): Promise<void>;
   listActiveMembers(groupId: string): Promise<ActiveMember[]>;
   listGroupsForInstructor(projectId: string, instructorId: string): Promise<GroupSummary[] | null>;
@@ -57,11 +67,8 @@ export interface IGroupService {
   leaveGroup(groupId: string, actorId: string): Promise<{ groupId: string; userId: string }>;
   /** UC23: takes a Student out of their Group; they stay in the Project. */
   removeStudent(projectId: string, actorId: string, userId: string): Promise<void>;
-  renameGroup(
-    groupId: string,
-    actorId: string,
-    name: string,
-  ): Promise<{ id: string; name: string }>;
+  /** UC06: the Group Leader or an Instructor of the Project; also after the lock. */
+  updateGroup(groupId: string, actorId: string, edit: GroupEdit): Promise<void>;
   /** UC06: only when the Group Leader is the last member. */
   deleteGroup(groupId: string, actorId: string): Promise<void>;
 }
@@ -128,11 +135,46 @@ export class GroupService implements IGroupService {
 
     try {
       // FR08: the creator becomes the Group Leader.
-      return await this.groups.createWithLeader(projectId, name, studentId);
+      return (await this.groups.createWithLeader(projectId, name, studentId)).group;
     } catch (err) {
       // BR-01: a Student is in at most one Group per Project.
       if (err instanceof AlreadyInGroupError) {
         throw conflict('You are already in a Group of this Project', 'ALREADY_IN_GROUP');
+      }
+      if (err instanceof GroupNameTakenError) {
+        throw conflict('A Group with this name already exists', 'GROUP_NAME_TAKEN');
+      }
+      throw err;
+    }
+  }
+
+  async createGroupFor(
+    instructorId: string,
+    projectId: string,
+    name: string,
+    leaderId: string,
+  ): Promise<CreatedGroup> {
+    if (!(await this.groups.listGroupsForInstructor(projectId, instructorId))) {
+      throw new AppError('NOT_FOUND', 'Project not found');
+    }
+    const state = await this.groups.findGroupingStateForMember(projectId, leaderId);
+    if (!state) throw new AppError('NOT_FOUND', 'The Student has not joined this Project');
+    if (state.status === 'CLOSED') throw conflict('The Project is closed', 'PROJECT_CLOSED');
+    try {
+      const { group, departure } = await this.groups.createWithLeader(
+        projectId,
+        name,
+        leaderId,
+        instructorId,
+      );
+      await this.announce(departure);
+      return group;
+    } catch (err) {
+      if (err instanceof LeaderTransferRequiredError) {
+        throw conflict(
+          'Appoint another Group Leader before moving this Student',
+          'LEADER_TRANSFER_REQUIRED',
+        );
       }
       if (err instanceof GroupNameTakenError) {
         throw conflict('A Group with this name already exists', 'GROUP_NAME_TAKEN');
@@ -274,25 +316,20 @@ export class GroupService implements IGroupService {
     await this.announce(result.departure);
   }
 
-  async renameGroup(
-    groupId: string,
-    actorId: string,
-    name: string,
-  ): Promise<{ id: string; name: string }> {
-    await this.requireLeader(groupId, actorId);
+  async updateGroup(groupId: string, actorId: string, edit: GroupEdit): Promise<void> {
+    await this.requireRole(groupId, actorId, ['LEADER', 'INSTRUCTOR']);
     try {
-      await this.groups.rename(groupId, name);
+      await this.groups.update(groupId, edit);
     } catch (err) {
       if (err instanceof GroupNameTakenError) {
         throw conflict('A Group with this name already exists', 'GROUP_NAME_TAKEN');
       }
       throw err;
     }
-    return { id: groupId, name };
   }
 
   async deleteGroup(groupId: string, actorId: string): Promise<void> {
-    const access = await this.requireLeader(groupId, actorId);
+    const access = await this.requireRole(groupId, actorId, ['LEADER']);
     // BR-04: deleting the Group is also the Leader leaving it.
     if (access.groupingLocked) throw conflict('Grouping is locked', 'GROUPING_LOCKED');
     if ((await this.groups.deleteIfAlone(groupId, actorId)) === 'NOT_EMPTY') {
@@ -300,11 +337,15 @@ export class GroupService implements IGroupService {
     }
   }
 
-  private async requireLeader(groupId: string, actorId: string): Promise<GroupAccess> {
+  private async requireRole(
+    groupId: string,
+    actorId: string,
+    roles: GroupRole[],
+  ): Promise<GroupAccess> {
     const access = await this.getGroupAccess(groupId, actorId);
     if (!access) throw new AppError('NOT_FOUND', 'Group not found');
-    if (access.role !== 'LEADER') {
-      throw new AppError('FORBIDDEN', 'Only the Group Leader can change the Group');
+    if (!roles.includes(access.role)) {
+      throw new AppError('FORBIDDEN', 'You cannot change this Group');
     }
     if (access.projectStatus === 'CLOSED') {
       throw conflict('The Project is closed', 'PROJECT_CLOSED');

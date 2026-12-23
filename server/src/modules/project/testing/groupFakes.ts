@@ -2,8 +2,11 @@ import {
   AlreadyInGroupError,
   type GroupLeaderTransferResult,
   GroupNameTakenError,
+  LeaderTransferRequiredError,
   type ActiveMember,
-  type CreatedGroup,
+  type GroupCreation,
+  type GroupEdit,
+  type GroupInfo,
   type GroupSummary,
   type GroupAccess,
   type GroupingState,
@@ -42,7 +45,7 @@ type StoredMember = {
 
 export class InMemoryGroupRepository implements IGroupRepository {
   readonly projects: StoredProject[] = [];
-  readonly groups: { id: string; projectId: string; name: string }[] = [];
+  readonly groups: ({ id: string; projectId: string; name: string } & Partial<GroupInfo>)[] = [];
   readonly members: StoredMember[] = [];
 
   async findGroupingStateForMember(
@@ -70,20 +73,26 @@ export class InMemoryGroupRepository implements IGroupRepository {
     return project.instructorIds?.includes(userId) ? { ...base, role: 'INSTRUCTOR' } : null;
   }
 
-  async createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup> {
+  async createWithLeader(
+    projectId: string,
+    name: string,
+    leaderId: string,
+    movedBy?: string,
+  ): Promise<GroupCreation> {
     const groupIds = this.groups.filter((g) => g.projectId === projectId).map((g) => g.id);
-    if (
-      this.members.some((m) => m.active && m.userId === leaderId && groupIds.includes(m.groupId))
-    ) {
-      throw new AlreadyInGroupError();
-    }
+    const source = this.members.find(
+      (m) => m.active && m.userId === leaderId && groupIds.includes(m.groupId),
+    );
+    if (source && !movedBy) throw new AlreadyInGroupError();
+    if (source?.isLeader) throw new LeaderTransferRequiredError();
     if (this.groups.some((g) => g.projectId === projectId && g.name === name)) {
       throw new GroupNameTakenError(name);
     }
+    const departure = source ? this.depart(source) : null;
     const group = { id: `group-${this.groups.length + 1}`, projectId, name };
     this.groups.push(group);
     this.members.push({ groupId: group.id, userId: leaderId, isLeader: true, active: true });
-    return { ...group, leaderId };
+    return { group: { ...group, leaderId }, departure };
   }
 
   async transferLeader(
@@ -153,6 +162,9 @@ export class InMemoryGroupRepository implements IGroupRepository {
         return {
           id: g.id,
           name: g.name,
+          topic: g.topic ?? null,
+          description: g.description ?? null,
+          documentUrl: g.documentUrl ?? null,
           leaderId: members.find((m) => m.isLeader)?.userId ?? '',
           members,
         };
@@ -330,14 +342,16 @@ export class InMemoryGroupRepository implements IGroupRepository {
     return { departure: this.depart(member) };
   }
 
-  async rename(groupId: string, name: string): Promise<void> {
+  async update(groupId: string, edit: GroupEdit): Promise<void> {
     const group = this.groups.find((g) => g.id === groupId)!;
     if (
-      this.groups.some((g) => g !== group && g.projectId === group.projectId && g.name === name)
+      this.groups.some(
+        (g) => g !== group && g.projectId === group.projectId && g.name === edit.name,
+      )
     ) {
-      throw new GroupNameTakenError(name);
+      throw new GroupNameTakenError(edit.name!);
     }
-    group.name = name;
+    Object.assign(group, edit);
   }
 
   async deleteIfAlone(groupId: string, leaderId: string): Promise<DeleteGroupResult> {

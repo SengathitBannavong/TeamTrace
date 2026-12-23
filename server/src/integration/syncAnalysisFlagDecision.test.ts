@@ -171,9 +171,7 @@ describe('Flow 2: GitHub sync → contribution analysis → Instructor decision 
       version: 0,
     });
     expect(flag.contributionScore).toBeCloseTo(0.375);
-    expect(flag.explanation).toMatch(
-      /^Contribution Score = 0\.3\d × Fair Share, dưới ngưỡng 0\.5$/,
-    );
+    expect(flag.explanation).toMatch(/^Contribution Score 0\.3\d, dưới ngưỡng 0\.5$/);
 
     const before = Date.now();
     const confirm = await api('post', `/flags/${flag.id}/confirm`, t.instructor).send({

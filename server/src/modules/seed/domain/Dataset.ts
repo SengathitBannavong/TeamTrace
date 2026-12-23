@@ -7,6 +7,7 @@ export type SeedUser = {
   name: string;
   email: string;
   role: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN';
+  studentCode: string | null;
   githubUserId: number | null;
   githubLogin: string | null;
 };
@@ -21,9 +22,20 @@ export type SeedProject = {
   endDate: Date;
   joinCode: string;
   instructorId: string;
+  /** Set for an archived Project: its last analysis ran and it closed at this moment. */
+  closedAt: Date | null;
+  groupingLocked: boolean;
 };
 
-export type SeedGroup = { id: string; projectId: string; name: string; kind: GroupKind };
+export type SeedGroup = {
+  id: string;
+  projectId: string;
+  name: string;
+  kind: GroupKind;
+  topic: string;
+  description: string;
+  documentUrl: string | null;
+};
 
 export type SeedMember = {
   id: string;
@@ -33,6 +45,9 @@ export type SeedMember = {
   joinedAt: Date;
   behaviour: Behaviour;
 };
+
+/** A Student who joined the Project and is in no Group. */
+export type SeedUngrouped = { projectId: string; userId: string; joinedAt: Date };
 
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE';
 
@@ -119,6 +134,7 @@ export type Dataset = {
   projects: SeedProject[];
   groups: SeedGroup[];
   members: SeedMember[];
+  ungrouped: SeedUngrouped[];
   tasks: SeedTask[];
   taskStatusLogs: SeedTaskStatusLog[];
   repositories: SeedRepository[];

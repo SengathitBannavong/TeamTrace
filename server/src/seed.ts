@@ -1,6 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { PrismaAnalysisRepository } from './modules/analysis/repository/AnalysisRepository.js';
+import { PrismaFlagRepository } from './modules/analysis/repository/FlagRepository.js';
 import { BcryptPasswordHasher } from './modules/identity/service/PasswordHasher.js';
 import { SEED_EMAIL_DOMAIN } from './modules/seed/domain/generateDataset.js';
 import { PrismaSeedRepository } from './modules/seed/repository/SeedRepository.js';
@@ -22,9 +24,16 @@ const seedArg = process.argv.find((a) => a.startsWith('--seed='));
 const seed = seedArg ? z.coerce.number().int().parse(seedArg.slice('--seed='.length)) : undefined;
 const labelsFile = fileURLToPath(new URL('../seed-labels.json', import.meta.url));
 
-const repository = PrismaSeedRepository.connect(env.DATABASE_URL);
+const repository = PrismaSeedRepository.connect(env.DATABASE_URL, (prisma) => ({
+  runs: new PrismaAnalysisRepository(prisma),
+  flags: new PrismaFlagRepository(prisma),
+}));
 try {
-  const { manifest, preview } = await new SeedService(repository, new BcryptPasswordHasher()).run({
+  const { manifest, preview } = await new SeedService(
+    repository,
+    new BcryptPasswordHasher(),
+    repository,
+  ).run({
     seed,
     now: new Date(),
   });
@@ -50,7 +59,7 @@ try {
   }
   console.log(
     `\nSeeded ${manifest.projects.length} Projects (seed ${manifest.seed}). ` +
-      `Indicators above are a preview from analysis/engine; nothing of them is stored.\n` +
+      `Indicators above are a preview from analysis/engine; only the archived Project stores its results.\n` +
       `Labels: ${labelsFile}\n` +
       `Sign in as admin@${SEED_EMAIL_DOMAIN}, instructor@${SEED_EMAIL_DOMAIN} or student01…@${SEED_EMAIL_DOMAIN}, ` +
       `password "${DEMO_PASSWORD}".`,

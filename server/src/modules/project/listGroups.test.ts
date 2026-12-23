@@ -73,13 +73,24 @@ describe('GET /api/v1/projects/:projectId/groups (UC06)', () => {
         {
           id: groupId,
           name: 'Alpha',
+          topic: null,
+          description: null,
+          documentUrl: null,
           leaderId: leader.id,
           members: [
             { userId: leader.id, name: 'Zed', isLeader: true },
             { userId: member.id, name: 'Ann', isLeader: false },
           ],
         },
-        { id: 'g-0', name: 'Zulu', leaderId: '', members: [] },
+        {
+          id: 'g-0',
+          name: 'Zulu',
+          topic: null,
+          description: null,
+          documentUrl: null,
+          leaderId: '',
+          members: [],
+        },
       ],
     });
   });

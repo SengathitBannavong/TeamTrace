@@ -22,14 +22,24 @@ export type ActiveMember = {
 
 export type GroupSummary = { id: string; projectId: string; name: string };
 
-export type ProjectGroup = {
+/** UC06: what the Group works on; every field is optional. */
+export type GroupInfo = {
+  topic: string | null;
+  description: string | null;
+  documentUrl: string | null;
+};
+
+export type GroupEdit = Partial<GroupInfo & { name: string }>;
+
+export type ProjectGroup = GroupInfo & {
   id: string;
   name: string;
   leaderId: string;
-  members: { userId: string; name: string; isLeader: boolean }[];
+  /** `studentCode` is filled only for an Instructor of the Project. */
+  members: { userId: string; name: string; isLeader: boolean; studentCode?: string | null }[];
 };
 
-export type UngroupedStudent = { userId: string; name: string };
+export type UngroupedStudent = { userId: string; name: string; studentCode?: string | null };
 
 export type ProjectPeriod = { startDate: Date; endDate: Date };
 
@@ -58,6 +68,7 @@ export type ReportRoster = {
       memberId: string;
       userId: string;
       name: string;
+      studentCode?: string | null;
       isLeader: boolean;
       status: 'ACTIVE' | 'LEFT';
     }[];
@@ -70,6 +81,7 @@ export type MemberProfile = {
   userId: string;
   name: string;
   email: string;
+  studentCode?: string | null;
   groupId: string;
   groupName: string;
   projectId: string;
@@ -85,6 +97,9 @@ export type CreatedGroup = {
   name: string;
   leaderId: string;
 };
+
+/** `departure`: the Group the new Leader left, when an Instructor moved them. */
+export type GroupCreation = { group: CreatedGroup; departure: Departure | null };
 
 export type GroupLeaderTransferResult = 'TRANSFERRED' | 'NOT_MEMBER' | 'LEADER_CHANGED';
 
@@ -123,6 +138,12 @@ export type LeaveGroupResult =
 export class AlreadyInGroupError extends Error {
   constructor() {
     super('The Student is already in a Group of this Project');
+  }
+}
+
+export class LeaderTransferRequiredError extends Error {
+  constructor() {
+    super('The Student leads another Group of this Project');
   }
 }
 

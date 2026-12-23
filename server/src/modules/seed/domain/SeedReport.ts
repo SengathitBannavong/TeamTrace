@@ -55,7 +55,9 @@ export function buildManifest(data: Dataset, seed: number, now: Date): LabelMani
       'database: an Instructor reviewing flags in the demo must not see them.',
     projects: data.projects.map((p) => {
       const groups = data.groups.filter((g) => g.projectId === p.id);
-      const students = data.members.filter((m) => groups.some((g) => g.id === m.groupId)).length;
+      const students =
+        data.members.filter((m) => groups.some((g) => g.id === m.groupId)).length +
+        data.ungrouped.filter((s) => s.projectId === p.id).length;
       return {
         name: p.name,
         joinCode: p.joinCode,
@@ -87,7 +89,7 @@ export function previewAnalysis(data: Dataset, now: Date): MemberPreview[] {
   const projectOf = new Map(data.projects.map((p) => [p.id, p]));
 
   return data.groups.flatMap((g) => {
-    const activity = toGroupActivity(data, g.id, now);
+    const activity = toGroupActivity(data, g.id, projectOf.get(g.projectId)!.closedAt ?? now);
     const indicators = computeIndicators(activity);
     const scores = scoreGroup(indicators);
     return data.members

@@ -152,16 +152,28 @@ export const TOPIC_VOLUME: Record<GroupKind, number> = {
   LARGE_TOPIC: 2.5,
 };
 
-export type GroupPlan = { name: string; kind: GroupKind; members: Behaviour[] };
+export type GroupPlan = {
+  name: string;
+  kind: GroupKind;
+  topic: string;
+  description: string;
+  documentUrl?: string;
+  members: Behaviour[];
+};
 export type ProjectPlan = {
   name: string;
   weeksElapsed: number;
   weeksLeft: number;
   groups: GroupPlan[];
+  /** Students who joined but have no Group yet; grouping stays open when `groups` is empty. */
+  ungrouped?: number;
+  /** A finished Project of an earlier Term: everything above is moved `weeksAgo` into the past. */
+  archive?: { term: string; weeksAgo: number };
 };
 
 // Project 1 has ≥ 20 eligible Students so the model runs (BR-18, mode HYBRID); Project 2 has
-// fewer, so the analysis falls back to rules only (RULES_ONLY_FEW_STUDENTS, NFR-17).
+// fewer, so the analysis falls back to rules only (RULES_ONLY_FEW_STUDENTS, NFR-17). New
+// Projects go last so the earlier ones stay the same for a given seed.
 export const DEMO_PLAN: ProjectPlan[] = [
   {
     name: 'IT4490 Demo — Software Design (hybrid)',
@@ -171,36 +183,51 @@ export const DEMO_PLAN: ProjectPlan[] = [
       {
         name: 'Group 1',
         kind: 'CODE_CENTRIC',
+        topic: 'Quản lý công việc nhóm TeamTrace',
+        description: 'Bảng Kanban, đồng bộ GitHub và báo cáo đóng góp của từng Student.',
+        documentUrl: 'https://sengathitbannavong.github.io/TeamTrace/',
         members: ['NORMAL', 'NORMAL', 'NORMAL', 'INACTIVE'],
       },
       {
         name: 'Group 2',
         kind: 'CODE_CENTRIC',
+        topic: 'Đặt lịch khám bệnh trực tuyến',
+        description: 'Bệnh nhân chọn bác sĩ và khung giờ; phòng khám xác nhận và nhắc lịch.',
         members: ['CARRIES_GROUP', 'NORMAL', 'NORMAL', 'TINY_COMMITS'],
       },
       {
         name: 'Group 3',
         kind: 'NON_CODE_ROLE',
+        topic: 'Quản lý thư viện trường',
+        description: 'Tra cứu, mượn, trả sách và nhắc hạn trả qua email.',
         members: ['NORMAL', 'NORMAL', 'NORMAL', 'DOC_ROLE'],
       },
       {
         name: 'Group 4',
         kind: 'NON_CODE_ROLE',
+        topic: 'Cửa hàng sách trực tuyến',
+        description: 'Giỏ hàng, đơn hàng và quản lý tồn kho cho cửa hàng nhỏ.',
         members: ['NORMAL', 'NORMAL', 'DOC_ROLE', 'INACTIVE'],
       },
       {
         name: 'Group 5',
         kind: 'FRONTEND_BACKEND_SPLIT',
+        topic: 'Theo dõi chi tiêu cá nhân',
+        description: 'Ứng dụng web ghi thu chi, đặt ngân sách và xem biểu đồ theo tháng.',
         members: ['FRONTEND', 'FRONTEND', 'BACKEND', 'BACKEND', 'LAST_MINUTE_RUSH'],
       },
       {
         name: 'Group 6',
         kind: 'SMALL_TOPIC',
+        topic: 'Danh bạ câu lạc bộ sinh viên',
+        description: 'Trang giới thiệu câu lạc bộ và form đăng ký thành viên.',
         members: ['NORMAL', 'NORMAL', 'DOC_ROLE', 'INACTIVE'],
       },
       {
         name: 'Group 7',
         kind: 'LARGE_TOPIC',
+        topic: 'Nền tảng học trực tuyến',
+        description: 'Khoá học, bài kiểm tra, diễn đàn và báo cáo tiến độ cho giảng viên.',
         members: ['CARRIES_GROUP', 'NORMAL', 'NORMAL', 'NORMAL', 'LAST_MINUTE_RUSH'],
       },
     ],
@@ -213,13 +240,53 @@ export const DEMO_PLAN: ProjectPlan[] = [
       {
         name: 'Group 1',
         kind: 'CODE_CENTRIC',
+        topic: 'Gọi món tại nhà hàng',
+        description: 'Khách quét mã QR để gọi món; bếp thấy đơn theo thời gian thực.',
         members: ['NORMAL', 'NORMAL', 'NORMAL', 'INACTIVE'],
       },
       {
         name: 'Group 2',
         kind: 'NON_CODE_ROLE',
+        topic: 'Tìm đồ thất lạc trong trường',
+        description: 'Đăng tin, tìm kiếm và nhận lại đồ thất lạc.',
         members: ['NORMAL', 'NORMAL', 'DOC_ROLE', 'TINY_COMMITS'],
       },
     ],
+  },
+  {
+    name: 'IT4490 Demo — Web Project (archived)',
+    weeksElapsed: 12,
+    weeksLeft: 3,
+    archive: { term: '20252', weeksAgo: 29 },
+    groups: [
+      {
+        name: 'Group 1',
+        kind: 'NON_CODE_ROLE',
+        topic: 'Trang tin tức khoa',
+        description: 'Đăng bài, phân loại và tìm kiếm tin tức của khoa.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'DOC_ROLE'],
+      },
+      {
+        name: 'Group 2',
+        kind: 'CODE_CENTRIC',
+        topic: 'Quản lý ký túc xá',
+        description: 'Đăng ký phòng, hoá đơn điện nước và yêu cầu sửa chữa.',
+        members: ['NORMAL', 'NORMAL', 'NORMAL', 'INACTIVE'],
+      },
+      {
+        name: 'Group 3',
+        kind: 'FRONTEND_BACKEND_SPLIT',
+        topic: 'Đặt sân thể thao',
+        description: 'Xem sân trống, đặt giờ và thanh toán khi đến.',
+        members: ['FRONTEND', 'FRONTEND', 'BACKEND', 'BACKEND'],
+      },
+    ],
+  },
+  {
+    name: 'IT4490 Demo — New class (no Groups yet)',
+    weeksElapsed: 1,
+    weeksLeft: 14,
+    groups: [],
+    ungrouped: 12,
   },
 ];

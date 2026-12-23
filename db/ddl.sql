@@ -15,7 +15,8 @@ CREATE TABLE app_user (                       -- "user" is an SQL keyword
   role          VARCHAR(20)  NOT NULL DEFAULT 'STUDENT'
                 CHECK (role IN ('STUDENT', 'INSTRUCTOR', 'ADMIN')),
   locked        BOOLEAN      NOT NULL DEFAULT FALSE,
-  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  student_code  VARCHAR(20)  UNIQUE CHECK (student_code ~ '^[A-Z0-9]{5,20}$')  -- MSSV, optional
 );
 
 CREATE TABLE project (
@@ -78,6 +79,9 @@ CREATE TABLE student_group (
   project_id UUID NOT NULL REFERENCES project(id) ON DELETE CASCADE,
   name       VARCHAR(100) NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  topic        VARCHAR(200),
+  description  VARCHAR(1000),
+  document_url VARCHAR(2048),
   UNIQUE (project_id, name)
 );
 

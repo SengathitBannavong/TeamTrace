@@ -1,5 +1,7 @@
 import { createPrisma, type PrismaClient } from '../../../common/persistence/prisma.js';
 import { DEFAULT_WEIGHTS } from '../../analysis/engine/contributionScore.js';
+import type { FlagStatus } from '../../analysis/engine/flagLifecycle.js';
+import type { IProjectArchiver, ProjectArchive } from '../domain/archiveAnalysis.js';
 import type { Dataset } from '../domain/Dataset.js';
 
 export interface ISeedRepository {
@@ -7,11 +9,49 @@ export interface ISeedRepository {
   replace(data: Dataset, passwordHash: string, emailDomain: string): Promise<void>;
 }
 
-export class PrismaSeedRepository implements ISeedRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+type FlagRow = {
+  id: string;
+  memberId: string;
+  status: FlagStatus;
+  version: number;
+  contributionScore: number | null;
+};
+type Latest = { score: number | null; values: { code: string; value: number }[] };
 
-  static connect(databaseUrl: string): PrismaSeedRepository {
-    return new PrismaSeedRepository(createPrisma(databaseUrl));
+/** The analysis module's own stores, passed in by seed.ts, so archived results are saved as usual. */
+export type AnalysisStores = {
+  runs: {
+    startRun(projectId: string, trigger: 'MANUAL', userId: string): Promise<{ id: string }>;
+    saveRun(runId: string, projectId: string, output: ProjectArchive['output']): Promise<unknown>;
+  };
+  flags: {
+    listByProject(projectId: string): Promise<FlagRow[]>;
+    latestIndicators(memberId: string): Promise<Latest>;
+    transition(change: {
+      flagId: string;
+      version: number;
+      from: FlagStatus;
+      to: FlagStatus;
+      actorId: string;
+      reason: string;
+      score: number | null;
+      indicators: Latest['values'];
+    }): Promise<boolean>;
+  };
+};
+
+export class PrismaSeedRepository implements ISeedRepository, IProjectArchiver {
+  private constructor(
+    private readonly prisma: PrismaClient,
+    private readonly stores: AnalysisStores,
+  ) {}
+
+  static connect(
+    databaseUrl: string,
+    stores: (prisma: PrismaClient) => AnalysisStores,
+  ): PrismaSeedRepository {
+    const prisma = createPrisma(databaseUrl);
+    return new PrismaSeedRepository(prisma, stores(prisma));
   }
 
   disconnect(): Promise<void> {
@@ -39,6 +79,7 @@ export class PrismaSeedRepository implements ISeedRepository {
             email: u.email,
             password_hash: passwordHash,
             role: u.role,
+            student_code: u.studentCode,
           })),
         });
         await tx.linked_github_account.createMany({
@@ -61,7 +102,7 @@ export class PrismaSeedRepository implements ISeedRepository {
             start_date: p.startDate,
             end_date: p.endDate,
             join_code: p.joinCode,
-            grouping_locked: true,
+            grouping_locked: p.groupingLocked,
           })),
         });
         await tx.project_instructor.createMany({
@@ -79,11 +120,21 @@ export class PrismaSeedRepository implements ISeedRepository {
 
         const projectOfGroup = new Map(data.groups.map((g) => [g.id, g.projectId]));
         await tx.student_group.createMany({
-          data: data.groups.map((g) => ({ id: g.id, project_id: g.projectId, name: g.name })),
+          data: data.groups.map((g) => ({
+            id: g.id,
+            project_id: g.projectId,
+            name: g.name,
+            topic: g.topic,
+            description: g.description,
+            document_url: g.documentUrl,
+          })),
         });
         await tx.project_member.createMany({
-          data: data.members.map((m) => ({
-            project_id: projectOfGroup.get(m.groupId)!,
+          data: [
+            ...data.members.map((m) => ({ ...m, projectId: projectOfGroup.get(m.groupId)! })),
+            ...data.ungrouped,
+          ].map((m) => ({
+            project_id: m.projectId,
             user_id: m.userId,
             data_notice_confirmed_at: m.joinedAt,
           })),
@@ -199,5 +250,57 @@ export class PrismaSeedRepository implements ISeedRepository {
       },
       { timeout: 60_000 },
     );
+  }
+
+  async archive(archive: ProjectArchive): Promise<void> {
+    const { projectId, instructorId, closedAt, output, freeRiderIds } = archive;
+    const { runs, flags } = this.stores;
+    const run = await runs.startRun(projectId, 'MANUAL', instructorId);
+    await runs.saveRun(run.id, projectId, output);
+
+    for (const flag of await flags.listByProject(projectId)) {
+      const confirmed = freeRiderIds.has(flag.memberId);
+      const latest = await flags.latestIndicators(flag.memberId);
+      await flags.transition({
+        flagId: flag.id,
+        version: flag.version,
+        from: flag.status,
+        to: confirmed ? 'CONFIRMED' : 'REJECTED',
+        actorId: instructorId,
+        reason: confirmed
+          ? 'Đã trao đổi với Student: gần như không tham gia trong cả kỳ.'
+          : 'Student phụ trách tài liệu nên ít commit; Task và Peer Review đều tốt.',
+        score: latest.score ?? flag.contributionScore,
+        indicators: latest.values,
+      });
+      if (confirmed) {
+        await this.prisma.group_member.update({
+          where: { id: flag.memberId },
+          data: { is_free_rider: true },
+        });
+      }
+    }
+
+    // The rows above were written now; the Project ended in the past.
+    const inProject = { group_member: { student_group: { project_id: projectId } } };
+    await this.prisma.$transaction([
+      this.prisma.analysis_run.update({
+        where: { id: run.id },
+        data: { started_at: closedAt, finished_at: closedAt },
+      }),
+      this.prisma.contribution_flag.updateMany({
+        where: inProject,
+        data: { created_at: closedAt },
+      }),
+      this.prisma.flag_event.updateMany({
+        where: { contribution_flag: inProject, actor_id: null },
+        data: { occurred_at: closedAt },
+      }),
+      this.prisma.flag_event.updateMany({
+        where: { contribution_flag: inProject, actor_id: { not: null } },
+        data: { occurred_at: new Date(+closedAt + 24 * 3_600_000) },
+      }),
+      this.prisma.project.update({ where: { id: projectId }, data: { status: 'CLOSED' } }),
+    ]);
   }
 }

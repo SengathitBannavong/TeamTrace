@@ -6,7 +6,7 @@ import type { InstructorFeedback } from '../domain/InstructorFeedback.js';
 import type { IFeedbackRepository } from '../repository/FeedbackRepository.js';
 
 export type FeedbackRecipients = GroupSummary & {
-  students: { id: string; name: string }[];
+  students: { id: string; name: string; studentCode?: string | null }[];
 };
 
 export interface IFeedbackService {
@@ -33,17 +33,16 @@ export class FeedbackService implements IFeedbackService {
   ) {}
 
   async listRecipients(projectId: string, instructorId: string): Promise<FeedbackRecipients[]> {
-    const groups = await this.groups.listGroupsForInstructor(projectId, instructorId);
-    if (!groups) throw new AppError('FORBIDDEN', 'You are not an Instructor of this Project');
-    return Promise.all(
-      groups.map(async (group) => ({
-        ...group,
-        students: (await this.groups.listActiveMembers(group.id)).map(({ userId, name }) => ({
-          id: userId,
-          name,
-        })),
-      })),
-    );
+    if (!(await this.groups.listGroupsForInstructor(projectId, instructorId))) {
+      throw new AppError('FORBIDDEN', 'You are not an Instructor of this Project');
+    }
+    const groups = (await this.groups.listProjectGroups(projectId, instructorId)) ?? [];
+    return groups.map(({ id, name, members }) => ({
+      id,
+      projectId,
+      name,
+      students: members.map((m) => ({ id: m.userId, name: m.name, studentCode: m.studentCode })),
+    }));
   }
 
   async send(
