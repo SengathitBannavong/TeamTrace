@@ -202,6 +202,7 @@ if (githubConfigured) {
   console.log('GitHub sync disabled');
 }
 
-app.listen(config.PORT, () => {
+app.listen(config.PORT, (error) => {
+  if (error) throw error; // Express 5 passes listen errors here, for example EADDRINUSE
   console.log(`TeamTrace API on http://localhost:${config.PORT}/api/v1`);
 });
