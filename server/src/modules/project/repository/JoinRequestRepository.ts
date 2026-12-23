@@ -1,9 +1,11 @@
 import type { PrismaClient } from '../../../common/persistence/prisma.js';
+import { AlreadyInGroupError } from '../domain/Group.js';
 import type {
   GroupContextForJoin,
   JoinRequestListItem,
   JoinRequestRecord,
 } from '../domain/JoinRequest.js';
+import { lockActiveMembership } from './activeMembership.js';
 
 export interface IJoinRequestRepository {
   getGroupContext(groupId: string, actorUserId: string): Promise<GroupContextForJoin | null>;
@@ -12,6 +14,7 @@ export interface IJoinRequestRepository {
   listByGroup(groupId: string): Promise<JoinRequestListItem[]>;
   findById(requestId: string): Promise<JoinRequestRecord | null>;
   cancelPending(requestId: string, actorUserId: string): Promise<JoinRequestRecord>;
+  /** @throws AlreadyInGroupError when the Student got a Group in this Project in the meantime */
   approveRequest(
     requestId: string,
     groupId: string,
@@ -120,6 +123,11 @@ export class PrismaJoinRequestRepository implements IJoinRequestRepository {
   ): Promise<JoinRequestRecord> {
     const now = new Date();
     const updated = await this.prisma.$transaction(async (tx) => {
+      const { project_id: projectId } = await tx.student_group.findUniqueOrThrow({
+        where: { id: groupId },
+        select: { project_id: true },
+      });
+      if (await lockActiveMembership(tx, projectId, userId)) throw new AlreadyInGroupError();
       await tx.group_member.create({
         data: {
           group_id: groupId,

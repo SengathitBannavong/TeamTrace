@@ -6,6 +6,7 @@ import { JoinRequestDecidedEvent } from '../../common/event/JoinRequestDecidedEv
 import type { IAuthService } from '../identity/service/AuthService.js';
 import { createApp } from '../../app.js';
 import { HealthService } from '../health/service/HealthService.js';
+import { AlreadyInGroupError } from './domain/Group.js';
 import type { GroupContextForJoin, JoinRequestRecord } from './domain/JoinRequest.js';
 import { GroupJoinService } from './service/GroupJoinService.js';
 import type { IJoinRequestRepository } from './repository/JoinRequestRepository.js';
@@ -233,6 +234,17 @@ describe('Group join requests', () => {
       code: 'CONFLICT',
       details: { reason: 'ALREADY_IN_GROUP' },
     });
+  });
+
+  it('refuses the approval when the Student got another Group in the meantime', async () => {
+    await repo.createPending(GROUP_ID, STUDENT_ID);
+    repo.approveRequest = () => Promise.reject(new AlreadyInGroupError());
+
+    await expect(service.approveJoinRequest(REQUEST_ID, LEADER_ID)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      details: { reason: 'ALREADY_IN_GROUP' },
+    });
+    expect(published).toEqual([]);
   });
 
   it('lets the Group Leader approve a pending request', async () => {

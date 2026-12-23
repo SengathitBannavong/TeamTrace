@@ -48,6 +48,7 @@ Projects, Join Codes, co-Instructors, Groups and join requests.
 - A Project has a Term (`YYYYS`, S from 1 to 3, e.g. `20261`), a Course Code and a Class Code, set on create and changeable with `PATCH /projects/:projectId`, which also takes the end date.
 - Project responses carry `closesAt`: the end date plus 30 days (`closingDate` in `ProjectConfig.ts`). `GET /projects` lists active Projects first, then the archive, newest Term first.
 - [ProjectCloseScheduler.ts](../../server/src/infrastructure/scheduler/ProjectCloseScheduler.ts) calls `IProjectService.closeExpiredProjects` at startup and daily at 00:05 Asia/Ho_Chi_Minh. It closes active Projects whose end date is more than 30 days ago (BR-33, [ADR 0007](../adr/0007-close-projects-30-days-after-end-date.md)); running it twice changes nothing.
+- Creating a Group, approving a join request and `assignStudent` all read the Student's current Group through [activeMembership.ts](../../server/src/modules/project/repository/activeMembership.ts), which locks their `project_member` row, so two requests at once cannot put them in two Groups (BR-01).
 - `GET /projects/:projectId/groups` (`IGroupService.listProjectGroups`) lists a Project's Groups with their members for the Project's Instructors and Students.
 
 ## task (M3)
@@ -67,7 +68,7 @@ Linking a Group's repository and each Student's GitHub account, and syncing acti
 
 GitHub is reached only through [subsystem/github](../../server/src/subsystem/github/). The sync is started by [SyncScheduler.ts](../../server/src/infrastructure/scheduler/SyncScheduler.ts) or `POST /groups/:groupId/repository/sync`. Without `GITHUB_APP_ID` and the key path in `.env` the module still starts, the scheduler is not started (the log says `GitHub sync disabled`) and the GitHub-backed endpoints answer 503. A server restart first recovers sync runs that were left running (`startSyncSchedulerAfterRecovery`).
 
-Not built: unattributed commit claims (UC12).
+Commits whose author email matches no Student are listed in `GET /groups/:groupId/unattributed-commits`. A Student claims an email with `POST /groups/:groupId/email-claims`, and the Group Leader (the Instructor, when the Leader is the one claiming) decides it through `POST /email-claims/:claimId/approve` and `/reject` (UC12, [GitClaimController.ts](../../server/src/modules/git/controller/GitClaimController.ts) · [GitClaimService.ts](../../server/src/modules/git/service/GitClaimService.ts) · [EmailClaimRepository.ts](../../server/src/modules/git/repository/EmailClaimRepository.ts) · [EmailClaim.ts](../../server/src/modules/git/domain/EmailClaim.ts)).
 
 ## peerreview (M5)
 
