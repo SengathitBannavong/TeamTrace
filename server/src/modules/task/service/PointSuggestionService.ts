@@ -1,5 +1,10 @@
 import { AppError } from '../../../common/http/errors.js';
-import type { ILLMService, PointSuggestion } from '../../../subsystem/llm/ILLMService.js';
+import {
+  InvalidSuggestionException,
+  LLMUnavailableException,
+  type ILLMService,
+  type PointSuggestion,
+} from '../../../subsystem/llm/ILLMService.js';
 import type { IGroupService } from '../../project/service/GroupService.js';
 
 export type PointSuggestionResult =
@@ -13,7 +18,20 @@ export interface IPointSuggestionService {
   ): Promise<PointSuggestionResult>;
 }
 
-export const NO_SUGGESTION = 'Không thể gợi ý lúc này, vui lòng tự chọn điểm.';
+// UI-R7: the cause and what to do next. The Leader can always choose the points themselves.
+const NO_SUGGESTION = {
+  TIMEOUT: 'AI trả lời quá lâu. Hãy thử lại hoặc tự chọn điểm.',
+  QUOTA: 'Dịch vụ AI đã hết lượt dùng lúc này. Hãy thử lại sau hoặc tự chọn điểm.',
+  OTHER: 'Không kết nối được dịch vụ AI. Hãy thử lại sau hoặc tự chọn điểm.',
+  UNCLEAR:
+    'AI chưa đưa ra được gợi ý phù hợp. Hãy mô tả Task rõ hơn rồi thử lại, hoặc tự chọn điểm.',
+};
+
+function whyNot(error: unknown): string {
+  if (error instanceof InvalidSuggestionException) return NO_SUGGESTION.UNCLEAR;
+  return NO_SUGGESTION[error instanceof LLMUnavailableException ? error.problem : 'OTHER'];
+}
+
 const LIMIT = 10;
 const WINDOW_MS = 60_000;
 
@@ -45,9 +63,9 @@ export class PointSuggestionService implements IPointSuggestionService {
 
     try {
       return { suggestion: await this.llm.suggestPoints(input.title, input.description) };
-    } catch {
+    } catch (error) {
       // Any LLM failure: the form keeps working without a suggestion.
-      return { suggestion: null, message: NO_SUGGESTION };
+      return { suggestion: null, message: whyNot(error) };
     }
   }
 

@@ -207,7 +207,7 @@ Body `{ title, description, deadline, complexityPoints, assigneeMemberId }`. Rul
 | Errors | 403; 409 `INVALID_TRANSITION` | 403; 409 | 400; 403; 409 |
 
 ### POST `/groups/:groupId/tasks/suggest-points` (UC28)
-Body `{ title, description }` — only these go to the LLM. → `200 { suggestion: { points, overFive, reason, splitParts } }`, or `200 { suggestion: null, message }` on timeout (10 s), quota, 5xx or invalid output. 400 without title; 403 not Leader; 404 when the feature is off; 409 Project closed; 429 `RATE_LIMITED`. Nothing stored (BR-28). Rate limit 10 requests / minute / user (per server process).
+Body `{ title, description }` — only these go to the LLM. → `200 { suggestion: { points, overFive, reason, splitParts } }`, or `200 { suggestion: null, message }` on timeout (10 s), quota, 5xx, invalid output or a Task too vague to estimate; `message` names which of these it was, in Vietnamese. 400 without title; 403 not Leader; 404 when the feature is off; 409 Project closed; 429 `RATE_LIMITED`. Nothing stored (BR-28). Rate limit 10 requests / minute / user (per server process).
 
 ### GET `/tasks/:taskId/comments` · POST `/tasks/:taskId/comments` (UC11, FR14)
 

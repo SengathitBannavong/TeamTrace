@@ -1,6 +1,9 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { LLMUnavailableException } from '../../subsystem/llm/ILLMService.js';
+import {
+  InvalidSuggestionException,
+  LLMUnavailableException,
+} from '../../subsystem/llm/ILLMService.js';
 import { buildTaskApp } from './testing/taskApp.js';
 
 const suggest = (t: ReturnType<typeof buildTaskApp>, cookie: string, body: object) =>
@@ -30,10 +33,16 @@ describe('POST /groups/:groupId/tasks/suggest-points (US-45)', () => {
     expect(res.body.suggestion.splitParts.length).toBeGreaterThan(1);
   });
 
-  it('answers suggestion null when the LLM fails', async () => {
+  it.each([
+    [new LLMUnavailableException('slow', {}, 'TIMEOUT'), 'quá lâu'],
+    [new LLMUnavailableException('HTTP 429', {}, 'QUOTA'), 'hết lượt'],
+    [new LLMUnavailableException('down'), 'Không kết nối được'],
+    [new InvalidSuggestionException('not JSON'), 'mô tả Task rõ hơn'],
+    [new Error('bug'), 'Không kết nối được'],
+  ])('answers suggestion null with the cause when the LLM fails: %s', async (error, cause) => {
     const t = buildTaskApp({
       suggestPoints: async () => {
-        throw new LLMUnavailableException('down');
+        throw error;
       },
     });
     const res = await suggest(t, t.leader.cookie, { title: 'Đăng nhập' });
@@ -41,7 +50,7 @@ describe('POST /groups/:groupId/tasks/suggest-points (US-45)', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       suggestion: null,
-      message: 'Không thể gợi ý lúc này, vui lòng tự chọn điểm.',
+      message: expect.stringContaining(cause),
     });
   });
 

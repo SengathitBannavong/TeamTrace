@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { errorMessage } from '@/api/errorMessage';
 import { ApiError } from '@/api/client';
 import type { Task } from '@/api/task';
 import {
@@ -58,6 +59,12 @@ describe('explainTaskError', () => {
       fields: [{ path: ['deadline'], message: 'x' }],
     });
     expect(explainTaskError(err)).toContain('thời gian của Project');
+  });
+
+  it('keeps the wait-a-minute text for too many AI suggestions', () => {
+    const text = errorMessage('RATE_LIMITED');
+    expect(explainTaskError(new ApiError(429, 'RATE_LIMITED', text))).toBe(text);
+    expect(text).toContain('một phút');
   });
 
   it('explains permission and closed Project errors', () => {

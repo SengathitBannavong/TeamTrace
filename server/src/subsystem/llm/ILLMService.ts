@@ -14,7 +14,11 @@ export interface ILLMService {
 
 // Timeout, quota, network error or 5xx.
 export class LLMUnavailableException extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
+  constructor(
+    message: string,
+    options?: { cause?: unknown },
+    readonly problem: 'TIMEOUT' | 'QUOTA' | 'OTHER' = 'OTHER',
+  ) {
     super(message, options);
     this.name = 'LLMUnavailableException';
   }
