@@ -1,4 +1,20 @@
 import type { NewProjectInput, StudentProject } from '@/api/projects';
+import { formatDate } from './date';
+
+/** The facts in the head of a Project page, for both roles. */
+export const projectFacts = (project: StudentProject) => [
+  { label: 'Học phần', value: project.courseCode },
+  { label: 'Lớp', value: project.classCode },
+  { label: 'Học kỳ', value: project.term },
+  {
+    label: 'Thời gian',
+    value: `${formatDate(project.startDate)} – ${formatDate(project.endDate)}`,
+  },
+  {
+    label: 'Trạng thái',
+    value: project.status === 'CLOSED' ? 'Đã đóng, chỉ xem' : 'Đang hoạt động',
+  },
+];
 
 export type TermGroup = { term: string; projects: StudentProject[] };
 export type ProjectSections = { active: TermGroup[]; archived: TermGroup[] };

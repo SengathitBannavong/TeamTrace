@@ -20,7 +20,6 @@ import { IndicatorBar } from '@/components/IndicatorBar';
 import { StudentName } from '@/components/StudentName';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Toaster } from '@/components/ui/sonner';
 import { formatDate } from '@/lib/date';
 import {
   INDICATORS,
@@ -97,7 +96,6 @@ export function InstructorGroupPage() {
 
   return (
     <div className="space-y-4">
-      <Toaster />
       <header>
         <Link
           to={`/instructor/projects/${data?.projectId ?? projectId}`}

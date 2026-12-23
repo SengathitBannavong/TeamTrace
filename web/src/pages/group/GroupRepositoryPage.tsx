@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
+import { toast } from 'sonner';
+import { cn } from 'cn';
 import { ApiError } from '@/api/client';
 import { gitApi, type CandidateRepository, type RepositoryStatus } from '@/api/git';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -56,6 +58,8 @@ export function GroupRepositoryPage() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   // The API decides who is Leader: the candidates call only succeeds for the Leader.
   const [candidates, setCandidates] = useState<CandidateRepository[] | null>(null);
+  // GitHub takes about a second to answer; until then we do not know whether this is the Leader.
+  const [checking, setChecking] = useState(true);
   const [selected, setSelected] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -93,7 +97,8 @@ export function GroupRepositoryPage() {
         } else {
           setCandidates(null);
         }
-      });
+      })
+      .finally(() => setChecking(false));
   }, [groupId, refresh]);
 
   const running = load.state === 'ready' && load.status?.lastRun?.status === 'RUNNING';
@@ -103,11 +108,12 @@ export function GroupRepositoryPage() {
     return () => clearTimeout(timer);
   }, [running, load, refresh]);
 
-  async function act(action: () => Promise<unknown>) {
+  async function act(action: () => Promise<unknown>, done: string) {
     setBusy(true);
     setActionError(null);
     try {
       await action();
+      toast.success(done);
       await refresh();
     } catch (err) {
       setActionError(explain(err));
@@ -128,25 +134,36 @@ export function GroupRepositoryPage() {
 
   const status = load.status;
   const picker = candidates && (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select value={selected} onValueChange={setSelected}>
-        <SelectTrigger className="w-72" aria-label="Chọn repository">
-          <SelectValue placeholder="Chọn repository đã cài GitHub App" />
-        </SelectTrigger>
-        <SelectContent>
-          {candidates.map((c) => (
-            <SelectItem key={c.githubRepoId} value={String(c.githubRepoId)}>
-              {c.fullName}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Button
-        disabled={busy || !selected}
-        onClick={() => void act(() => gitApi.link(groupId, Number(selected)))}
-      >
-        Liên kết
-      </Button>
+    <div className="space-y-2">
+      <div className={cn('flex flex-wrap items-center gap-2', !status && 'justify-center')}>
+        <Select value={selected} onValueChange={setSelected}>
+          <SelectTrigger className="w-72" aria-label="Chọn repository">
+            <SelectValue placeholder="Chọn repository đã cài GitHub App" />
+          </SelectTrigger>
+          <SelectContent>
+            {candidates.map((c) => (
+              <SelectItem key={c.githubRepoId} value={String(c.githubRepoId)}>
+                {c.fullName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          disabled={busy || !selected}
+          onClick={() =>
+            void act(
+              () => gitApi.link(groupId, Number(selected)),
+              'Đã liên kết repository. Đang đồng bộ…',
+            )
+          }
+        >
+          Liên kết
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Không thấy repository? Chủ repository cần cài GitHub App của hệ thống trên repository đó,
+        rồi bạn tải lại trang.
+      </p>
     </div>
   );
 
@@ -191,13 +208,18 @@ export function GroupRepositoryPage() {
                 phút.
               </p>
             )}
+            {checking && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Đang tải danh sách repository từ GitHub…
+              </p>
+            )}
             {candidates && (
               <>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     disabled={busy || running}
-                    onClick={() => void act(() => gitApi.syncNow(groupId))}
+                    onClick={() => void act(() => gitApi.syncNow(groupId), 'Đã bắt đầu đồng bộ.')}
                   >
                     Đồng bộ ngay
                   </Button>
@@ -217,9 +239,11 @@ export function GroupRepositoryPage() {
         <EmptyState
           title="Nhóm chưa liên kết repository"
           description={
-            candidates
-              ? 'Chọn một repository đã cài GitHub App của hệ thống. Hệ thống sẽ đồng bộ ngay sau khi liên kết.'
-              : 'Group Leader cần liên kết repository để hệ thống lấy dữ liệu làm việc của nhóm.'
+            checking
+              ? 'Đang tải danh sách repository từ GitHub…'
+              : candidates
+                ? 'Chọn một repository đã cài GitHub App của hệ thống. Hệ thống sẽ đồng bộ ngay sau khi liên kết.'
+                : 'Group Leader cần liên kết repository để hệ thống lấy dữ liệu làm việc của nhóm.'
           }
           action={picker || undefined}
         />
@@ -231,7 +255,7 @@ export function GroupRepositoryPage() {
         title="Huỷ liên kết repository?"
         description="Hệ thống ngừng đồng bộ repository này. Dữ liệu đã đồng bộ vẫn được giữ và vẫn được tính. Bạn có thể liên kết lại sau."
         confirmLabel="Huỷ liên kết"
-        onConfirm={() => void act(() => gitApi.unlink(groupId))}
+        onConfirm={() => void act(() => gitApi.unlink(groupId), 'Đã huỷ liên kết repository.')}
       />
     </div>
   );

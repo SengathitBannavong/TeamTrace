@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { gitApi, type EmailClaim, type UnattributedEmail } from '@/api/git';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
@@ -35,11 +36,12 @@ export function UnattributedCommitsCard({ groupId }: { groupId: string }) {
     void refresh();
   }, [refresh]);
 
-  async function act(action: () => Promise<unknown>) {
+  async function act(action: () => Promise<unknown>, done: string) {
     setBusy(true);
     setError(null);
     try {
       await action();
+      toast.success(done);
     } catch (err) {
       setError(message(err));
     } finally {
@@ -87,7 +89,12 @@ export function UnattributedCommitsCard({ groupId }: { groupId: string }) {
                     size="sm"
                     variant="outline"
                     disabled={busy || pendingMine.has(item.email)}
-                    onClick={() => void act(() => gitApi.claimEmail(groupId, item.email))}
+                    onClick={() =>
+                      void act(
+                        () => gitApi.claimEmail(groupId, item.email),
+                        'Đã gửi yêu cầu nhận commit.',
+                      )
+                    }
                   >
                     {pendingMine.has(item.email) ? 'Đang chờ duyệt' : 'Đây là commit của tôi'}
                   </Button>
@@ -113,7 +120,12 @@ export function UnattributedCommitsCard({ groupId }: { groupId: string }) {
                       <Button
                         size="sm"
                         disabled={busy}
-                        onClick={() => void act(() => gitApi.decideClaim(claim.id, 'approve'))}
+                        onClick={() =>
+                          void act(
+                            () => gitApi.decideClaim(claim.id, 'approve'),
+                            'Đã duyệt yêu cầu nhận commit.',
+                          )
+                        }
                       >
                         Duyệt
                       </Button>
@@ -121,7 +133,12 @@ export function UnattributedCommitsCard({ groupId }: { groupId: string }) {
                         size="sm"
                         variant="outline"
                         disabled={busy}
-                        onClick={() => void act(() => gitApi.decideClaim(claim.id, 'reject'))}
+                        onClick={() =>
+                          void act(
+                            () => gitApi.decideClaim(claim.id, 'reject'),
+                            'Đã từ chối yêu cầu nhận commit.',
+                          )
+                        }
                       >
                         Từ chối
                       </Button>

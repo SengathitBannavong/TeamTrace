@@ -1,18 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
 import { feedbackApi, type FeedbackRecipientGroup, type InstructorFeedback } from '@/api/feedback';
 import { EmptyState } from '@/components/EmptyState';
+import { FeedbackList } from '@/components/FeedbackList';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { formatDate } from '@/lib/date';
 import { nameWithCode } from '@/lib/grouping';
 import { useProject } from './InstructorProjectLayout';
 
 const CONTENT_MAX = 2000;
-const RECENT = 5;
 const SELECT = 'h-9 w-full rounded-md border bg-card px-3';
 
 export function InstructorFeedbackPage() {
@@ -21,7 +19,6 @@ export function InstructorFeedbackPage() {
   const [params, setParams] = useSearchParams();
   const [groups, setGroups] = useState<FeedbackRecipientGroup[] | null>(null);
   const [sent, setSent] = useState<{ groupId: string; items: InstructorFeedback[] } | null>(null);
-  const [allFor, setAllFor] = useState<string | null>(null);
   const [content, setContent] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -79,7 +76,6 @@ export function InstructorFeedbackPage() {
   if (!group) return <EmptyState title="Project chưa có Group" />;
 
   const items = sent?.groupId === groupId ? sent?.items : undefined;
-  const shown = allFor === groupId ? items : items?.slice(0, RECENT);
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-5">
@@ -166,42 +162,15 @@ export function InstructorFeedbackPage() {
         ) : items.length === 0 ? (
           <EmptyState title="Group này chưa có nhận xét" />
         ) : (
-          <div className="divide-y overflow-hidden rounded-xl border bg-card text-sm">
-            {shown?.map((item) => (
-              // One name for all: opening a row closes the other one, so the list stays short.
-              <details key={item.id} name="feedback" className="group">
-                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-muted [&::-webkit-details-marker]:hidden">
-                  <span className="min-w-0 flex-1 truncate font-medium sm:w-48 sm:flex-none">
-                    {item.studentName
-                      ? nameWithCode({ name: item.studentName, studentCode: item.studentCode })
-                      : 'Toàn Group'}
-                  </span>
-                  <span className="order-last w-full truncate text-secondary-foreground group-open:invisible max-sm:group-open:hidden sm:order-none sm:w-0 sm:flex-1">
-                    {item.content}
-                  </span>
-                  <time dateTime={item.createdAt} className="text-xs text-muted-foreground">
-                    {formatDate(item.createdAt)}
-                  </time>
-                  <ChevronDown
-                    aria-hidden
-                    className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
-                  />
-                </summary>
-                <p className="max-h-60 overflow-y-auto px-4 pb-4 wrap-anywhere whitespace-pre-wrap">
-                  {item.content}
-                </p>
-              </details>
-            ))}
-            {items.length > RECENT && (
-              <button
-                type="button"
-                className="w-full px-4 py-2.5 text-primary hover:bg-muted"
-                onClick={() => setAllFor(allFor === groupId ? null : group.id)}
-              >
-                {allFor === groupId ? 'Thu gọn' : `Xem ${items.length - RECENT} nhận xét cũ hơn`}
-              </button>
-            )}
-          </div>
+          <FeedbackList
+            key={group.id}
+            items={items}
+            heading={(item) =>
+              item.studentName
+                ? nameWithCode({ name: item.studentName, studentCode: item.studentCode })
+                : 'Toàn Group'
+            }
+          />
         )}
       </section>
     </div>

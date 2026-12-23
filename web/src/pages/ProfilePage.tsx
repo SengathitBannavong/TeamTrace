@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import { githubAccountApi, type LinkedGithub } from '@/api/git';
 import { userApi } from '@/api/users';
 import { ApiError } from '@/api/client';
@@ -19,18 +20,12 @@ function failedField(err: ApiError): unknown {
   return fields?.[0]?.path?.[0];
 }
 
-type Notice = { kind: 'ok' | 'error'; text: string } | null;
-
-function NoticeLine({ notice }: { notice: Notice }) {
-  if (!notice) return null;
-  const color =
-    notice.kind === 'ok' ? 'bg-success-bg text-success-fg' : 'bg-danger-bg text-danger-fg';
+// Success is a toast; an error stays in the form, next to what must be corrected.
+function FormError({ text }: { text: string | null }) {
+  if (!text) return null;
   return (
-    <p
-      role={notice.kind === 'ok' ? 'status' : 'alert'}
-      className={`rounded-md px-3 py-2 text-sm ${color}`}
-    >
-      {notice.text}
+    <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-sm text-danger-fg">
+      {text}
     </p>
   );
 }
@@ -40,7 +35,7 @@ function ProfileForm() {
   const isStudent = user?.role === 'STUDENT';
   const [name, setName] = useState(user?.name ?? '');
   const [studentCode, setStudentCode] = useState(user?.studentCode ?? '');
-  const [notice, setNotice] = useState<Notice>(null);
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const unchanged =
     name.trim() === user?.name && studentCode.trim().toUpperCase() === (user?.studentCode ?? '');
@@ -48,22 +43,20 @@ function ProfileForm() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setNotice(null);
+    setError(null);
     try {
       const updated = await updateProfile(name, isStudent ? studentCode : undefined);
       setName(updated.name);
       setStudentCode(updated.studentCode ?? '');
-      setNotice({ kind: 'ok', text: 'Đã cập nhật hồ sơ.' });
+      toast.success('Đã cập nhật hồ sơ.');
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text:
-          err instanceof ApiError && failedField(err) === 'name'
-            ? 'Tên hiển thị phải có từ 1 đến 100 ký tự.'
-            : err instanceof ApiError
-              ? err.message
-              : 'Không thể lưu hồ sơ. Vui lòng thử lại.',
-      });
+      setError(
+        err instanceof ApiError && failedField(err) === 'name'
+          ? 'Tên hiển thị phải có từ 1 đến 100 ký tự.'
+          : err instanceof ApiError
+            ? err.message
+            : 'Không thể lưu hồ sơ. Vui lòng thử lại.',
+      );
     } finally {
       setSaving(false);
     }
@@ -96,7 +89,7 @@ function ProfileForm() {
           </span>
         </label>
       )}
-      <NoticeLine notice={notice} />
+      <FormError text={error} />
       <Button type="submit" disabled={saving || !name.trim() || unchanged}>
         {saving ? 'Đang lưu…' : 'Lưu'}
       </Button>
@@ -108,33 +101,32 @@ function PasswordForm() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [notice, setNotice] = useState<Notice>(null);
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (next !== confirm) {
-      setNotice({ kind: 'error', text: 'Mật khẩu mới nhập lại không khớp.' });
+      setError('Mật khẩu mới nhập lại không khớp.');
       return;
     }
     setSaving(true);
-    setNotice(null);
+    setError(null);
     try {
       await userApi.changePassword(current, next);
       setCurrent('');
       setNext('');
       setConfirm('');
-      setNotice({ kind: 'ok', text: 'Đã đổi mật khẩu.' });
+      toast.success('Đã đổi mật khẩu.');
     } catch (err) {
       const wrongCurrent = err instanceof ApiError && failedField(err) === 'currentPassword';
-      setNotice({
-        kind: 'error',
-        text: wrongCurrent
+      setError(
+        wrongCurrent
           ? 'Mật khẩu hiện tại không đúng.'
           : err instanceof ApiError && err.code === 'VALIDATION_ERROR'
             ? 'Mật khẩu mới phải có từ 8 đến 72 ký tự.'
             : 'Không thể đổi mật khẩu. Vui lòng thử lại.',
-      });
+      );
     } finally {
       setSaving(false);
     }
@@ -162,7 +154,7 @@ function PasswordForm() {
       {field('Mật khẩu hiện tại', current, setCurrent, 'current-password')}
       {field('Mật khẩu mới', next, setNext, 'new-password')}
       {field('Nhập lại mật khẩu mới', confirm, setConfirm, 'new-password')}
-      <NoticeLine notice={notice} />
+      <FormError text={error} />
       <Button type="submit" disabled={saving}>
         {saving ? 'Đang lưu…' : 'Đổi mật khẩu'}
       </Button>
@@ -223,11 +215,8 @@ function GithubCard() {
     try {
       await githubAccountApi.unlink();
       setAccount(null);
-      setShown({
-        error: false,
-        title: 'Đã huỷ liên kết GitHub',
-        text: 'Bạn có thể liên kết lại bất cứ lúc nào.',
-      });
+      setShown(undefined);
+      toast.success('Đã huỷ liên kết GitHub. Bạn có thể liên kết lại bất cứ lúc nào.');
     } catch {
       setShown(GITHUB_MESSAGE.error);
     }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import { getGroupReport, type GroupReport } from '@/api/report';
+import { DetailHeader } from '@/components/DetailHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { IndicatorBar } from '@/components/IndicatorBar';
 import { formatDate } from '@/lib/date';
@@ -33,19 +34,26 @@ export function LeaderGroupIndicatorsPage() {
 
   return (
     <div className="space-y-4">
-      <header>
-        <Link to="/student/indicators" className="text-sm text-muted-foreground hover:underline">
-          ← Chỉ số của tôi
-        </Link>
-        <h1 className="text-xl font-semibold">Indicator của {report?.name ?? 'Group'}</h1>
-        <p className="text-sm text-muted-foreground">
+      <DetailHeader
+        as="h2"
+        title={`Indicator của ${report?.name ?? 'Group'}`}
+        facts={
+          report
+            ? [
+                { label: 'Thành viên', value: `${report.members.length} Student` },
+                {
+                  label: 'Phân tích gần nhất',
+                  value: report.analysisRun && formatDate(report.analysisRun.finishedAt),
+                },
+              ]
+            : []
+        }
+      >
+        <p className="text-sm text-secondary-foreground">
           Chỉ gồm Indicator từ Task và Git (I1–I5). Contribution Score, cờ và Peer Review của thành
           viên khác chỉ giảng viên xem được.
-          {report?.analysisRun &&
-            ` Phân tích gần nhất: ${formatDate(report.analysisRun.finishedAt)}.`}
         </p>
-      </header>
-
+      </DetailHeader>
       {error ? (
         <EmptyState title="Không tải được Indicator" description={error} />
       ) : !report ? (

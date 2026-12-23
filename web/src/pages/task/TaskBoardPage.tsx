@@ -7,17 +7,19 @@ import { EmptyState } from '@/components/EmptyState';
 import { TaskCard } from '@/components/TaskCard';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Toaster } from '@/components/ui/sonner';
 import {
   ACTION_DONE,
   ACTION_LABEL,
   BOARD_COLUMNS,
+  NO_FILTER,
   actionsFor,
   canManage,
   explainTaskError,
+  filterTasks,
   isOverdue,
   taskCode,
   tasksByStatus,
+  type TaskFilter,
 } from '@/lib/task';
 import { ReturnTaskDialog } from './ReturnTaskDialog';
 import { TaskDetailDialog } from './TaskDetailDialog';
@@ -30,6 +32,7 @@ export function TaskBoardPage() {
   const { groupId = '' } = useParams();
   const [searchParams] = useSearchParams();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const [creating, setCreating] = useState(false);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [returning, setReturning] = useState<Task | null>(null);
@@ -74,6 +77,7 @@ export function TaskBoardPage() {
   async function create(draft: TaskDraft) {
     const { task } = await taskApi.create(groupId, draft);
     setCreating(false);
+    setFilter(NO_FILTER); // the new card must be visible
     updateTasks((tasks) => [...tasks, task]);
     toast.success(`Đã tạo Task "${task.title}" và báo cho người thực hiện.`);
   }
@@ -113,11 +117,9 @@ export function TaskBoardPage() {
 
   const actionsOf = (task: Task) => {
     const actions = actionsFor(task, board);
+    if (actions.length === 0) return null;
     return (
       <div className="flex flex-wrap gap-2 pt-1">
-        <Button size="sm" variant="ghost" onClick={() => setViewingId(task.id)}>
-          Chi tiết
-        </Button>
         {actions.map((action) => (
           <Button
             key={action}
@@ -135,12 +137,11 @@ export function TaskBoardPage() {
 
   return (
     <div className="space-y-4">
-      <Toaster />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Bảng Task của nhóm</h1>
         {isLeader && <Button onClick={() => setCreating(true)}>Tạo Task</Button>}
       </div>
-      {board.tasks.length === 0 && (
+      {board.tasks.length === 0 ? (
         <EmptyState
           title="Nhóm chưa có Task nào"
           description={
@@ -149,8 +150,16 @@ export function TaskBoardPage() {
               : 'Group Leader sẽ tạo Task và giao cho các thành viên.'
           }
         />
+      ) : (
+        <>
+          <TaskFilters board={board} filter={filter} onChange={setFilter} />
+          <KanbanBoard
+            tasks={filterTasks(board.tasks, filter)}
+            actionsOf={actionsOf}
+            onOpen={(task) => setViewingId(task.id)}
+          />
+        </>
       )}
-      <KanbanBoard tasks={board.tasks} actionsOf={actionsOf} />
       <TaskDetailDialog
         task={viewing}
         onOpenChange={(open) => !open && setViewingId(null)}
@@ -203,10 +212,70 @@ export function TaskBoardPage() {
   );
 }
 
-// US-18 AC4: one column per row on a phone, four side by side on a wide screen.
-type KanbanBoardProps = { tasks: Task[]; actionsOf: (task: Task) => ReactNode };
+type TaskFiltersProps = {
+  board: TaskBoard;
+  filter: TaskFilter;
+  onChange: (filter: TaskFilter) => void;
+};
 
-function KanbanBoard({ tasks, actionsOf }: KanbanBoardProps) {
+function TaskFilters({ board, filter, onChange }: TaskFiltersProps) {
+  const me = board.viewer.memberId;
+  const mine = me !== null && filter.memberId === me;
+  const overdue = filterTasks(board.tasks, { ...filter, overdueOnly: true }).length;
+  const chip = (label: string, pressed: boolean, next: TaskFilter) => (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-pressed={pressed}
+      className={pressed ? 'border-primary bg-info-bg text-info-fg' : ''}
+      onClick={() => onChange(next)}
+    >
+      {label}
+    </Button>
+  );
+  return (
+    <div role="group" aria-label="Lọc Task" className="flex flex-wrap items-center gap-2">
+      {chip('Tất cả', !filter.memberId && !filter.overdueOnly, NO_FILTER)}
+      {me && chip('Của tôi', mine, { ...filter, memberId: mine ? '' : me })}
+      {chip(`Quá hạn (${overdue})`, filter.overdueOnly, {
+        ...filter,
+        overdueOnly: !filter.overdueOnly,
+      })}
+      <select
+        aria-label="Lọc theo thành viên"
+        className="h-8 max-w-full rounded-md border bg-card px-2 text-sm sm:ml-auto"
+        value={filter.memberId}
+        onChange={(event) => onChange({ ...filter, memberId: event.target.value })}
+      >
+        <option value="">Mọi thành viên</option>
+        {board.members.map((member) => (
+          <option key={member.memberId} value={member.memberId}>
+            {member.name}
+            {member.memberId === me && ' (bạn)'}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// US-18 AC4: one column per row on a phone, four side by side on a wide screen.
+type KanbanBoardProps = {
+  tasks: Task[];
+  actionsOf: (task: Task) => ReactNode;
+  onOpen: (task: Task) => void;
+};
+
+const EMPTY_COLUMN: Record<Task['status'], string> = {
+  TODO: 'Không có Task chờ làm.',
+  IN_PROGRESS: 'Không có Task đang làm.',
+  IN_REVIEW: 'Không có Task chờ duyệt.',
+  DONE: 'Không có Task hoàn thành.',
+};
+const DONE_SHOWN = 5;
+
+function KanbanBoard({ tasks, actionsOf, onOpen }: KanbanBoardProps) {
+  const [allDone, setAllDone] = useState(false);
   const columns = tasksByStatus(tasks);
   const now = new Date();
   return (
@@ -223,7 +292,13 @@ function KanbanBoard({ tasks, actionsOf }: KanbanBoardProps) {
               {columns[status].length}
             </span>
           </h2>
-          {columns[status].map((task) => (
+          {columns[status].length === 0 && (
+            <p className="text-xs text-muted-foreground">{EMPTY_COLUMN[status]}</p>
+          )}
+          {(status === 'DONE' && !allDone
+            ? columns.DONE.slice(0, DONE_SHOWN)
+            : columns[status]
+          ).map((task) => (
             <TaskCard
               key={task.id}
               code={taskCode(task)}
@@ -233,9 +308,20 @@ function KanbanBoard({ tasks, actionsOf }: KanbanBoardProps) {
               dueDate={task.deadline}
               overdue={isOverdue(task, now)}
               action={actionsOf(task)}
+              onOpen={() => onOpen(task)}
               className="break-words"
             />
           ))}
+          {status === 'DONE' && columns.DONE.length > DONE_SHOWN && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={allDone}
+              onClick={() => setAllDone(!allDone)}
+            >
+              {allDone ? 'Thu gọn' : `Xem tất cả (${columns.DONE.length})`}
+            </Button>
+          )}
         </section>
       ))}
     </div>

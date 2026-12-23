@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemberFlag } from '@/api/report';
-import { indicatorRows, openFlags, scoreText } from './myIndicators';
+import { indicatorRows, openFlags, scoreMeaning, scoreText } from './myIndicators';
 
 const run = { id: 'r', finishedAt: '2026-12-08T06:00:00Z', mode: 'HYBRID' };
 
@@ -29,6 +29,17 @@ describe('scoreText', () => {
       'Chưa đủ dữ liệu để tính',
     );
     expect(scoreText({ analysisRun: null, contributionScore: null })).toBe('Chưa có phân tích');
+  });
+});
+
+describe('scoreMeaning', () => {
+  it('compares the shown score with the Group average', () => {
+    expect([0.77, 0.95, 1.05, 1.06].map(scoreMeaning)).toEqual([
+      'thấp hơn trung bình Group',
+      'bằng trung bình Group',
+      'bằng trung bình Group',
+      'cao hơn trung bình Group',
+    ]);
   });
 });
 

@@ -41,9 +41,12 @@ export function StudentGroupsPage() {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {projects.map((project) => (
-            <li key={project.id} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+            <li key={project.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
               <div>
-                <h2 className="font-semibold">{project.name}</h2>
+                <h2 className="font-semibold wrap-anywhere">{project.name}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {project.courseCode} · Lớp {project.classCode} · Học kỳ {project.term}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {project.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã đóng'}
                   {project.groupingLocked && ' · Đã khoá chia Group'}

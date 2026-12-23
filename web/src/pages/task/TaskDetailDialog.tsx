@@ -77,8 +77,13 @@ function TaskHistory({ task }: { task: Task }) {
   }, [task]);
 
   return (
-    <section className="space-y-2 border-t pt-3">
-      <h3 className="text-sm font-semibold">Lịch sử Task</h3>
+    <details className="space-y-2 border-t pt-3">
+      <summary className="cursor-pointer text-sm font-semibold">
+        Lịch sử Task
+        {history.state === 'ready' && (
+          <span className="font-normal text-muted-foreground"> ({history.entries.length})</span>
+        )}
+      </summary>
       {history.state === 'loading' && <p className="text-sm">Đang tải…</p>}
       {history.state === 'error' && <p className="text-sm text-danger-fg">{history.message}</p>}
       {history.state === 'ready' &&
@@ -96,6 +101,6 @@ function TaskHistory({ task }: { task: Task }) {
             ))}
           </ol>
         ))}
-    </section>
+    </details>
   );
 }

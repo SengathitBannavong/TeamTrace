@@ -1,5 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Bell, Menu } from 'lucide-react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import {
+  Archive,
+  Bell,
+  ChartColumn,
+  Flag,
+  FolderKanban,
+  LayoutDashboard,
+  Menu,
+  MessageSquare,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Role } from '@/api/auth';
 import { notificationsApi } from '@/api/notifications';
@@ -8,28 +19,53 @@ import { ROLE_LABEL } from '@/auth/roles';
 import { Avatar } from '@/components/TaskCard';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Toaster } from '@/components/ui/sonner';
 import { loadPendingFlags, type PendingFlags } from '@/lib/pendingFlags';
 import { cn } from 'cn';
 
-type NavItem = { to: string; label: string };
+type NavItem = {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** Paths of the sub-pages that keep this entry highlighted. */
+  below?: string[];
+  /** Starts a new part of the menu under this heading. */
+  section?: string;
+};
 
+// Main pages only: the sub-pages of a Project are tabs on its page (StudentProjectLayout,
+// InstructorProjectLayout), so the menu stays short however many Projects there are.
 // Only screens that exist: whoever builds a new screen adds its entry in the same PR (#151).
 const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
-    { to: '/student', label: 'Tổng quan của tôi' },
-    { to: '/student/groups', label: 'Project & Group' },
-    { to: '/student/feedback', label: 'Nhận xét từ giảng viên' },
-    { to: '/student/peer-review', label: 'Peer Review' },
-    { to: '/student/indicators', label: 'Chỉ số của tôi' },
-    { to: '/student/flags', label: 'Cờ đóng góp' },
+    { to: '/student', label: 'Tổng quan của tôi', icon: LayoutDashboard },
+    {
+      to: '/student/groups',
+      label: 'Project & Group',
+      icon: FolderKanban,
+      below: ['/student/groups/', '/student/projects/', '/groups/'],
+    },
+    {
+      to: '/student/indicators',
+      label: 'Chỉ số của tôi',
+      icon: ChartColumn,
+      section: 'Đóng góp của tôi',
+    },
+    { to: '/student/flags', label: 'Cờ đóng góp', icon: Flag, below: ['/student/flags/'] },
+    {
+      to: '/student/peer-review',
+      label: 'Peer Review',
+      icon: Users,
+      section: 'Đánh giá và nhận xét',
+    },
+    { to: '/student/feedback', label: 'Nhận xét từ giảng viên', icon: MessageSquare },
   ],
-  // The rest belongs to one Project: the menu lists the Projects, InstructorProjectLayout has the tabs.
   INSTRUCTOR: [
-    { to: '/instructor', label: 'Dashboard' },
-    { to: '/instructor/flags', label: 'Cờ cần xem xét' },
-    { to: '/instructor/archive', label: 'Lưu trữ' },
+    { to: '/instructor', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/instructor/flags', label: 'Cờ cần xem xét', icon: Flag },
+    { to: '/instructor/archive', label: 'Lưu trữ', icon: Archive },
   ],
-  ADMIN: [{ to: '/admin', label: 'Quản lý tài khoản' }],
+  ADMIN: [{ to: '/admin', label: 'Quản lý tài khoản', icon: Users }],
 };
 
 // More than this and the menu links to the Dashboard instead.
@@ -38,7 +74,9 @@ const MENU_PROJECTS = 5;
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     'flex items-center justify-between rounded-md px-3 py-2 text-sm',
-    isActive ? 'bg-accent font-semibold text-primary' : 'text-secondary-foreground hover:bg-muted',
+    isActive
+      ? 'bg-accent font-semibold text-primary'
+      : 'font-medium text-foreground hover:bg-muted',
   );
 
 function CountBadge({ count }: { count: number }) {
@@ -47,6 +85,14 @@ function CountBadge({ count }: { count: number }) {
     <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
       {count}
     </span>
+  );
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+      {children}
+    </div>
   );
 }
 
@@ -80,16 +126,27 @@ function SidebarContent({ role, unread, pending, name, onNavigate, onLogout }: S
       <Brand />
       <nav className="my-4 flex min-h-0 flex-col gap-1 overflow-y-auto">
         {NAV[role].map((item) => (
-          <NavLink key={item.to} to={item.to} end className={linkClass} onClick={onNavigate}>
-            {item.label}
-            {item.to === '/instructor/flags' && <CountBadge count={pendingCount} />}
-          </NavLink>
+          <Fragment key={item.to}>
+            {item.section && <SectionTitle>{item.section}</SectionTitle>}
+            <NavLink
+              to={item.to}
+              end
+              className={({ isActive }) =>
+                linkClass({
+                  isActive: isActive || !!item.below?.some((path) => pathname.startsWith(path)),
+                })
+              }
+              onClick={onNavigate}
+            >
+              <span className="flex items-center gap-2">
+                <item.icon aria-hidden className="size-4 shrink-0" />
+                {item.label}
+              </span>
+              {item.to === '/instructor/flags' && <CountBadge count={pendingCount} />}
+            </NavLink>
+          </Fragment>
         ))}
-        {pending.length > 0 && (
-          <div className="mt-4 mb-1 px-3 text-xs font-medium text-muted-foreground">
-            Project đang diễn ra
-          </div>
-        )}
+        {pending.length > 0 && <SectionTitle>Project đang diễn ra</SectionTitle>}
         {listed.map(({ project }) => (
           <NavLink
             key={project.id}
@@ -196,6 +253,8 @@ export function AppLayout() {
           />
         </SheetContent>
       </Sheet>
+      {/* The only one: a page calls toast(), and the message survives a change of page. */}
+      <Toaster />
       <main className="min-w-0 flex-1 p-4 md:p-(--gutter)">
         <div className="mx-auto max-w-(--content-max)">
           <Outlet />

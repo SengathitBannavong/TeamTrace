@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
 import { projectApi, type CoInstructor, type IndicatorWeights } from '@/api/projects';
 import { useAuth } from '@/auth/AuthContext';
@@ -14,8 +15,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { INDICATOR_CODES, validateSettings, weightTotal, type SettingsForm } from '@/lib/project';
 import { INDICATORS } from '@/lib/report';
-
-type Notice = { ok: boolean; text: string };
 
 function explain(err: unknown): string {
   if (!(err instanceof ApiError)) return 'Không thể kết nối máy chủ. Vui lòng thử lại.';
@@ -52,8 +51,8 @@ export function ProjectSettingsDialog({
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [settingsNotice, setSettingsNotice] = useState<Notice | null>(null);
-  const [staffNotice, setStaffNotice] = useState<Notice | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [staffError, setStaffError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -75,16 +74,17 @@ export function ProjectSettingsDialog({
     event.preventDefault();
     if (!form) return;
     const invalid = validateSettings(form);
-    if (invalid) return setSettingsNotice({ ok: false, text: invalid });
+    if (invalid) return setSettingsError(invalid);
     setBusy(true);
     try {
       const weights = Object.fromEntries(
         INDICATOR_CODES.map((code) => [code, Number(form[code])]),
       ) as IndicatorWeights;
       await projectApi.update(projectId, { weights, flagThresholdK: Number(form.k) });
-      setSettingsNotice({ ok: true, text: 'Đã lưu. Lần phân tích tiếp theo dùng giá trị mới.' });
+      setSettingsError(null);
+      toast.success('Đã lưu. Lần phân tích tiếp theo dùng giá trị mới.');
     } catch (err) {
-      setSettingsNotice({ ok: false, text: explain(err) });
+      setSettingsError(explain(err));
     } finally {
       setBusy(false);
     }
@@ -97,9 +97,10 @@ export function ProjectSettingsDialog({
       const { instructor } = await projectApi.addInstructor(projectId, email.trim());
       setInstructors((current) => [...current, instructor]);
       setEmail('');
-      setStaffNotice({ ok: true, text: `Đã thêm ${instructor.name}.` });
+      setStaffError(null);
+      toast.success(`Đã thêm ${instructor.name}.`);
     } catch (err) {
-      setStaffNotice({ ok: false, text: explainAdd(err) });
+      setStaffError(explainAdd(err));
     } finally {
       setBusy(false);
     }
@@ -110,9 +111,10 @@ export function ProjectSettingsDialog({
     try {
       await projectApi.removeInstructor(projectId, instructor.id);
       setInstructors((current) => current.filter((item) => item.id !== instructor.id));
-      setStaffNotice({ ok: true, text: `Đã gỡ ${instructor.name}.` });
+      setStaffError(null);
+      toast.success(`Đã gỡ ${instructor.name}.`);
     } catch (err) {
-      setStaffNotice({ ok: false, text: explain(err) });
+      setStaffError(explain(err));
     } finally {
       setBusy(false);
     }
@@ -166,7 +168,7 @@ export function ProjectSettingsDialog({
                   onChange={(e) => setForm({ ...form, k: e.target.value })}
                 />
               </div>
-              <NoticeLine notice={settingsNotice} />
+              <ErrorLine text={settingsError} />
               <div className="flex justify-end">
                 <Button type="submit" disabled={busy}>
                   Lưu cài đặt
@@ -214,7 +216,7 @@ export function ProjectSettingsDialog({
                   Thêm
                 </Button>
               </form>
-              <NoticeLine notice={staffNotice} />
+              <ErrorLine text={staffError} />
             </section>
           </>
         )}
@@ -223,14 +225,11 @@ export function ProjectSettingsDialog({
   );
 }
 
-function NoticeLine({ notice }: { notice: Notice | null }) {
-  if (!notice) return null;
+function ErrorLine({ text }: { text: string | null }) {
+  if (!text) return null;
   return (
-    <p
-      role={notice.ok ? 'status' : 'alert'}
-      className={notice.ok ? 'text-sm text-muted-foreground' : 'text-sm text-danger-fg'}
-    >
-      {notice.text}
+    <p role="alert" className="text-sm text-danger-fg">
+      {text}
     </p>
   );
 }

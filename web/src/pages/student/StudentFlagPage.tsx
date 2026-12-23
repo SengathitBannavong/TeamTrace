@@ -9,12 +9,14 @@ import {
   type FlagDetail,
   type FlagIndicatorExplanation,
 } from '@/api/flags';
+import { projectApi } from '@/api/projects';
 import { AiNotice } from '@/components/AiNotice';
+import { DetailHeader } from '@/components/DetailHeader';
 import { EmptyState } from '@/components/EmptyState';
-import { FlagBadge } from '@/components/FlagBadge';
+import { FlagExplanation } from '@/components/FlagExplanation';
+import { FlagStatusBadge } from '@/components/FlagStatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Toaster } from '@/components/ui/sonner';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate } from '@/lib/date';
 import {
@@ -22,6 +24,7 @@ import {
   CONTENT_MAX,
   explanationErrors,
   LINK_MAX,
+  NEXT_STEP,
   requestMessage,
   submitErrorMessage,
 } from '@/lib/flagExplanation';
@@ -29,6 +32,7 @@ import {
 export function StudentFlagPage() {
   const { flagId = '' } = useParams();
   const [detail, setDetail] = useState<FlagDetail | null>(null);
+  const [projectName, setProjectName] = useState<string>();
   const [why, setWhy] = useState<FlagIndicatorExplanation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -45,6 +49,11 @@ export function StudentFlagPage() {
         setDetail(d);
         setWhy(w);
         setError(null);
+        // Without its name the page still shows the Group.
+        projectApi
+          .get(d.flag.projectId)
+          .then(({ project }) => active && setProjectName(project.name))
+          .catch(() => undefined);
       })
       .catch((err: unknown) => {
         if (active) setError(err instanceof ApiError ? err.message : 'Không thể tải cờ.');
@@ -76,16 +85,39 @@ export function StudentFlagPage() {
   }
 
   const flag = detail?.flag;
+  const last = detail?.events.at(-1);
+  const decidedAt =
+    flag?.status === 'CONFIRMED' || flag?.status === 'REJECTED' ? last?.occurredAt : undefined;
   const request = detail ? requestMessage(detail.events) : null;
 
   return (
     <div className="space-y-4">
-      <Toaster />
       <header>
         <Link to="/student/flags" className="text-sm text-muted-foreground hover:underline">
           ← Cờ đóng góp của tôi
         </Link>
-        <h1 className="text-xl font-semibold">Cờ đóng góp</h1>
+        <DetailHeader
+          title="Cờ đóng góp"
+          facts={
+            flag
+              ? [
+                  { label: 'Project', value: projectName },
+                  { label: 'Group', value: flag.groupName },
+                  {
+                    label: 'Trạng thái',
+                    value: <FlagStatusBadge status={flag.status} viewer="student" />,
+                  },
+                  { label: 'Contribution Score', value: why?.contributionScore?.toFixed(2) },
+                  { label: 'Tạo ngày', value: formatDate(flag.createdAt) },
+                  { label: 'Quyết định ngày', value: decidedAt && formatDate(decidedAt) },
+                ]
+              : []
+          }
+        >
+          {flag && flag.status !== 'AWAITING_EXPLANATION' && (
+            <p className="text-sm text-secondary-foreground">{NEXT_STEP[flag.status]}</p>
+          )}
+        </DetailHeader>
       </header>
 
       <AiNotice />
@@ -96,50 +128,14 @@ export function StudentFlagPage() {
         <p className="text-sm text-muted-foreground">Đang tải…</p>
       ) : (
         <>
-          <section className="space-y-2 rounded-xl border bg-card p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold">{flag.groupName}</span>
-              <FlagBadge state="open" viewer="student" />
-            </div>
-            <p className="text-sm text-muted-foreground">Tạo ngày {formatDate(flag.createdAt)}</p>
-            <p className="text-sm">
-              <span className="font-medium">Các Indicator liên quan: </span>
-              {why?.explanation ?? flag.explanation}
-            </p>
-          </section>
-
           {request && (
             <section className="space-y-1 rounded-xl border bg-card p-4 text-sm">
               <h2 className="font-semibold">Yêu cầu của giảng viên</h2>
-              <p>{request}</p>
+              <p className="wrap-anywhere whitespace-pre-wrap">{request}</p>
             </section>
           )}
 
-          {detail.explanations.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="font-semibold">Giải trình đã gửi</h2>
-              <ul className="space-y-2">
-                {detail.explanations.map((e) => (
-                  <li key={e.id} className="rounded-xl border bg-card p-3 text-sm">
-                    <p className="text-muted-foreground">{formatDate(e.submittedAt)}</p>
-                    <p>{e.content}</p>
-                    {e.evidenceLink && (
-                      <a
-                        href={e.evidenceLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary hover:underline"
-                      >
-                        Minh chứng
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {canAnswer(flag.status) ? (
+          {canAnswer(flag.status) && (
             <form
               onSubmit={(e) => void onSubmit(e)}
               className="space-y-3 rounded-xl border bg-card p-4"
@@ -182,10 +178,35 @@ export function StudentFlagPage() {
                 {sending ? 'Đang gửi…' : 'Gửi giải trình'}
               </Button>
             </form>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Hiện không có yêu cầu giải trình nào đang mở cho cờ này.
-            </p>
+          )}
+
+          <section className="space-y-2 rounded-xl border bg-card p-4">
+            <h2 className="font-semibold">Vì sao có cờ này</h2>
+            <FlagExplanation text={why?.explanation ?? flag.explanation} />
+          </section>
+
+          {detail.explanations.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="font-semibold">Giải trình đã gửi</h2>
+              <ul className="space-y-2">
+                {detail.explanations.map((e) => (
+                  <li key={e.id} className="rounded-xl border bg-card p-3 text-sm">
+                    <p className="text-muted-foreground">{formatDate(e.submittedAt)}</p>
+                    <p className="wrap-anywhere whitespace-pre-wrap">{e.content}</p>
+                    {e.evidenceLink && (
+                      <a
+                        href={e.evidenceLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        Minh chứng
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </>
       )}

@@ -20,7 +20,6 @@ import { EmptyState } from '@/components/EmptyState';
 import { FlagStatusBadge } from '@/components/FlagStatusBadge';
 import { IndicatorBar } from '@/components/IndicatorBar';
 import { Button } from '@/components/ui/button';
-import { Toaster } from '@/components/ui/sonner';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate } from '@/lib/date';
 import {
@@ -111,7 +110,6 @@ export function InstructorFlagPage() {
 
   return (
     <div className="space-y-4">
-      <Toaster />
       <header>
         <Link
           to={`/instructor/projects/${projectId}/flags`}

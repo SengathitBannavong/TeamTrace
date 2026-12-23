@@ -19,6 +19,7 @@ export const BOARD_COLUMNS: { status: TaskStatus; label: string }[] = [
   { status: 'DONE', label: 'Done' },
 ];
 
+// Open work: nearest deadline first. Done: latest finished first.
 export function tasksByStatus(tasks: Task[]): Record<TaskStatus, Task[]> {
   const columns: Record<TaskStatus, Task[]> = {
     TODO: [],
@@ -27,11 +28,27 @@ export function tasksByStatus(tasks: Task[]): Record<TaskStatus, Task[]> {
     DONE: [],
   };
   for (const task of tasks) columns[task.status].push(task);
+  const time = (iso: string | null) => (iso ? new Date(iso).getTime() : 0);
+  for (const column of [columns.TODO, columns.IN_PROGRESS, columns.IN_REVIEW]) {
+    column.sort((a, b) => time(a.deadline) - time(b.deadline));
+  }
+  columns.DONE.sort((a, b) => time(b.doneAt) - time(a.doneAt));
   return columns;
 }
 
 export const isOverdue = (task: Task, now: Date = new Date()): boolean =>
   task.status !== 'DONE' && new Date(task.deadline).getTime() < now.getTime();
+
+// memberId '' means everyone.
+export type TaskFilter = { memberId: string; overdueOnly: boolean };
+export const NO_FILTER: TaskFilter = { memberId: '', overdueOnly: false };
+
+export const filterTasks = (tasks: Task[], filter: TaskFilter, now: Date = new Date()): Task[] =>
+  tasks.filter(
+    (task) =>
+      (!filter.memberId || task.assignee?.memberId === filter.memberId) &&
+      (!filter.overdueOnly || isOverdue(task, now)),
+  );
 
 // Tasks have no number of their own; a short id is enough to tell cards apart.
 export const taskCode = (task: Task): string => `T-${task.id.slice(0, 4).toUpperCase()}`;

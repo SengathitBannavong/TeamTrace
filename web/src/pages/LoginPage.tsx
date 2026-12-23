@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
-import { afterLoginPath, homeFor } from '@/auth/roles';
+import { afterLoginPath } from '@/auth/roles';
 import { Button } from '@/components/ui/button';
 
 const inputClass =
@@ -19,23 +19,21 @@ function messageFor(err: unknown): string {
 }
 
 export function LoginPage() {
-  const { user, login } = useAuth();
-  const navigate = useNavigate();
+  const { user, login, endedMessage } = useAuth();
   const from = (useLocation().state as { from?: string } | null)?.from;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(endedMessage);
   const [submitting, setSubmitting] = useState(false);
 
-  if (user) return <Navigate to={homeFor(user.role)} replace />;
+  if (user) return <Navigate to={afterLoginPath(user.role, from)} replace />;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      const signedIn = await login(email, password);
-      navigate(afterLoginPath(signedIn.role, from), { replace: true });
+      await login(email, password); // The redirect above then leaves this page.
     } catch (err) {
       setError(messageFor(err));
     } finally {
