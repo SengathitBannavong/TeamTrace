@@ -27,7 +27,7 @@ Open **`http://localhost:8080`** (`DEMO_PORT` in `.env` changes the port) and si
 | Student | `student01@seed.teamtrace.test` … `student62@seed.teamtrace.test` | Task board, own contribution report, Peer Review |
 | Admin | `admin@seed.teamtrace.test` | Accounts and roles |
 
-The two running Projects with Groups start without analysis results: flags appear after the Instructor runs the analysis (mode `HYBRID` for the 30-Student Project, `RULES_ONLY_FEW_STUDENTS` for the 8-Student one).
+The four running Projects with Groups start without analysis results: flags appear after the Instructor runs the analysis (mode `HYBRID` from 20 Students, `RULES_ONLY_FEW_STUDENTS` for the 8-Student Project).
 
 | Command | Does |
 |---|---|
@@ -59,7 +59,7 @@ Four running demo Projects with Groups (three courses), a new one without Groups
 
 ```bash
 docker compose up -d     # or any PostgreSQL with db/ddl.sql applied; DATABASE_URL in .env
-npm run seed             # same data every time; another dataset: npm run seed -- --seed=42
+npm run seed             # another dataset: npm run seed -- --seed=42
 ```
 
 | Project | Students | Groups | Analysis mode expected |
@@ -77,7 +77,23 @@ What the seed does:
 - **Does not write** Indicators, Contribution Scores, analysis runs or flags of the running Projects. Those come only from the analysis (UC16).
 - **Finishes the archived Project**: a closed Project accepts no analysis (BR-27), so the seed runs the same engine on it, confirms the flags of its Free-riders, rejects the others and closes it.
 - **Running it again** replaces the earlier seed data and touches nothing else.
+- **Counts dates back from the day you run it**, so seeding on another day can change who is flagged. Before a presentation, keep the data you rehearsed with: `npm run backup -- --save`.
 - **Refuses to run** with `NODE_ENV=production`.
+
+## Demo data and real data
+
+To try the system with a real GitHub repository, switch the development database instead of mixing both. Needs `docker compose up -d`; the server may keep running, reload the page afterwards.
+
+| Command | What it does |
+|---|---|
+| `npm run seed` | writes the demo data; replaces every Project of the seed Instructor, a real one included |
+| `npm run real` | goes to the real data. The first time that is an empty system: Projects and Students are gone, Admin and Instructor accounts stay, Students register again. Later it brings back the real data you left |
+| `npm run real -- --new` | an empty system again |
+| `npm run backup` | goes back to the demo data |
+| `npm run backup -- --save` | keeps the current data as the demo data to go back to, for example after running the analyses |
+| `npm run backup -- backups/<file>` | restores a chosen file |
+
+`real` and `backup` save the current data first, in `backups/` (git-ignored): `demo-…` is what `npm run backup` goes back to, `real-…` the real data, `undo-…` demo data changed since then, for example by a rehearsal. The files hold names and emails, so do not share them. A file from before a change to `db/ddl.sql` brings back the old tables: run the newer scripts of `db/migrations/` after restoring it.
 
 ## Behaviours
 
