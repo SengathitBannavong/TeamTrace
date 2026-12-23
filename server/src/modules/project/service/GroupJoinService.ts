@@ -2,12 +2,18 @@ import type { EventBus } from '../../../common/event/EventBus.js';
 import { JoinRequestCreatedEvent } from '../../../common/event/JoinRequestCreatedEvent.js';
 import { JoinRequestDecidedEvent } from '../../../common/event/JoinRequestDecidedEvent.js';
 import { AppError } from '../../../common/http/errors.js';
+import { AlreadyInGroupError } from '../domain/Group.js';
 import type {
   GroupContextForJoin,
   JoinRequestListItem,
   JoinRequestRecord,
 } from '../domain/JoinRequest.js';
 import type { IJoinRequestRepository } from '../repository/JoinRequestRepository.js';
+
+const alreadyInGroup = () =>
+  new AppError('CONFLICT', 'Already a member of a group in this project', {
+    reason: 'ALREADY_IN_GROUP',
+  });
 
 export interface IGroupJoinService {
   requestJoin(groupId: string, actorUserId: string): Promise<JoinRequestRecord>;
@@ -69,12 +75,11 @@ export class GroupJoinService implements IGroupJoinService {
     this.assertCanDecideRequest(joinRequest, leaderContext);
     const requesterContext = await this.getGroupContext(joinRequest.groupId, joinRequest.userId);
     this.assertCanRequestJoin(requesterContext, false);
-    const approved = await this.repo.approveRequest(
-      requestId,
-      joinRequest.groupId,
-      joinRequest.userId,
-      actorUserId,
-    );
+    const approved = await this.repo
+      .approveRequest(requestId, joinRequest.groupId, joinRequest.userId, actorUserId)
+      .catch((err: unknown) => {
+        throw err instanceof AlreadyInGroupError ? alreadyInGroup() : err;
+      });
     await this.publishDecision(leaderContext, joinRequest.userId, 'APPROVED');
     return approved;
   }
@@ -125,9 +130,7 @@ export class GroupJoinService implements IGroupJoinService {
       throw new AppError('FORBIDDEN', 'Not a member of this project');
     }
     if (context.isActiveGroupMember || context.isActiveInProjectGroup) {
-      throw new AppError('CONFLICT', 'Already a member of a group in this project', {
-        reason: 'ALREADY_IN_GROUP',
-      });
+      throw alreadyInGroup();
     }
     if (hasPendingRequest) {
       throw new AppError('CONFLICT', 'Pending join request already exists', {

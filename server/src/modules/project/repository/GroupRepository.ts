@@ -22,6 +22,7 @@ import {
   type Departure,
   type RemoveStudentResult,
 } from '../domain/Group.js';
+import { lockActiveMembership } from './activeMembership.js';
 
 export interface IGroupRepository {
   /** @returns null when the Project does not exist or the user has not joined it */
@@ -113,19 +114,17 @@ export class PrismaGroupRepository implements IGroupRepository {
   }
 
   async createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup> {
-    const existing = await this.prisma.group_member.findFirst({
-      where: { user_id: leaderId, status: 'ACTIVE', student_group: { project_id: projectId } },
-      select: { id: true },
-    });
-    if (existing) throw new AlreadyInGroupError();
     try {
-      const group = await this.prisma.student_group.create({
-        data: {
-          project_id: projectId,
-          name,
-          group_member: { create: { user_id: leaderId, is_leader: true } },
-        },
-        select: { id: true, project_id: true, name: true },
+      const group = await this.prisma.$transaction(async (tx) => {
+        if (await lockActiveMembership(tx, projectId, leaderId)) throw new AlreadyInGroupError();
+        return tx.student_group.create({
+          data: {
+            project_id: projectId,
+            name,
+            group_member: { create: { user_id: leaderId, is_leader: true } },
+          },
+          select: { id: true, project_id: true, name: true },
+        });
       });
       return { id: group.id, projectId: group.project_id, name: group.name, leaderId };
     } catch (err) {
@@ -462,14 +461,7 @@ export class PrismaGroupRepository implements IGroupRepository {
       if (!target) return 'NOT_FOUND';
       if (target.project_id !== projectId) return 'CROSS_PROJECT';
 
-      const source = await tx.group_member.findFirst({
-        where: {
-          user_id: userId,
-          status: 'ACTIVE',
-          student_group: { project_id: projectId },
-        },
-        select: { id: true, group_id: true, is_leader: true },
-      });
+      const source = await lockActiveMembership(tx, projectId, userId);
       if (source?.group_id === targetGroupId) return 'SAME_GROUP';
       if (source?.is_leader) return 'LEADER_TRANSFER_REQUIRED';
 
