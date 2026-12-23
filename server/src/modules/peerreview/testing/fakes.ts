@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { buildProgress } from '../domain/PeerReview.js';
 import type {
   PeerReviewProgress,
   PeerReviewRound,
@@ -124,16 +125,33 @@ export class InMemoryPeerReviewRepository implements IPeerReviewRepository {
       .filter((submission) => submission.roundId === roundId && submission.status === 'SUBMITTED')
       .map((submission) => submission.reviewerMemberId);
     const context = this.roundContexts.get(roundId);
-    const ids = context ? context.groupMembers.map((member) => member.memberId) : [];
-    const uniqueSubmitted = [...new Set(submitted)].filter((id) => ids.includes(id));
-    return Promise.resolve({
-      roundId,
-      totalMembers: ids.length,
-      submittedMembers: uniqueSubmitted.length,
-      missingMembers: (context?.groupMembers ?? [])
-        .filter((member) => !uniqueSubmitted.includes(member.memberId))
-        .map(({ memberId, name }) => ({ memberId, name })),
-    });
+    return Promise.resolve(
+      buildProgress(
+        roundId,
+        (context?.groupMembers ?? []).map(({ memberId, name }) => ({
+          memberId,
+          name,
+          groupId: 'group',
+          groupName: 'Group 1',
+        })),
+        new Set(submitted),
+      ),
+    );
+  }
+
+  async listPendingReviewers(roundId: string): Promise<{ projectName: string; userIds: string[] }> {
+    // A round opened in a test has no context of its own: its Project's Group is used.
+    const projectId = this.rounds.find((round) => round.id === roundId)?.projectId;
+    const context = [...this.roundContexts.values()].find((c) => c.round.projectId === projectId);
+    const submitted = this.submissions
+      .filter((s) => s.roundId === roundId && s.status === 'SUBMITTED')
+      .map((s) => s.reviewerMemberId);
+    return {
+      projectName: 'Project A',
+      userIds: (context?.groupMembers ?? [])
+        .filter((m) => !submitted.includes(m.memberId))
+        .map((m) => m.userId),
+    };
   }
 
   getClosedRoundRatings(projectId: string): Promise<ClosedRoundRatingSnapshot[]> {

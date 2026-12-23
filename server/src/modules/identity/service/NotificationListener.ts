@@ -3,6 +3,7 @@ import type {
   EmailClaimDecidedEvent,
   EmailClaimedEvent,
 } from '../../../common/event/EmailClaimEvents.js';
+import type { PeerReviewDeadlineEvent } from '../../../common/event/PeerReviewDeadlineEvent.js';
 import type { TasksHandedOverEvent } from '../../../common/event/TasksHandedOverEvent.js';
 import type { ExplanationRequestedEvent } from '../../../common/event/ExplanationRequestedEvent.js';
 import type { ExplanationSubmittedEvent } from '../../../common/event/ExplanationSubmittedEvent.js';
@@ -24,6 +25,14 @@ import type { INotificationRepository } from '../repository/NotificationReposito
 
 // notification.content holds 500 characters; a return reason can be longer. The Task shows it in full.
 const preview = (text: string) => (text.length > 120 ? `${text.slice(0, 120)}…` : text);
+
+// NFR-13: Vietnam time, whatever time zone the server runs in.
+const deadline = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
 
 const taskLink = (event: { groupId: string; taskId: string }) =>
   `/groups/${event.groupId}/tasks?taskId=${event.taskId}`;
@@ -145,6 +154,17 @@ export class NotificationListener {
         '/student/feedback',
       ),
     );
+    events.subscribeAsync<PeerReviewDeadlineEvent>('peer-review.deadline', (event) => {
+      const date = deadline.format(event.closesAt);
+      return this.notifications.createForUsers(
+        event.studentUserIds,
+        event.change === 'OPENED' ? 'PEER_REVIEW_OPENED' : 'PEER_REVIEW_DEADLINE',
+        event.change === 'OPENED'
+          ? `Đợt Peer Review của "${event.projectName}" đã mở. Hạn nộp ${date}.`
+          : `Hạn nộp Peer Review của "${event.projectName}" đổi thành ${date}.`,
+        '/student/peer-review',
+      );
+    });
     events.subscribeAsync<FlagRaisedEvent>('analysis.flag.raised', (event) =>
       this.notifications.createForUsers(
         event.instructorUserIds,

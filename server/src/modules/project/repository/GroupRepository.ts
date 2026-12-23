@@ -2,8 +2,10 @@ import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
 import {
   AlreadyInGroupError,
   GroupNameTakenError,
+  LeaderTransferRequiredError,
   type ActiveMember,
-  type CreatedGroup,
+  type GroupCreation,
+  type GroupEdit,
   type GroupSummary,
   type GroupLeaderTransferResult,
   type GroupAccess,
@@ -30,10 +32,17 @@ export interface IGroupRepository {
   /** @returns null when the Group does not exist or the user is neither an active member nor an Instructor of its Project */
   findGroupAccess(groupId: string, userId: string): Promise<GroupAccess | null>;
   /**
+   * With `movedBy` (an Instructor) a Student in another Group is moved instead of refused.
    * @throws AlreadyInGroupError when the user is an active member of a Group in this Project
+   * @throws LeaderTransferRequiredError when the Student to move leads their Group
    * @throws GroupNameTakenError when the Project already has a Group with this name
    */
-  createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup>;
+  createWithLeader(
+    projectId: string,
+    name: string,
+    leaderId: string,
+    movedBy?: string,
+  ): Promise<GroupCreation>;
   transferLeader(
     groupId: string,
     currentLeaderId: string,
@@ -62,7 +71,7 @@ export interface IGroupRepository {
   /** UC23: allowed after the lock and whatever the Group size. */
   removeStudent(projectId: string, actorId: string, userId: string): Promise<RemoveStudentResult>;
   /** @throws GroupNameTakenError when the Project already has a Group with this name */
-  rename(groupId: string, name: string): Promise<void>;
+  update(groupId: string, edit: GroupEdit): Promise<void>;
   /** Deletes the Group with its data unless someone besides the Leader is an active member. */
   deleteIfAlone(groupId: string, leaderId: string): Promise<DeleteGroupResult>;
 }
@@ -113,20 +122,30 @@ export class PrismaGroupRepository implements IGroupRepository {
     return instructor ? { ...base, role: 'INSTRUCTOR' } : null;
   }
 
-  async createWithLeader(projectId: string, name: string, leaderId: string): Promise<CreatedGroup> {
+  async createWithLeader(
+    projectId: string,
+    name: string,
+    leaderId: string,
+    movedBy?: string,
+  ): Promise<GroupCreation> {
     try {
-      const group = await this.prisma.$transaction(async (tx) => {
-        if (await lockActiveMembership(tx, projectId, leaderId)) throw new AlreadyInGroupError();
-        return tx.student_group.create({
+      return await this.prisma.$transaction(async (tx) => {
+        const source = await lockActiveMembership(tx, projectId, leaderId);
+        if (source && !movedBy) throw new AlreadyInGroupError();
+        if (source?.is_leader) throw new LeaderTransferRequiredError();
+        const departure =
+          source && movedBy ? await this.depart(tx, source, movedBy, new Date()) : null;
+        await this.cancelPendingRequests(tx, projectId, leaderId);
+        const group = await tx.student_group.create({
           data: {
             project_id: projectId,
             name,
             group_member: { create: { user_id: leaderId, is_leader: true } },
           },
-          select: { id: true, project_id: true, name: true },
+          select: { id: true, name: true },
         });
+        return { group: { ...group, projectId, leaderId }, departure };
       });
-      return { id: group.id, projectId: group.project_id, name: group.name, leaderId };
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new GroupNameTakenError(name);
@@ -228,7 +247,7 @@ export class PrismaGroupRepository implements IGroupRepository {
     if (!instructor && !member) return null;
     const groups = await this.prisma.student_group.findMany({
       where: { project_id: projectId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, topic: true, description: true, document_url: true },
       orderBy: { name: 'asc' },
     });
     // Queried apart: the pulled schema models group_member as one-to-one on student_group.
@@ -238,17 +257,25 @@ export class PrismaGroupRepository implements IGroupRepository {
         group_id: true,
         user_id: true,
         is_leader: true,
-        app_user: { select: { name: true } },
+        app_user: { select: { name: true, student_code: true } },
       },
     });
     return groups.map((g) => {
       const members = rows
         .filter((m) => m.group_id === g.id)
-        .map((m) => ({ userId: m.user_id, name: m.app_user.name, isLeader: m.is_leader }))
+        .map((m) => ({
+          userId: m.user_id,
+          name: m.app_user.name,
+          isLeader: m.is_leader,
+          ...(instructor && { studentCode: m.app_user.student_code }),
+        }))
         .sort((a, b) => Number(b.isLeader) - Number(a.isLeader) || a.name.localeCompare(b.name));
       return {
         id: g.id,
         name: g.name,
+        topic: g.topic,
+        description: g.description,
+        documentUrl: g.document_url,
         leaderId: members.find((m) => m.isLeader)?.userId ?? '',
         members,
       };
@@ -270,10 +297,14 @@ export class PrismaGroupRepository implements IGroupRepository {
     });
     const rows = await this.prisma.project_member.findMany({
       where: { project_id: projectId, user_id: { notIn: grouped.map((m) => m.user_id) } },
-      select: { user_id: true, app_user: { select: { name: true } } },
+      select: { user_id: true, app_user: { select: { name: true, student_code: true } } },
       orderBy: { app_user: { name: 'asc' } },
     });
-    return rows.map((row) => ({ userId: row.user_id, name: row.app_user.name }));
+    return rows.map((row) => ({
+      userId: row.user_id,
+      name: row.app_user.name,
+      studentCode: row.app_user.student_code,
+    }));
   }
 
   async listMyGroups(userId: string): Promise<GroupSummary[]> {
@@ -308,7 +339,7 @@ export class PrismaGroupRepository implements IGroupRepository {
         status: true,
         joined_at: true,
         left_at: true,
-        app_user: { select: { name: true, email: true } },
+        app_user: { select: { name: true, email: true, student_code: true } },
         student_group: { select: { id: true, name: true, project_id: true } },
       },
     });
@@ -318,6 +349,7 @@ export class PrismaGroupRepository implements IGroupRepository {
       userId: row.user_id,
       name: row.app_user.name,
       email: row.app_user.email,
+      studentCode: row.app_user.student_code,
       groupId: row.student_group.id,
       groupName: row.student_group.name,
       projectId: row.student_group.project_id,
@@ -381,7 +413,7 @@ export class PrismaGroupRepository implements IGroupRepository {
         user_id: true,
         is_leader: true,
         status: true,
-        app_user: { select: { name: true } },
+        app_user: { select: { name: true, student_code: true } },
       },
       orderBy: { app_user: { name: 'asc' } },
     });
@@ -400,6 +432,7 @@ export class PrismaGroupRepository implements IGroupRepository {
             memberId: m.id,
             userId: m.user_id,
             name: m.app_user.name,
+            studentCode: m.app_user.student_code,
             isLeader: m.is_leader,
             status: m.status as 'ACTIVE' | 'LEFT',
           })),
@@ -477,11 +510,7 @@ export class PrismaGroupRepository implements IGroupRepository {
           joined_at: now,
         },
       });
-      // A request left pending would ask a Group Leader to approve someone who already has a Group.
-      await tx.join_request.updateMany({
-        where: { user_id: userId, status: 'PENDING', student_group: { project_id: projectId } },
-        data: { status: 'CANCELLED' },
-      });
+      await this.cancelPendingRequests(tx, projectId, userId);
       return { departure };
     });
   }
@@ -543,12 +572,15 @@ export class PrismaGroupRepository implements IGroupRepository {
     });
   }
 
-  async rename(groupId: string, name: string): Promise<void> {
+  async update(groupId: string, { documentUrl, ...edit }: GroupEdit): Promise<void> {
     try {
-      await this.prisma.student_group.update({ where: { id: groupId }, data: { name } });
+      await this.prisma.student_group.update({
+        where: { id: groupId },
+        data: { ...edit, document_url: documentUrl },
+      });
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        throw new GroupNameTakenError(name);
+        throw new GroupNameTakenError(edit.name ?? '');
       }
       throw err;
     }
@@ -565,6 +597,18 @@ export class PrismaGroupRepository implements IGroupRepository {
         )
     `;
     return count === 1 ? 'DELETED' : 'NOT_EMPTY';
+  }
+
+  // A request left pending would ask a Group Leader to approve someone who already has a Group.
+  private async cancelPendingRequests(
+    tx: Prisma.TransactionClient,
+    projectId: string,
+    userId: string,
+  ): Promise<void> {
+    await tx.join_request.updateMany({
+      where: { user_id: userId, status: 'PENDING', student_group: { project_id: projectId } },
+      data: { status: 'CANCELLED' },
+    });
   }
 
   // BR-05, BR-32: history stays as LEFT; unfinished Tasks go to the Leader, back to To Do (FR13 logs it).

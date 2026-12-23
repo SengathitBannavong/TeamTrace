@@ -6,6 +6,7 @@ export type InstructorFeedback = {
   groupName: string;
   studentId: string | null;
   studentName: string | null;
+  studentCode?: string | null;
   instructorId: string;
   instructorName: string;
   content: string;
@@ -16,7 +17,7 @@ export type FeedbackRecipientGroup = {
   id: string;
   projectId: string;
   name: string;
-  students: { id: string; name: string }[];
+  students: { id: string; name: string; studentCode?: string | null }[];
 };
 
 export const feedbackApi = {

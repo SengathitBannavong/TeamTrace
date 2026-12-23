@@ -112,8 +112,8 @@ describe('POST /api/v1/projects/:projectId/groups (US-10)', () => {
     expect(groups.groups).toHaveLength(0);
   });
 
-  it('only lets a Student create a Group', async () => {
-    const res = await createGroup(signedIn('INSTRUCTOR').cookie, 'Team Alpha');
+  it('refuses an Admin', async () => {
+    const res = await createGroup(signedIn('ADMIN').cookie, 'Team Alpha');
 
     expect(res.status).toBe(403);
   });
@@ -242,5 +242,103 @@ describe('PUT /api/v1/groups/:groupId/leader (US-12)', () => {
     expect(
       groups.members.filter((member) => member.groupId === groupId && member.isLeader),
     ).toHaveLength(1);
+  });
+});
+
+describe('POST /api/v1/projects/:projectId/groups by an Instructor (UC23)', () => {
+  let instructor: { id: string; cookie: string };
+  const createFor = (leaderId: string | undefined, name = 'Team New', cookie = instructor.cookie) =>
+    request(app)
+      .post(`/api/v1/projects/${projectId}/groups`)
+      .set('Cookie', cookie)
+      .send({ name, leaderId });
+
+  beforeEach(() => {
+    instructor = signedIn('INSTRUCTOR');
+    groups.projects[0].instructorIds = [instructor.id];
+  });
+
+  it('creates a Group led by the chosen Student, also after the lock (BR-04)', async () => {
+    groups.projects[0].groupingLocked = true;
+
+    const res = await createFor(student.id);
+
+    expect(res.status).toBe(201);
+    expect(res.body.group).toMatchObject({ name: 'Team New', leaderId: student.id });
+  });
+
+  it('moves a member out of their old Group but refuses its Leader (BR-02)', async () => {
+    const member = signedIn('STUDENT');
+    groups.projects[0].memberIds.push(member.id);
+    const old = await createGroup(student.cookie, 'Team Alpha');
+    groups.members.push({
+      groupId: old.body.group.id,
+      userId: member.id,
+      isLeader: false,
+      active: true,
+    });
+
+    const refused = await createFor(student.id);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.details.reason).toBe('LEADER_TRANSFER_REQUIRED');
+
+    expect((await createFor(member.id)).status).toBe(201);
+    expect(groups.members.filter((m) => m.userId === member.id && m.active)).toHaveLength(1);
+  });
+
+  it('needs a Leader who joined the Project, and an Instructor of the Project', async () => {
+    expect((await createFor(undefined)).status).toBe(400);
+    expect((await createFor(randomUUID())).status).toBe(404);
+    expect((await createFor(student.id, 'X', signedIn('INSTRUCTOR').cookie)).status).toBe(404);
+    expect(groups.groups).toHaveLength(0);
+  });
+
+  it('refuses in a closed Project (BR-27) and a taken name', async () => {
+    const other = signedIn('STUDENT');
+    groups.projects[0].memberIds.push(other.id);
+    await createFor(student.id);
+    expect((await createFor(other.id)).body.error.details.reason).toBe('GROUP_NAME_TAKEN');
+
+    groups.projects[0].status = 'CLOSED';
+    expect((await createFor(other.id, 'Y')).body.error.details.reason).toBe('PROJECT_CLOSED');
+  });
+});
+
+describe('PATCH /api/v1/groups/:groupId', () => {
+  const patch = async (body: object) => {
+    const id = randomUUID();
+    groups.groups.push({ id, projectId, name: `Team ${id}` });
+    groups.members.push({ groupId: id, userId: student.id, isLeader: true, active: true });
+    const res = await request(app)
+      .patch(`/api/v1/groups/${id}`)
+      .set('Cookie', student.cookie)
+      .send(body);
+    return { res, stored: groups.groups.at(-1)! };
+  };
+
+  it('saves the topic, description and document link; an empty text clears one', async () => {
+    const { res, stored } = await patch({
+      topic: ' TeamTrace ',
+      description: '',
+      documentUrl: 'https://docs.google.com/document/d/1',
+    });
+
+    expect(res.status).toBe(200);
+    expect(stored).toMatchObject({
+      topic: 'TeamTrace',
+      description: null,
+      documentUrl: 'https://docs.google.com/document/d/1',
+    });
+  });
+
+  it.each([
+    {},
+    { name: '' },
+    { topic: 'x'.repeat(201) },
+    { description: 'x'.repeat(1001) },
+    { documentUrl: 'javascript:alert(1)' },
+    { documentUrl: 'not a link' },
+  ])('refuses %j', async (body) => {
+    expect((await patch(body)).res.status).toBe(400);
   });
 });

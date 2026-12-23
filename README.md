@@ -20,15 +20,15 @@ Open `http://localhost:8080` on the same machine and sign in with an account bel
 
 ## Sample data
 
-Two demo Projects, 38 Students and planted Free-riders. The password of every account is `teamtrace-demo`; use it for local demos only.
+Two running demo Projects, a new one without Groups and an archived one, 62 Students and planted Free-riders. The password of every account is `teamtrace-demo`; use it for local demos only.
 
 | Role | Account |
 |---|---|
 | Instructor | `instructor@seed.teamtrace.test` |
-| Student | `student01@seed.teamtrace.test` … `student38@seed.teamtrace.test` |
+| Student | `student01@seed.teamtrace.test` … `student62@seed.teamtrace.test` |
 | Admin | `admin@seed.teamtrace.test` |
 
-Flags appear after the Instructor runs the analysis.
+In the first two, flags appear after the Instructor runs the analysis.
 
 ## Development
 

@@ -73,20 +73,22 @@ Instructor (`RequireAuth roles={['INSTRUCTOR']}`):
 | Route | Page | Shows |
 |---|---|---|
 | `/instructor` | [InstructorHomePage.tsx](../../web/src/pages/instructor/InstructorHomePage.tsx) | My Projects (create, edit, close, delete) |
+| `/instructor/archive` | [InstructorHomePage.tsx](../../web/src/pages/instructor/InstructorHomePage.tsx) | Closed Projects by Term (FR46), read-only |
+| `/instructor/flags` | [InstructorPendingFlagsPage.tsx](../../web/src/pages/instructor/InstructorPendingFlagsPage.tsx) | Undecided flags of every active Project |
 | `/instructor/projects/:projectId` | [InstructorProjectPage.tsx](../../web/src/pages/instructor/InstructorProjectPage.tsx) | Project report, run an analysis |
 | `/instructor/projects/:projectId/groups/:groupId` | [InstructorGroupPage.tsx](../../web/src/pages/instructor/InstructorGroupPage.tsx) | Indicator comparison and activity per day |
 | `/instructor/projects/:projectId/groups/:groupId/members/:memberId` | [InstructorStudentPage.tsx](../../web/src/pages/instructor/InstructorStudentPage.tsx) | Score, Indicators, flag and received Peer Review |
 | `/instructor/projects/:projectId/flags` | [InstructorFlagsPage.tsx](../../web/src/pages/instructor/InstructorFlagsPage.tsx) | Flags of the Project |
 | `/instructor/projects/:projectId/flags/:flagId` | [InstructorFlagPage.tsx](../../web/src/pages/instructor/InstructorFlagPage.tsx) | Review: confirm, reject, reopen, request an explanation; history |
-| `/instructor/feedback` | [InstructorFeedbackPage.tsx](../../web/src/pages/instructor/InstructorFeedbackPage.tsx) | Send feedback to a Group, sent feedback |
-| `/instructor/grouping` | [InstructorGroupingPage.tsx](../../web/src/pages/instructor/InstructorGroupingPage.tsx) | Grouping lock, move Students |
-| `/instructor/peer-review` | [InstructorPeerReviewPage.tsx](../../web/src/pages/instructor/InstructorPeerReviewPage.tsx) | Open, extend and close rounds, progress |
+| `/instructor/projects/:projectId/feedback` | [InstructorFeedbackPage.tsx](../../web/src/pages/instructor/InstructorFeedbackPage.tsx) | Send feedback to a Group, sent feedback |
+| `/instructor/projects/:projectId/grouping` | [InstructorGroupingPage.tsx](../../web/src/pages/instructor/InstructorGroupingPage.tsx) | Grouping lock, move Students |
+| `/instructor/projects/:projectId/peer-review` | [InstructorPeerReviewPage.tsx](../../web/src/pages/instructor/InstructorPeerReviewPage.tsx) | Open, extend and close rounds, progress |
 
 Admin (`RequireAuth roles={['ADMIN']}`): `/admin`, [AdminHomePage.tsx](../../web/src/pages/admin/AdminHomePage.tsx), searches accounts and changes role or lock.
 
 ## Sidebar menu
 
-[AppLayout.tsx](../../web/src/components/AppLayout.tsx) builds the sidebar from one `NAV` table per role. Rule from #151: it lists only screens that exist, and whoever builds a new screen adds its entry in the same pull request. Routes that need an id (flags, member reports) are reached from a page, not from the menu. The sidebar also holds the notification link with the unread count (refreshed on each route change, no polling), the profile link and sign-out. An unknown path shows the not-found page.
+[AppLayout.tsx](../../web/src/components/AppLayout.tsx) builds the sidebar from one `NAV` table per role. Rule from #151: it lists only screens that exist, and whoever builds a new screen adds its entry in the same pull request. Routes that need an id (flags, member reports) are reached from a page, not from the menu. For an Instructor the menu also lists the first five active Projects, and everything inside one is a tab: [InstructorProjectLayout.tsx](../../web/src/pages/instructor/InstructorProjectLayout.tsx) shows the Project header and its tabs (overview, flags, grouping, Peer Review, feedback). The sidebar also holds the notification link with the unread count (refreshed on each route change, no polling), the profile link and sign-out. An unknown path shows the not-found page.
 
 ## Shared components
 

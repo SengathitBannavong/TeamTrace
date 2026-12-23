@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupScores } from './contributionScore.js';
-import { evaluateRules, type FlagRuleConfig } from './flagRules.js';
+import { evaluateRules, type FlagRuleConfig, formatScore } from './flagRules.js';
 import { INDICATOR_CODES, type GroupIndicators, type IndicatorValues } from './types.js';
 
 const start = new Date('2026-01-01T00:00:00Z');
@@ -148,13 +148,27 @@ describe('combined flags and reasons', () => {
     expect(flag.score).toBe(0.25);
     expect(flag.rules).toEqual(['LOW_SCORE', 'LOW_INDICATORS', 'PEER_GAP']);
     expect(flag.reasons).toEqual([
-      'Contribution Score = 0.25 × Fair Share, dưới ngưỡng 0.5',
-      '3 trong số I1–I4 dưới ngưỡng 0.5: I1 = 0.25 × Fair Share, I2 = 0.25 × Fair Share, I3 = 0.25 × Fair Share',
-      'I6 = 1.50 × Fair Share, lệch 1.06 so với trung bình I1–I4 là 0.44 (từ 0.5 trở lên)',
+      'Contribution Score 0.25, dưới ngưỡng 0.5',
+      'I1, I2, I3 dưới 0.5',
+      'Peer Review (I6 1.50) cao hơn nhiều so với trung bình I1–I4 (0.44)',
+    ]);
+  });
+
+  it('says when Peer Review is far below the work', () => {
+    const r = run({ I1: 1, I2: 1, I3: 1, I4: 1, I6: 0.4 }, 0.9);
+    expect(r.flags[0]!.reasons).toEqual([
+      'Peer Review (I6 0.40) thấp hơn nhiều so với trung bình I1–I4 (1.00)',
     ]);
   });
 
   it('omits members with no fired rule', () => {
     expect(run({}, 0.75).flags).toEqual([]);
+  });
+});
+
+describe('formatScore', () => {
+  it('rounds through the 3 stored decimals, so the explanation matches the score on screen', () => {
+    expect(formatScore(0.3946)).toBe((0.395).toFixed(2));
+    expect(formatScore(0.107)).toBe('0.11');
   });
 });

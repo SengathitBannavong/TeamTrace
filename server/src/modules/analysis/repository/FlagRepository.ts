@@ -39,7 +39,7 @@ export interface IFlagRepository {
 const INCLUDE = {
   group_member: {
     include: {
-      app_user: { select: { name: true } },
+      app_user: { select: { name: true, student_code: true } },
       student_group: { select: { id: true, name: true, project_id: true } },
     },
   },
@@ -64,6 +64,7 @@ export class PrismaFlagRepository implements IFlagRepository {
     memberId: row.group_member_id,
     userId: row.group_member.user_id,
     studentName: row.group_member.app_user.name,
+    studentCode: row.group_member.app_user.student_code,
     groupId: row.group_member.student_group.id,
     groupName: row.group_member.student_group.name,
     projectId: row.group_member.student_group.project_id,

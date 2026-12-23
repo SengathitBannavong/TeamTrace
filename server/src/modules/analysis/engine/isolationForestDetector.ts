@@ -1,3 +1,4 @@
+import { formatScore } from './flagRules.js';
 import {
   InsufficientDataException,
   MIN_STUDENTS_FOR_MODEL,
@@ -79,9 +80,9 @@ function explain(student: EligibleStudent): string {
   })
     .sort((a, b) => Math.abs(b.value - FAIR_SHARE) - Math.abs(a.value - FAIR_SHARE))
     .slice(0, DEVIATIONS_IN_EXPLANATION);
-  return `Mô hình phát hiện bất thường: ${deviations.map(formatDeviation).join(', ')}`;
+  return `Mô hình thấy bất thường ở ${deviations.map(formatDeviation).join(', ')}`;
 }
 
 function formatDeviation({ code, value }: { code: IndicatorCode; value: number }): string {
-  return `${code} = ${value.toFixed(2)} × Fair Share`;
+  return `${code} (${formatScore(value)})`;
 }

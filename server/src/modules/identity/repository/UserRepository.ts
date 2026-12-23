@@ -2,7 +2,9 @@ import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
 import {
   EmailAlreadyRegisteredError,
   type ManagedUser,
+  StudentCodeTakenError,
   type NewUser,
+  type ProfileEdit,
   type Role,
   type User,
   type UserAccount,
@@ -12,25 +14,49 @@ export interface IUserRepository {
   existsByEmail(email: string): Promise<boolean>;
   findAccountByEmail(email: string): Promise<UserAccount | null>;
   findAccountById(id: string): Promise<UserAccount | null>;
-  /** @throws EmailAlreadyRegisteredError when the email is taken */
+  /**
+   * @throws EmailAlreadyRegisteredError when the email is taken
+   * @throws StudentCodeTakenError when the Student Code is taken
+   */
   create(user: NewUser): Promise<User>;
-  updateName(id: string, name: string): Promise<User>;
+  /** @throws StudentCodeTakenError when the Student Code is taken */
+  updateProfile(id: string, edit: ProfileEdit): Promise<User>;
   updatePasswordHash(id: string, passwordHash: string): Promise<void>;
   updateRole(id: string, role: Role): Promise<User>;
   updateLocked(id: string, locked: boolean): Promise<ManagedUser>;
   search(filter: { q?: string; role?: Role }): Promise<ManagedUser[]>;
 }
 
-const PUBLIC_FIELDS = { id: true, name: true, email: true, role: true } as const;
+const PUBLIC_FIELDS = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  student_code: true,
+} as const;
 const ACCOUNT_FIELDS = { ...PUBLIC_FIELDS, password_hash: true, locked: true } as const;
 
+type PublicRow = Prisma.app_userGetPayload<{ select: typeof PUBLIC_FIELDS }>;
 type AccountRow = Prisma.app_userGetPayload<{ select: typeof ACCOUNT_FIELDS }>;
 
-const toAccount = ({ password_hash, role, ...rest }: AccountRow): UserAccount => ({
-  ...rest,
+const toUser = ({ id, name, email, role, student_code }: PublicRow): User => ({
+  id,
+  name,
+  email,
   role: role as Role,
-  passwordHash: password_hash,
+  studentCode: student_code,
 });
+const toAccount = (row: AccountRow): UserAccount => ({
+  ...toUser(row),
+  passwordHash: row.password_hash,
+  locked: row.locked,
+});
+const toManaged = (row: PublicRow & { locked: boolean }): ManagedUser => ({
+  ...toUser(row),
+  locked: row.locked,
+});
+const isDuplicate = (err: unknown) =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
 export class PrismaUserRepository implements IUserRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -58,26 +84,33 @@ export class PrismaUserRepository implements IUserRepository {
           email: user.email,
           password_hash: user.passwordHash,
           role: user.role,
+          student_code: user.studentCode,
         },
         select: PUBLIC_FIELDS,
       });
-      return { ...row, role: row.role as Role };
+      return toUser(row);
     } catch (err) {
       // Two registrations with the same email can both pass existsByEmail; the UNIQUE index decides.
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      if (isDuplicate(err)) {
+        if (!(await this.existsByEmail(user.email))) throw new StudentCodeTakenError();
         throw new EmailAlreadyRegisteredError(user.email);
       }
       throw err;
     }
   }
 
-  async updateName(id: string, name: string): Promise<User> {
-    const row = await this.prisma.app_user.update({
-      where: { id },
-      data: { name },
-      select: PUBLIC_FIELDS,
-    });
-    return { ...row, role: row.role as Role };
+  async updateProfile(id: string, { name, studentCode }: ProfileEdit): Promise<User> {
+    try {
+      const row = await this.prisma.app_user.update({
+        where: { id },
+        data: { name, student_code: studentCode },
+        select: PUBLIC_FIELDS,
+      });
+      return toUser(row);
+    } catch (err) {
+      if (isDuplicate(err)) throw new StudentCodeTakenError();
+      throw err;
+    }
   }
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
@@ -90,7 +123,7 @@ export class PrismaUserRepository implements IUserRepository {
       data: { role },
       select: PUBLIC_FIELDS,
     });
-    return { ...row, role: row.role as Role };
+    return toUser(row);
   }
 
   async search({ q, role }: { q?: string; role?: Role }): Promise<ManagedUser[]> {
@@ -108,7 +141,7 @@ export class PrismaUserRepository implements IUserRepository {
       orderBy: [{ name: 'asc' }, { email: 'asc' }],
       take: 200,
     });
-    return rows.map((row) => ({ ...row, role: row.role as Role }));
+    return rows.map(toManaged);
   }
 
   async updateLocked(id: string, locked: boolean): Promise<ManagedUser> {
@@ -117,6 +150,6 @@ export class PrismaUserRepository implements IUserRepository {
       data: { locked },
       select: { ...PUBLIC_FIELDS, locked: true },
     });
-    return { ...row, role: row.role as Role };
+    return toManaged(row);
   }
 }

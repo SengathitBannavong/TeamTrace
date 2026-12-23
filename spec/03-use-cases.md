@@ -7,11 +7,11 @@
 | UC | Name | Primary actor | Module | Summary | Pri |
 |---|---|---|---|---|---|
 | UC01 | Sign in | User | M1 | Email + password, session by role | M |
-| UC02 | Manage profile | User | M1 | View, edit display name, change password | S |
+| UC02 | Manage profile | User | M1 | View, edit display name and Student Code (MSSV), change password | S |
 | UC03 | Manage user accounts | Admin | M1 | Search, grant / revoke Instructor, lock / unlock | M |
 | UC04 | Manage Project | Instructor | M2 | Create, view, edit, close, delete; weights and thresholds; co-Instructors; regenerate Join Code | M |
 | UC05 | Join Project | Student | M2 | Enter Join Code, accept data notice | M |
-| UC06 | Manage Group | Student, Group Leader | M2 | Create Group (creator becomes Leader); rename, hand over, delete if alone | M |
+| UC06 | Manage Group | Student, Group Leader | M2 | Create Group (creator becomes Leader); rename, set topic, description and document link, hand over, delete if alone | M |
 | UC07 | Link GitHub account | Student | M4 | Prove ownership via OAuth; unlink | M |
 | UC08 | Manage repository link | Group Leader | M4 | Choose, change, unlink the Group repository | M |
 | UC09 | Manage Task | Group Leader | M3 | Create, view, edit, reassign, delete Tasks not Done | M |
@@ -28,7 +28,7 @@
 | UC20 | View notifications | User | M1 | List in-app notifications, mark as read | S |
 | UC21 | Register | Guest | M1 | Create a Student account | M |
 | UC22 | Sign out | User | M1 | End the session | M |
-| UC23 | Adjust grouping | Instructor | M2 | Lock grouping; add, move, remove Students | M |
+| UC23 | Adjust grouping | Instructor | M2 | Lock grouping; create a Group and appoint its Leader; add, move, remove Students | M |
 | UC24 | Request to join Group | Student | M2 | Send or cancel a request to a Group with room | M |
 | UC25 | Approve join request | Group Leader | M2 | Accept or reject | M |
 | UC26 | Leave Group | Student | M2 | Leave before grouping is locked | C |
@@ -49,6 +49,8 @@
 | Term | `YYYYS`: 4-digit year + term 1–3 (`20261`) |
 | Course Code | 2–20 upper-case letters / digits (`IT4490`) |
 | Class Code | 1–20 letters / digits (`157240`) |
+| Student Code (MSSV) | optional, unique; 5–20 upper-case letters / digits |
+| Group topic / description / document link | optional; ≤ 200 / ≤ 1000 / http or https, ≤ 2048 characters |
 | Group size min / max | 1–10, min ≤ max, max ≥ size of the largest existing Group |
 | Flag threshold k | 0.1–0.9 |
 | Warm-up period | 0–6 weeks |

@@ -1,7 +1,9 @@
 import {
   EmailAlreadyRegisteredError,
   type ManagedUser,
+  StudentCodeTakenError,
   type NewUser,
+  type ProfileEdit,
   type Role,
   type User,
   type UserAccount,
@@ -9,7 +11,13 @@ import {
 import type { IUserRepository } from '../repository/UserRepository.js';
 import type { IPasswordHasher } from '../service/PasswordHasher.js';
 
-const toUser = ({ id, name, email, role }: UserAccount): User => ({ id, name, email, role });
+const toUser = ({ id, name, email, role, studentCode }: UserAccount): User => ({
+  id,
+  name,
+  email,
+  role,
+  studentCode,
+});
 
 export class InMemoryUserRepository implements IUserRepository {
   readonly rows: UserAccount[] = [];
@@ -30,14 +38,17 @@ export class InMemoryUserRepository implements IUserRepository {
     if (this.rows.some((r) => r.email === user.email)) {
       throw new EmailAlreadyRegisteredError(user.email);
     }
+    this.requireFreeCode(user.studentCode);
     const row = { ...user, id: `user-${this.rows.length + 1}`, locked: false };
     this.rows.push(row);
     return toUser(row);
   }
 
-  async updateName(id: string, name: string): Promise<User> {
+  async updateProfile(id: string, { name, studentCode }: ProfileEdit): Promise<User> {
     const row = this.get(id);
+    this.requireFreeCode(studentCode, id);
     row.name = name;
+    if (studentCode !== undefined) row.studentCode = studentCode;
     return toUser(row);
   }
 
@@ -83,6 +94,12 @@ export class InMemoryUserRepository implements IUserRepository {
     };
     this.rows.push(row);
     return row;
+  }
+
+  private requireFreeCode(code: string | null | undefined, ownId?: string): void {
+    if (code && this.rows.some((r) => r.studentCode === code && r.id !== ownId)) {
+      throw new StudentCodeTakenError();
+    }
   }
 
   private get(id: string): UserAccount {

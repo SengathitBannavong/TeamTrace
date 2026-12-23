@@ -185,7 +185,7 @@ const app = createApp({
         )
       : undefined,
   feedback: feedbackService,
-  peerReview: new PeerReviewService(peerReviewRepository),
+  peerReview: new PeerReviewService(peerReviewRepository, events),
   notifications: new NotificationService(notificationRepository),
   analysis: analysisService,
   flags: new FlagReviewService(new PrismaFlagRepository(prisma), groupService, events),

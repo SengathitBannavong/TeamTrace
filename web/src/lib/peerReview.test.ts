@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PeerReviewRound } from '@/api/peerReview';
 import {
+  deadlineInDays,
   completeRatings,
   isRoundOpen,
   localInputToIso,
@@ -68,5 +69,11 @@ describe('localInputToIso', () => {
   });
   it('returns a UTC ISO instant for a future value', () => {
     expect(localInputToIso('2030-01-01T10:00', now)).toMatch(/^2030-01-01T\d\d:\d\d:00\.000Z$/);
+  });
+});
+
+describe('deadlineInDays', () => {
+  it('gives the end of the day and crosses a month', () => {
+    expect(deadlineInDays(7, new Date(2026, 11, 28, 9, 30))).toBe('2027-01-04T23:59');
   });
 });

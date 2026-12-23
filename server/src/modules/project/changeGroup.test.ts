@@ -65,16 +65,31 @@ describe('remove a Student from a Group (UC23)', () => {
 
 describe('rename and delete a Group (UC06)', () => {
   it('lets the Leader rename it to a free name', async () => {
-    await expect(service.renameGroup('a', 'lan', 'Gamma')).resolves.toEqual({
-      id: 'a',
-      name: 'Gamma',
-    });
-    await expect(service.renameGroup('a', 'lan', 'Beta')).rejects.toMatchObject(
+    await service.updateGroup('a', 'lan', { name: 'Gamma' });
+    expect(groups.groups[0]!.name).toBe('Gamma');
+    await expect(service.updateGroup('a', 'lan', { name: 'Beta' })).rejects.toMatchObject(
       reason('GROUP_NAME_TAKEN'),
     );
-    await expect(service.renameGroup('a', 'minh', 'X')).rejects.toMatchObject({
+    await expect(service.updateGroup('a', 'minh', { name: 'X' })).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
+  });
+
+  it('lets the Leader and the Instructor describe the topic, also after the lock', async () => {
+    groups.projects[0]!.groupingLocked = true;
+    await service.updateGroup('a', 'lan', { topic: 'Kanban', documentUrl: 'https://x.vn/doc' });
+    await service.updateGroup('a', 'teacher', { description: 'Task board', documentUrl: null });
+
+    expect((await service.listProjectGroups('p', 'hoa'))![0]).toMatchObject({
+      name: 'Alpha',
+      topic: 'Kanban',
+      description: 'Task board',
+      documentUrl: null,
+    });
+    groups.projects[0]!.status = 'CLOSED';
+    await expect(service.updateGroup('a', 'teacher', { topic: 'X' })).rejects.toMatchObject(
+      reason('PROJECT_CLOSED'),
+    );
   });
 
   it('deletes it only when the Leader is alone and grouping is open', async () => {

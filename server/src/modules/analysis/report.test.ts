@@ -33,7 +33,14 @@ const roster: ReportRoster = {
       name: 'Group 3',
       members: [
         { memberId: leader, userId: leaderUser, name: 'Lan', isLeader: true, status: 'ACTIVE' },
-        { memberId: alice, userId: aliceUser, name: 'Alice', isLeader: false, status: 'ACTIVE' },
+        {
+          memberId: alice,
+          userId: aliceUser,
+          name: 'Alice',
+          studentCode: '20990002',
+          isLeader: false,
+          status: 'ACTIVE',
+        },
         { memberId: left, userId: leftUser, name: 'Gone', isLeader: false, status: 'LEFT' },
       ],
     },
@@ -219,6 +226,14 @@ describe('ContributionAnalysisService.getGroupReport', () => {
     expect(other?.indicators).not.toHaveProperty('I6');
     const own = report.members.find((m) => m.memberId === leader);
     expect(own).toMatchObject({ contributionScore: 1.6, indicators: { I6: 1.1 } });
+  });
+
+  it('gives the Student Code to the Instructor, not to the Group Leader', async () => {
+    const codeSeenBy = async (viewerId: string) =>
+      (await setup().getGroupReport(groupId, viewerId)).members.find((m) => m.memberId === alice)
+        ?.studentCode;
+    expect(await codeSeenBy(instructorId)).toBe('20990002');
+    expect(await codeSeenBy(leaderUser)).toBeNull();
   });
 
   it('refuses an ordinary member and hides the Group from outsiders', async () => {

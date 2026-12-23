@@ -227,3 +227,39 @@ describe('change password with the real bcrypt encoder', () => {
     expect(await bcrypt.compare('new-password', account.passwordHash)).toBe(true);
   });
 });
+
+describe('Student Code (MSSV)', () => {
+  let cookie: string;
+  beforeEach(async () => {
+    repo.seed('a@x.vn', 'student-pass');
+    cookie = await signIn('a@x.vn', 'student-pass');
+  });
+
+  it('is saved in upper case, kept when left out, and cleared by an empty text', async () => {
+    const saved = await patchMe(cookie, { name: 'An', studentCode: ' b20990001 ' });
+    expect(saved.body.user.studentCode).toBe('B20990001');
+    expect((await patchMe(cookie, { name: 'An' })).body.user.studentCode).toBe('B20990001');
+    const cleared = await patchMe(cookie, { name: 'An', studentCode: '' });
+    expect(cleared.body.user.studentCode).toBeNull();
+  });
+
+  it('is unique, both in the profile and at sign-up', async () => {
+    repo.seed('b@x.vn', 'student-pass').studentCode = '20990002';
+    const own = await patchMe(cookie, { name: 'An', studentCode: '20990002' });
+    expect(own.status).toBe(409);
+    expect(own.body.error.details.reason).toBe('STUDENT_CODE_TAKEN');
+
+    const register = (email: string, studentCode: string) =>
+      request(app)
+        .post('/api/v1/auth/register')
+        .send({ name: 'C', email, password: 'student-pass', studentCode });
+    expect((await register('c@x.vn', '20990002')).body.error.details.reason).toBe(
+      'STUDENT_CODE_TAKEN',
+    );
+    expect((await register('c@x.vn', '20990003')).body.user.studentCode).toBe('20990003');
+  });
+
+  it.each(['1234', 'x'.repeat(21), '2099-001'])('refuses %j', async (studentCode) => {
+    expect((await patchMe(cookie, { name: 'An', studentCode })).status).toBe(400);
+  });
+});

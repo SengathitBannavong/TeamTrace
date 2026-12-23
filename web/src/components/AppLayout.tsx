@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, Menu } from 'lucide-react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Role } from '@/api/auth';
 import { notificationsApi } from '@/api/notifications';
 import { useAuth } from '@/auth/AuthContext';
@@ -8,6 +8,7 @@ import { ROLE_LABEL } from '@/auth/roles';
 import { Avatar } from '@/components/TaskCard';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { loadPendingFlags, type PendingFlags } from '@/lib/pendingFlags';
 import { cn } from 'cn';
 
 type NavItem = { to: string; label: string };
@@ -22,14 +23,17 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/student/indicators', label: 'Chỉ số của tôi' },
     { to: '/student/flags', label: 'Cờ đóng góp' },
   ],
+  // The rest belongs to one Project: the menu lists the Projects, InstructorProjectLayout has the tabs.
   INSTRUCTOR: [
     { to: '/instructor', label: 'Dashboard' },
-    { to: '/instructor/feedback', label: 'Nhận xét' },
-    { to: '/instructor/grouping', label: 'Phân nhóm' },
-    { to: '/instructor/peer-review', label: 'Peer Review' },
+    { to: '/instructor/flags', label: 'Cờ cần xem xét' },
+    { to: '/instructor/archive', label: 'Lưu trữ' },
   ],
   ADMIN: [{ to: '/admin', label: 'Quản lý tài khoản' }],
 };
+
+// More than this and the menu links to the Dashboard instead.
+const MENU_PROJECTS = 5;
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -58,21 +62,53 @@ function Brand() {
 type SidebarProps = {
   role: Role;
   unread: number;
+  pending: PendingFlags;
   name: string;
   onNavigate?: () => void;
   onLogout: () => void;
 };
 
-function SidebarContent({ role, unread, name, onNavigate, onLogout }: SidebarProps) {
+function SidebarContent({ role, unread, pending, name, onNavigate, onLogout }: SidebarProps) {
+  const { pathname } = useLocation();
+  // The open Project stays listed even past the limit, so the menu always shows where you are.
+  const listed = pending.filter(
+    ({ project }, i) => i < MENU_PROJECTS || pathname.includes(project.id),
+  );
+  const pendingCount = pending.reduce((n, { flags }) => n + flags.length, 0);
   return (
     <>
       <Brand />
-      <nav className="mt-4 flex flex-col gap-1">
+      <nav className="my-4 flex min-h-0 flex-col gap-1 overflow-y-auto">
         {NAV[role].map((item) => (
           <NavLink key={item.to} to={item.to} end className={linkClass} onClick={onNavigate}>
             {item.label}
+            {item.to === '/instructor/flags' && <CountBadge count={pendingCount} />}
           </NavLink>
         ))}
+        {pending.length > 0 && (
+          <div className="mt-4 mb-1 px-3 text-xs font-medium text-muted-foreground">
+            Project đang diễn ra
+          </div>
+        )}
+        {listed.map(({ project }) => (
+          <NavLink
+            key={project.id}
+            to={`/instructor/projects/${project.id}`}
+            className={linkClass}
+            onClick={onNavigate}
+          >
+            <span className="line-clamp-2">{project.name}</span>
+          </NavLink>
+        ))}
+        {pending.length > listed.length && (
+          <Link
+            to="/instructor"
+            className="px-3 py-2 text-sm text-primary hover:underline"
+            onClick={onNavigate}
+          >
+            Xem tất cả ({pending.length})
+          </Link>
+        )}
       </nav>
       <div className="mt-auto space-y-1 border-t pt-3">
         <NavLink to="/notifications" className={linkClass} onClick={onNavigate}>
@@ -106,16 +142,21 @@ export function AppLayout() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [unread, setUnread] = useState(0);
-  const { pathname } = useLocation();
+  const [pending, setPending] = useState<PendingFlags>([]);
+  const { key } = useLocation();
 
-  // No polling: the count refreshes on each route change.
+  // No polling: the counts and the Project list refresh on each navigation.
   useEffect(() => {
     if (!user) return;
     void notificationsApi
       .list()
       .then(({ unreadCount }) => setUnread(unreadCount))
       .catch(() => undefined);
-  }, [user, pathname]);
+    if (user.role !== 'INSTRUCTOR') return;
+    void loadPendingFlags()
+      .then(setPending)
+      .catch(() => undefined);
+  }, [user, key]);
 
   if (!user) return null;
 
@@ -128,7 +169,13 @@ export function AppLayout() {
   return (
     <div className="min-h-screen md:flex">
       <aside className="sticky top-0 hidden h-screen w-(--sidebar-width) shrink-0 flex-col border-r bg-card p-4 md:flex">
-        <SidebarContent role={user.role} unread={unread} name={user.name} onLogout={onLogout} />
+        <SidebarContent
+          role={user.role}
+          unread={unread}
+          pending={pending}
+          name={user.name}
+          onLogout={onLogout}
+        />
       </aside>
       <header className="sticky top-0 z-40 flex items-center gap-2 border-b bg-card px-2 py-2 md:hidden">
         <Button variant="ghost" size="icon" aria-label="Mở menu" onClick={() => setMenuOpen(true)}>
@@ -142,6 +189,7 @@ export function AppLayout() {
           <SidebarContent
             role={user.role}
             unread={unread}
+            pending={pending}
             name={user.name}
             onNavigate={() => setMenuOpen(false)}
             onLogout={onLogout}

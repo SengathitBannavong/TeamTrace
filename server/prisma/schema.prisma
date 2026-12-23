@@ -40,6 +40,7 @@ model app_user {
   role                                                            String                 @default("STUDENT") @db.VarChar(20)
   locked                                                          Boolean                @default(false)
   created_at                                                      DateTime               @default(now()) @db.Timestamptz(6)
+  student_code                                                    String?                @unique @db.VarChar(20)
   analysis_run                                                    analysis_run[]
   commit_email_claim_commit_email_claim_decided_byToapp_user      commit_email_claim[]   @relation("commit_email_claim_decided_byToapp_user")
   commit_email_claim_commit_email_claim_user_idToapp_user         commit_email_claim[]   @relation("commit_email_claim_user_idToapp_user")
@@ -433,6 +434,9 @@ model student_group {
   project_id          String                @db.Uuid
   name                String                @db.VarChar(100)
   created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  topic               String?               @db.VarChar(200)
+  description         String?               @db.VarChar(1000)
+  document_url        String?               @db.VarChar(2048)
   commit_email_claim  commit_email_claim[]
   git_repository      git_repository?
   group_member        group_member?

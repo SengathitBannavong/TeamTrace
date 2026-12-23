@@ -174,7 +174,13 @@ export class ContributionAnalysisService implements IContributionAnalysisService
         const objective = Object.fromEntries(
           Object.entries(m.indicators).filter(([code]) => code !== 'I6'),
         );
-        return { ...m, indicators: objective, contributionScore: null, flag: null };
+        return {
+          ...m,
+          studentCode: null,
+          indicators: objective,
+          contributionScore: null,
+          flag: null,
+        };
       });
     }
     return {
@@ -283,6 +289,7 @@ export class ContributionAnalysisService implements IContributionAnalysisService
           return {
             memberId: m.memberId,
             name: m.name,
+            studentCode: m.studentCode,
             isLeader: m.isLeader,
             contributionScore: values?.contributionScore ?? null,
             indicators: values?.indicators ?? {},

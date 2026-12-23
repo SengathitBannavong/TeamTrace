@@ -75,9 +75,9 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC23 | PUT | `/projects/:projectId/students/:userId/group` | ProjectController.assignStudent | GroupService.assignStudent | Instructor |
 | UC23 | DELETE | `/projects/:projectId/students/:userId/group` | GroupManagementController.removeStudent | GroupService.removeStudent | Instructor |
 | UC06 | GET | `/projects/:projectId/groups` | GroupController.list | IProjectTeamService.listGroups | Instructor, Project member |
-| UC06 | POST | `/projects/:projectId/groups` | GroupController.create | GroupService.createGroup | Student (Project member) |
+| UC06 | POST | `/projects/:projectId/groups` | GroupController.create | GroupService.createGroup | Student (Project member); Instructor (UC23) |
 | UC06 | GET | `/groups/:groupId` | GroupController.get | GroupService.getGroup | Instructor, Project member |
-| UC06 | PATCH | `/groups/:groupId` | GroupController.rename | GroupService.renameGroup | Leader |
+| UC06 | PATCH | `/groups/:groupId` | GroupController.update | GroupService.updateGroup | Leader; Instructor |
 | UC06 | PUT | `/groups/:groupId/leader` | GroupController.transferLeader | GroupService.transferLeader | Leader; Instructor (BR-32) |
 | UC06 | DELETE | `/groups/:groupId` | GroupController.delete | GroupService.deleteGroup | Leader (only member left) |
 | UC24 | POST | `/groups/:groupId/join-requests` | GroupController.requestJoin | GroupService.requestJoin | Student |
@@ -173,11 +173,12 @@ Endpoints a Group Leader can call never return another member's flag, Contributi
 Body adds `term`, `courseCode`, `classCode` to the existing fields (limits in 03-use-cases). Every Project in a response carries them with `status` (`ACTIVE` / `CLOSED`) and `closesAt` (end date + 30 days, BR-33). `GET /projects` returns `ACTIVE` first, then `CLOSED`, each by `term` descending. A closed Project rejects every write with `409 CONFLICT`, `details.reason = "PROJECT_CLOSED"`, including PATCH of the end date. `GET /projects/:projectId` adds `instructors: [{ id, name, email }]` when the caller is an Instructor of the Project.
 
 ### GET `/projects/:projectId/groups` (UC06, UC23)
-Returns `{ groups: [{ id, name, leaderId, members: [{ userId, name, isLeader }] }] }`. An Instructor of the Project also receives `ungrouped: [{ userId, name }]`, the Project members in no Group, to add them with `PUT /projects/:projectId/students/:userId/group`. Assigning a Student cancels their pending join requests in the Project.
+Returns `{ groups: [{ id, name, topic, description, documentUrl, leaderId, members: [{ userId, name, isLeader }] }] }`. An Instructor of the Project also receives `ungrouped: [{ userId, name }]`, the Project members in no Group, to add them with `PUT /projects/:projectId/students/:userId/group`. Assigning a Student cancels their pending join requests in the Project.
 
 ### Changing a Group (UC06, UC23)
+- `POST /projects/:projectId/groups` → `201 { group: { id, projectId, name, leaderId } }`. A Student sends `{ name }` and becomes the Leader. An Instructor sends `{ name, leaderId }`, also after the lock; a Student who is in another Group is moved, but its Leader gets 409 `LEADER_TRANSFER_REQUIRED`. 409 `GROUP_NAME_TAKEN`.
 - `POST /projects/:projectId/join-code` → `200 { project }` with the new `joinCode`; the old code stops working at once.
-- `PATCH /groups/:groupId` body `{ name }` (1–100) → `200 { group: { id, name } }`; 409 `GROUP_NAME_TAKEN`.
+- `PATCH /groups/:groupId` body: at least one of `{ name (1–100), topic (≤ 200), description (≤ 1000), documentUrl (http or https, ≤ 2048) }`; an empty text clears an optional field → `200 { group }` with the changed fields; 409 `GROUP_NAME_TAKEN`. For the Group Leader or an Instructor, also after the lock.
 - `DELETE /groups/:groupId` → `204`; 409 `GROUP_NOT_EMPTY` while another member is active, `GROUPING_LOCKED` after the lock. The Group's data is deleted with it.
 - `DELETE /projects/:projectId/students/:userId/group` → `204`. The membership becomes `LEFT` (BR-05) and unfinished Tasks go to the Group Leader in To Do (BR-32), who is notified; the same hand-over happens when a Student leaves or is moved. 409 `LEADER_TRANSFER_REQUIRED` for the Group Leader: the Instructor first appoints another with `PUT /groups/:groupId/leader`.
 
@@ -186,6 +187,9 @@ Returns `{ groups: [{ id, name, leaderId, members: [{ userId, name, isLeader }] 
 
 ### GET `/projects/:projectId/my-peer-review-results` (UC14, BR-14)
 → `{ results: [{ roundId, closedAt, average }] }`, newest first: only closed rounds with at least 2 Submitted ratings of the caller. Never who rated, a single score or a comment.
+
+### Student Code (UC02, UC21)
+`POST /auth/register` and `PATCH /me` accept an optional `studentCode` (MSSV, 5–20 letters or digits, stored in upper case; an empty text clears it); 409 `STUDENT_CODE_TAKEN`. The signed-in `user` carries it. In `GET /projects/:projectId/groups` only an Instructor receives it, on each member and ungrouped Student; likewise on report members, flags, feedback recipients and Peer Review progress. A Group Leader never gets another member's code.
 
 ### POST `/auth/login` (UC01)
 Body `{ "email", "password" }` (valid email, password 8–72 chars) → `200 { user: { id, name, email, role } }` + cookie. Errors: 400; 401 for wrong email or password (same message, no account enumeration); 403 `ACCOUNT_LOCKED`.

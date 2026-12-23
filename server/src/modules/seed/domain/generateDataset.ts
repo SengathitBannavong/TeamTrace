@@ -73,6 +73,7 @@ export function generateDataset({ seed = DEFAULT_SEED, now, plan = DEMO_PLAN }: 
       projects: [],
       groups: [],
       members: [],
+      ungrouped: [],
       tasks: [],
       taskStatusLogs: [],
       repositories: [],
@@ -91,6 +92,7 @@ export function generateDataset({ seed = DEFAULT_SEED, now, plan = DEMO_PLAN }: 
     name: 'Giảng viên Demo',
     email: `instructor@${SEED_EMAIL_DOMAIN}`,
     role: 'INSTRUCTOR',
+    studentCode: null,
     githubUserId: null,
     githubLogin: null,
   };
@@ -104,31 +106,45 @@ export function generateDataset({ seed = DEFAULT_SEED, now, plan = DEMO_PLAN }: 
     name: 'Quản trị viên Demo',
     email: `admin@${SEED_EMAIL_DOMAIN}`,
     role: 'ADMIN',
+    studentCode: null,
     githubUserId: null,
     githubLogin: null,
   });
   return ctx.data;
 }
 
-function addProject(ctx: Context, plan: ProjectPlan, index: number, instructorId: string) {
+function addProject(base: Context, plan: ProjectPlan, index: number, instructorId: string) {
+  // The clock moves back for an archived Project; ids, counters and rows stay shared.
+  const ctx = plan.archive ? { ...base, now: base.now - plan.archive.weeksAgo * 7 * DAY } : base;
   const { rng, now, data } = ctx;
   const startDay = vnDay(now) - plan.weeksElapsed * 7;
   const project: SeedProject = {
     id: rng.uuid(),
     name: plan.name,
-    term: '20261',
+    term: plan.archive?.term ?? '20261',
     courseCode: 'IT4490',
     classCode: String(157240 + index),
     startDate: new Date(startDay * DAY),
     endDate: new Date((vnDay(now) + plan.weeksLeft * 7) * DAY),
     joinCode: `SEED${index + 1}${rng.hex(3).toUpperCase()}`,
     instructorId,
+    closedAt: plan.archive ? new Date(now) : null,
+    groupingLocked: plan.groups.length > 0,
   };
   data.projects.push(project);
 
   for (const groupPlan of plan.groups) addGroup(ctx, project, startDay, groupPlan);
 
   const start = vnDayStart(startDay);
+  for (let i = 0; i < (plan.ungrouped ?? 0); i++) {
+    data.ungrouped.push({
+      projectId: project.id,
+      userId: addStudent(ctx).id,
+      joinedAt: new Date(start + DAY),
+    });
+  }
+  // Peer Review happens inside a Group.
+  if (plan.groups.length === 0) return;
   const firstOpen = start + Math.round((now - start) * 0.45);
   addPeerReviewRound(ctx, project, firstOpen, firstOpen + 7 * DAY);
   addPeerReviewRound(ctx, project, now - 9 * DAY, now - 2 * DAY);
@@ -139,7 +155,16 @@ function addGroup(ctx: Context, project: SeedProject, startDay: number, plan: Gr
   const volume = TOPIC_VOLUME[plan.kind];
   const start = vnDayStart(startDay);
   const groupId = rng.uuid();
-  data.groups.push({ id: groupId, projectId: project.id, name: plan.name, kind: plan.kind });
+  const { name, kind, topic, description, documentUrl = null } = plan;
+  data.groups.push({
+    id: groupId,
+    projectId: project.id,
+    name,
+    kind,
+    topic,
+    description,
+    documentUrl,
+  });
 
   const repo: SeedRepository = {
     id: rng.uuid(),
@@ -236,6 +261,8 @@ function addStudent(ctx: Context): SeedUser {
     name: `${FAMILY[(n - 1) % FAMILY.length]} ${GIVEN[(n - 1) % GIVEN.length]}`,
     email: `student${nn}@${SEED_EMAIL_DOMAIN}`,
     role: 'STUDENT',
+    // An intake year far in the future, so it is never a real Student's code.
+    studentCode: `2099${String(n).padStart(4, '0')}`,
     githubUserId: 70_000_000 + n,
     githubLogin: `seed-student${nn}`,
   };

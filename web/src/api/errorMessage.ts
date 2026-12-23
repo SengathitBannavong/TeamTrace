@@ -28,6 +28,7 @@ const BY_REASON: Record<string, string> = {
   ROUND_ALREADY_OPEN: 'Project đang có một vòng Peer Review mở.',
   SAME_GROUP: 'Student đã ở trong Group này.',
   SAME_LEADER: 'Thành viên này đang là Group Leader.',
+  STUDENT_CODE_TAKEN: 'MSSV này đã được tài khoản khác dùng. Hãy kiểm tra lại.',
   TASK_DONE: 'Task đã Done nên không thể thay đổi.',
 };
 
@@ -37,8 +38,10 @@ const BY_FIELD: Record<string, string> = {
   confirmationName: 'Tên nhập vào không khớp với tên Project.',
   courseCode: 'Mã học phần gồm 2–20 chữ in hoa hoặc số, ví dụ IT4490.',
   currentPassword: 'Mật khẩu hiện tại không đúng.',
+  documentUrl: 'Liên kết phải bắt đầu bằng http:// hoặc https://.',
   endDate: 'Ngày kết thúc phải sau ngày bắt đầu.',
   ratings: 'Hãy chấm điểm 1–5 và viết nhận xét (tối đa 1000 ký tự) cho mọi thành viên khác.',
+  studentCode: 'MSSV gồm 5–20 chữ hoặc số, ví dụ 20225678.',
   term: 'Học kỳ có dạng YYYYS, ví dụ 20261.',
 };
 

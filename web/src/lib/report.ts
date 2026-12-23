@@ -22,8 +22,22 @@ export const DEFAULT_K = 0.5;
 
 const OPEN_STATUSES: FlagStatus[] = ['OPEN', 'AWAITING_EXPLANATION'];
 
+export const isOpenFlag = (status: FlagStatus): boolean => OPEN_STATUSES.includes(status);
+
+export const openFlagMembers = (group: Pick<ReportGroup, 'members'>) =>
+  group.members.filter((m) => m.flag !== null && isOpenFlag(m.flag.status));
+
 export const countOpenFlags = (group: Pick<ReportGroup, 'members'>): number =>
-  group.members.filter((m) => m.flag !== null && OPEN_STATUSES.includes(m.flag.status)).length;
+  openFlagMembers(group).length;
+
+// BR-18, NFR-17: why the model did or did not take part in the latest analysis.
+const MODE_TEXT: Record<string, { value: string; hint: string }> = {
+  HYBRID: { value: 'Quy tắc và mô hình', hint: 'Đủ từ 20 Student để chạy mô hình' },
+  RULES_ONLY_FEW_STUDENTS: { value: 'Chỉ quy tắc', hint: 'Dưới 20 Student đủ điều kiện' },
+  RULES_ONLY_MODEL_FAILED: { value: 'Chỉ quy tắc', hint: 'Mô hình gặp lỗi' },
+};
+
+export const analysisModeText = (mode: string) => MODE_TEXT[mode] ?? { value: mode, hint: '' };
 
 const LABEL_TEXT: Record<GroupLabel, string> = {
   INSUFFICIENT_DATA: 'Chưa đủ dữ liệu',
@@ -34,13 +48,24 @@ const LABEL_TEXT: Record<GroupLabel, string> = {
 export const groupLabelText = (label: GroupLabel | null): string =>
   label ? LABEL_TEXT[label] : 'Không có nhãn';
 
+// What the label means for the Instructor (BR-16, BR-19, BR-31).
+const LABEL_HINT: Record<GroupLabel, string> = {
+  INSUFFICIENT_DATA: 'Còn dưới 3 Indicator có dữ liệu nên chưa tính Contribution Score.',
+  TOO_EARLY: 'Project mới bắt đầu hoặc Group có quá ít Task xong, nên chưa gắn cờ.',
+  WORK_CONCENTRATED:
+    'Một người có thể đang làm phần lớn công việc, nên phần của người khác trông thấp hơn. Hãy xem lại cách chia Task.',
+};
+
+export const groupLabelHint = (label: GroupLabel): string => LABEL_HINT[label];
+
 export const isRunFinished = (status: RunStatus): boolean => status !== 'RUNNING';
 
 export const isExcluded = (group: Pick<ReportGroup, 'excludedIndicators'>, key: IndicatorKey) =>
   group.excludedIndicators.includes(key);
 
+// The three kinds are stacked, so the tallest bar is the busiest day in total.
 export const maxActivity = (days: { commits: number; tasksDone: number; reviews: number }[]) =>
-  Math.max(1, ...days.flatMap((d) => [d.commits, d.tasksDone, d.reviews]));
+  Math.max(1, ...days.map((d) => d.commits + d.tasksDone + d.reviews));
 
 // The records each Indicator is computed from (spec/08-ai-feature.md).
 export type IndicatorSource = 'tasks' | 'commits' | 'reviews' | 'peerReviews';

@@ -8,9 +8,9 @@ import {
   sessionUser,
 } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../service/AuthService.js';
-import { displayName, email, password } from './schemas.js';
+import { displayName, email, password, studentCode } from './schemas.js';
 
-const registerBody = z.object({ name: displayName, email, password });
+const registerBody = z.object({ name: displayName, email, password, studentCode });
 const loginBody = z.object({ email, password });
 
 export function authRouter(service: IAuthService): Router {

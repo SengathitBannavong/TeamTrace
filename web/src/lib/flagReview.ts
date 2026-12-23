@@ -2,7 +2,7 @@ import { ApiError } from '@/api/client';
 import type { FlagDecision, FlagEvent } from '@/api/flags';
 import type { FlagStatus } from '@/api/report';
 import type { FlagState } from './flag';
-import { DEFAULT_K } from './report';
+import { analysisModeText, DEFAULT_K } from './report';
 
 // spec/03-use-cases.md → Flag decision reason: 10–2000 characters.
 export const REASON_MIN = 10;
@@ -41,11 +41,26 @@ export const STATUS_LABEL: Record<FlagStatus, string> = {
   AUTO_CLOSED: 'Hệ thống tự đóng',
 };
 
-export const SOURCE_LABEL: Record<string, string> = {
-  RULE: 'Quy tắc',
-  MODEL: 'Mô hình',
-  RULE_AND_MODEL: 'Quy tắc và mô hình',
-};
+// The server joins the reasons with '; ' and starts the model's one with this text.
+const MODEL_REASON = 'Mô hình thấy ';
+
+export function splitExplanation(explanation: string): { rules: string[]; model: string[] } {
+  const reasons = explanation.split('; ');
+  return {
+    rules: reasons.filter((r) => !r.startsWith(MODEL_REASON)),
+    model: reasons
+      .filter((r) => r.startsWith(MODEL_REASON))
+      .map((r) => r.slice(MODEL_REASON.length)),
+  };
+}
+
+// BR-18, NFR-17: a model that did not run is not the same as one that found nothing.
+export const modelSilentText = (mode?: string): string =>
+  !mode
+    ? 'Mô hình không gắn cờ này.'
+    : mode === 'HYBRID'
+      ? 'Không thấy bất thường đủ để gắn cờ.'
+      : `Mô hình không chạy: ${analysisModeText(mode).hint}.`;
 
 export const isConflict = (err: unknown): boolean =>
   err instanceof ApiError && err.code === 'VERSION_CONFLICT';

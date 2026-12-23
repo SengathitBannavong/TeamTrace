@@ -3,6 +3,9 @@
 @import './styles/theme/tokens.css';
 @import './styles/theme/tailwind.css';
 
+/* There is no dark theme: without this, `dark:` follows the computer's setting and fades buttons. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   * {
     @apply border-border;

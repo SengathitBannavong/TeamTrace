@@ -1,56 +1,40 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
 import { feedbackApi, type FeedbackRecipientGroup, type InstructorFeedback } from '@/api/feedback';
-import { projectApi, type StudentProject } from '@/api/projects';
+import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { formatDate } from '@/lib/date';
+import { nameWithCode } from '@/lib/grouping';
+import { useProject } from './InstructorProjectLayout';
+
+const CONTENT_MAX = 2000;
+const RECENT = 5;
+const SELECT = 'h-9 w-full rounded-md border bg-card px-3';
 
 export function InstructorFeedbackPage() {
-  const [projects, setProjects] = useState<StudentProject[]>([]);
-  const [projectId, setProjectId] = useState('');
-  const [recipientsProjectId, setRecipientsProjectId] = useState('');
-  const [groups, setGroups] = useState<FeedbackRecipientGroup[]>([]);
-  const [groupId, setGroupId] = useState('');
-  const [studentId, setStudentId] = useState('');
+  const { project, closed } = useProject();
+  // The Group and Student live in the URL, so a report page can link here with both chosen.
+  const [params, setParams] = useSearchParams();
+  const [groups, setGroups] = useState<FeedbackRecipientGroup[] | null>(null);
+  const [sent, setSent] = useState<{ groupId: string; items: InstructorFeedback[] } | null>(null);
+  const [allFor, setAllFor] = useState<string | null>(null);
   const [content, setContent] = useState('');
-  const [feedback, setFeedback] = useState<InstructorFeedback[]>([]);
-  const [feedbackGroupId, setFeedbackGroupId] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    void projectApi
-      .listMine()
-      .then(({ projects: listedProjects }) => {
-        if (!active) return;
-        setProjects(listedProjects);
-        setProjectId(listedProjects[0]?.id ?? '');
-      })
-      .catch(() => {
-        if (active) setError('Không thể tải danh sách Project.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const group = groups?.find((g) => g.id === params.get('group')) ?? groups?.[0];
+  const groupId = group?.id;
+  const student = group?.students.find((s) => s.id === params.get('student'));
 
   useEffect(() => {
     let active = true;
-    if (!projectId) return;
     void feedbackApi
-      .listRecipients(projectId)
-      .then(({ groups: listedGroups }) => {
-        if (!active) return;
-        setGroups(listedGroups);
-        setGroupId(listedGroups[0]?.id ?? '');
-        setRecipientsProjectId(projectId);
-        setError(null);
-      })
+      .listRecipients(project.id)
+      .then((r) => active && setGroups(r.groups))
       .catch((err: unknown) => {
         if (active) {
           setError(err instanceof ApiError ? err.message : 'Không thể tải danh sách Group.');
@@ -59,166 +43,167 @@ export function InstructorFeedbackPage() {
     return () => {
       active = false;
     };
-  }, [projectId]);
+  }, [project.id]);
 
   useEffect(() => {
     let active = true;
     if (!groupId) return;
     void feedbackApi
       .listForGroup(groupId)
-      .then(({ feedback: listedFeedback }) => {
-        if (active) {
-          setFeedback(listedFeedback);
-          setFeedbackGroupId(groupId);
-        }
-      })
-      .catch(() => {
-        if (active) setError('Không thể tải nhận xét của Group.');
-      });
+      .then((r) => active && setSent({ groupId, items: r.feedback }))
+      .catch(() => active && toast.error('Không thể tải nhận xét của Group.'));
     return () => {
       active = false;
     };
   }, [groupId]);
 
-  const currentGroups = recipientsProjectId === projectId ? groups : [];
-  const selectedGroup = currentGroups.find((group) => group.id === groupId);
-  const currentFeedback =
-    recipientsProjectId === projectId && feedbackGroupId === groupId ? feedback : [];
-
   async function sendFeedback(event: FormEvent) {
     event.preventDefault();
     if (!groupId) return;
     setSending(true);
-    setError(null);
     try {
-      await feedbackApi.send(groupId, content, studentId || undefined);
-      const { feedback: listedFeedback } = await feedbackApi.listForGroup(groupId);
-      setFeedback(listedFeedback);
+      await feedbackApi.send(groupId, content, student?.id);
       setContent('');
+      toast.success(`Đã gửi nhận xét tới ${student?.name ?? group?.name}.`);
+      const { feedback } = await feedbackApi.listForGroup(groupId);
+      setSent({ groupId, items: feedback });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không thể gửi nhận xét.');
+      toast.error(err instanceof ApiError ? err.message : 'Không thể gửi nhận xét.');
     } finally {
       setSending(false);
     }
   }
 
+  if (error) return <EmptyState title="Không tải được danh sách Group" description={error} />;
+  if (!groups) return <p className="text-sm text-muted-foreground">Đang tải Group…</p>;
+  if (!group) return <EmptyState title="Project chưa có Group" />;
+
+  const items = sent?.groupId === groupId ? sent?.items : undefined;
+  const shown = allFor === groupId ? items : items?.slice(0, RECENT);
+
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-xl font-semibold">Gửi nhận xét</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Chọn Project, Group và người nhận để định hướng công việc.
-        </p>
-      </header>
-
-      {error && (
-        <p role="alert" className="rounded-md bg-danger-bg p-3 text-sm text-danger-fg">
-          {error}
-        </p>
-      )}
-
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Đang tải Project…</p>
-      ) : projects.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-          Bạn chưa có Project nào.
-        </p>
-      ) : (
-        <>
-          <form
-            onSubmit={(event) => void sendFeedback(event)}
-            className="space-y-4 rounded-lg border p-4"
-          >
-            <label className="block space-y-1 text-sm">
-              <span>Project</span>
-              <select
-                className="w-full rounded-md border bg-background px-3 py-2"
-                value={projectId}
-                onChange={(event) => setProjectId(event.target.value)}
-              >
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block space-y-1 text-sm">
-              <span>Group</span>
-              <select
-                className="w-full rounded-md border bg-background px-3 py-2"
-                value={groupId}
-                onChange={(event) => {
-                  setGroupId(event.target.value);
-                  setStudentId('');
-                }}
-                disabled={currentGroups.length === 0}
-              >
-                {currentGroups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-5">
+      <form
+        onSubmit={(event) => void sendFeedback(event)}
+        className="space-y-4 rounded-xl border bg-card p-4 lg:sticky lg:top-4 lg:col-span-2"
+      >
+        <h2 className="font-semibold">{closed ? 'Chọn Group' : 'Gửi nhận xét'}</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1 text-sm">
+            <span>Group</span>
+            <select
+              className={SELECT}
+              value={group.id}
+              onChange={(event) => setParams({ group: event.target.value }, { replace: true })}
+            >
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!closed && (
             <label className="block space-y-1 text-sm">
               <span>Người nhận</span>
               <select
-                className="w-full rounded-md border bg-background px-3 py-2"
-                value={studentId}
-                onChange={(event) => setStudentId(event.target.value)}
-                disabled={!selectedGroup}
+                className={SELECT}
+                value={student?.id ?? ''}
+                onChange={(event) =>
+                  setParams(
+                    event.target.value
+                      ? { group: group.id, student: event.target.value }
+                      : { group: group.id },
+                    { replace: true },
+                  )
+                }
               >
                 <option value="">Toàn bộ Group</option>
-                {selectedGroup?.students.map((student) => (
-                  <option key={student.id} value={student.id}>
-                    {student.name}
+                {group.students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {nameWithCode(s)}
                   </option>
                 ))}
               </select>
             </label>
-
+          )}
+        </div>
+        {!closed && (
+          <>
             <label className="block space-y-1 text-sm">
-              <span>Nhận xét</span>
+              <span>Nội dung</span>
               <Textarea
                 required
-                minLength={1}
-                maxLength={2000}
+                maxLength={CONTENT_MAX}
+                className="max-h-60 min-h-28"
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
-                placeholder="Nhập nhận xét (tối đa 2000 ký tự)"
-                disabled={!selectedGroup}
+                placeholder="Ví dụ: Nhóm nên chia nhỏ Task và review PR của nhau thường xuyên hơn."
               />
             </label>
-            <Button type="submit" disabled={!selectedGroup || !content.trim() || sending}>
-              {sending ? 'Đang gửi…' : 'Gửi nhận xét'}
-            </Button>
-          </form>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                {student ? `Gửi riêng cho ${nameWithCode(student)}` : 'Gửi cho cả Group'} ·{' '}
+                {content.length}/{CONTENT_MAX}
+              </span>
+              <Button type="submit" disabled={!content.trim() || sending}>
+                {sending ? 'Đang gửi…' : 'Gửi nhận xét'}
+              </Button>
+            </div>
+          </>
+        )}
+      </form>
 
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold">Nhận xét đã gửi</h2>
-            {currentFeedback.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Group này chưa có nhận xét.</p>
-            ) : (
-              <ul className="space-y-3">
-                {currentFeedback.map((item) => (
-                  <li key={item.id} className="space-y-1 rounded-lg border p-4">
-                    <p className="text-sm">{item.content}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.studentName
-                        ? `Gửi riêng tới ${item.studentName}`
-                        : 'Gửi tới toàn Group'}{' '}
-                      · {new Date(item.createdAt).toLocaleDateString('vi-VN')}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+      <section className="space-y-3 lg:col-span-3">
+        <h2 className="font-semibold wrap-anywhere">
+          Đã gửi cho {group.name}
+          {items && items.length > 0 && (
+            <span className="font-normal text-muted-foreground"> ({items.length})</span>
+          )}
+        </h2>
+        {!items ? (
+          <p className="text-sm text-muted-foreground">Đang tải nhận xét…</p>
+        ) : items.length === 0 ? (
+          <EmptyState title="Group này chưa có nhận xét" />
+        ) : (
+          <div className="divide-y overflow-hidden rounded-xl border bg-card text-sm">
+            {shown?.map((item) => (
+              // One name for all: opening a row closes the other one, so the list stays short.
+              <details key={item.id} name="feedback" className="group">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-muted [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 flex-1 truncate font-medium sm:w-48 sm:flex-none">
+                    {item.studentName
+                      ? nameWithCode({ name: item.studentName, studentCode: item.studentCode })
+                      : 'Toàn Group'}
+                  </span>
+                  <span className="order-last w-full truncate text-secondary-foreground group-open:invisible max-sm:group-open:hidden sm:order-none sm:w-0 sm:flex-1">
+                    {item.content}
+                  </span>
+                  <time dateTime={item.createdAt} className="text-xs text-muted-foreground">
+                    {formatDate(item.createdAt)}
+                  </time>
+                  <ChevronDown
+                    aria-hidden
+                    className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <p className="max-h-60 overflow-y-auto px-4 pb-4 wrap-anywhere whitespace-pre-wrap">
+                  {item.content}
+                </p>
+              </details>
+            ))}
+            {items.length > RECENT && (
+              <button
+                type="button"
+                className="w-full px-4 py-2.5 text-primary hover:bg-muted"
+                onClick={() => setAllFor(allFor === groupId ? null : group.id)}
+              >
+                {allFor === groupId ? 'Thu gọn' : `Xem ${items.length - RECENT} nhận xét cũ hơn`}
+              </button>
             )}
-          </section>
-        </>
-      )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

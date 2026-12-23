@@ -34,7 +34,7 @@ function groupPlan(rng: Random, kind: GroupKind, index: number): GroupPlan {
   const firstWorker = kind === 'NON_CODE_ROLE' ? 1 : 0;
   if (rng.chance(0.2)) members[firstWorker] = 'CARRIES_GROUP';
   if (rng.chance(0.5)) members[size - 1] = rng.pick(FREE_RIDERS);
-  return { name: `Group ${index + 1}`, kind, members };
+  return { name: `Group ${index + 1}`, kind, topic: '', description: '', members };
 }
 
 export function evaluationPlan(rng: Random, projects: number, label: string): ProjectPlan[] {
@@ -75,7 +75,7 @@ export type DatasetEvaluation = {
   modes: AnalysisMode[];
 };
 
-const rulesOnly: IAnomalyDetector = {
+export const rulesOnly: IAnomalyDetector = {
   detect(matrix) {
     throw new InsufficientDataException(matrix.length);
   },

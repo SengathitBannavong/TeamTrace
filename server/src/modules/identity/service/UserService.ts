@@ -1,11 +1,18 @@
 import { AppError } from '../../../common/http/errors.js';
-import type { ManagedUser, Role, User } from '../domain/User.js';
+import {
+  StudentCodeTakenError,
+  type ManagedUser,
+  type ProfileEdit,
+  type Role,
+  type User,
+} from '../domain/User.js';
 import type { IUserRepository } from '../repository/UserRepository.js';
+import { studentCodeTaken } from './AuthService.js';
 import type { IPasswordHasher } from './PasswordHasher.js';
 
 export interface IUserService {
   findByEmail(email: string): Promise<User | null>;
-  updateProfile(userId: string, changes: { name: string }): Promise<User>;
+  updateProfile(userId: string, changes: ProfileEdit): Promise<User>;
   changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void>;
   setRole(adminId: string, userId: string, role: GrantableRole): Promise<User>;
   setLocked(adminId: string, userId: string, locked: boolean): Promise<ManagedUser>;
@@ -28,8 +35,13 @@ export class UserService implements IUserService {
     return { id, name, email: accountEmail, role };
   }
 
-  updateProfile(userId: string, { name }: { name: string }): Promise<User> {
-    return this.users.updateName(userId, name);
+  async updateProfile(userId: string, changes: ProfileEdit): Promise<User> {
+    try {
+      return await this.users.updateProfile(userId, changes);
+    } catch (err) {
+      if (err instanceof StudentCodeTakenError) throw studentCodeTaken();
+      throw err;
+    }
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string) {

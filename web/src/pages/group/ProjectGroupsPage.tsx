@@ -11,6 +11,7 @@ import { projectApi, type StudentProject } from '@/api/projects';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
+import { GroupInfo, GroupInfoDialog } from '@/components/GroupInfo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
@@ -35,7 +36,7 @@ export function ProjectGroupsPage() {
   const [myRequests, setMyRequests] = useState<Record<string, string>>({});
   const [requests, setRequests] = useState<JoinRequestListItem[]>([]);
   const [leaving, setLeaving] = useState(false);
-  const [renameTo, setRenameTo] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [newLeader, setNewLeader] = useState<GroupMember | null>(null);
 
@@ -140,22 +141,6 @@ export function ProjectGroupsPage() {
       await refresh();
     });
 
-  function onRename(e: FormEvent) {
-    e.preventDefault();
-    const trimmed = renameTo?.trim();
-    if (!mine || !trimmed) {
-      toast.error('Vui lòng nhập tên Group.');
-      return;
-    }
-    void run(async () => {
-      await groupApi.rename(mine.id, trimmed);
-      setCreated(null);
-      setRenameTo(null);
-      toast.success('Đã đổi tên Group.');
-      await refresh();
-    });
-  }
-
   const deleteGroup = () =>
     run(async () => {
       if (!mine) return;
@@ -213,9 +198,9 @@ export function ProjectGroupsPage() {
                   variant="outline"
                   size="sm"
                   disabled={busy}
-                  onClick={() => setRenameTo(mine.name)}
+                  onClick={() => setEditing(true)}
                 >
-                  Đổi tên
+                  Sửa thông tin
                 </Button>
               )}
               {isLeader && !closed && !locked && mine.members.length === 1 && (
@@ -240,23 +225,7 @@ export function ProjectGroupsPage() {
               )}
             </div>
           </div>
-          {renameTo !== null && (
-            <form className="flex flex-col gap-2 sm:flex-row" onSubmit={onRename}>
-              <Input
-                value={renameTo}
-                maxLength={100}
-                autoFocus
-                onChange={(e) => setRenameTo(e.target.value)}
-                aria-label="Tên Group mới"
-              />
-              <Button type="submit" disabled={busy}>
-                Lưu tên
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setRenameTo(null)}>
-                Huỷ
-              </Button>
-            </form>
-          )}
+          <GroupInfo group={mine} />
           {mine.members.length > 0 && (
             <MemberList
               members={mine.members}
@@ -335,6 +304,7 @@ export function ProjectGroupsPage() {
               return (
                 <li key={group.id} className="space-y-2 rounded-lg border bg-card p-4">
                   <h3 className="font-semibold">{group.name}</h3>
+                  <GroupInfo group={group} />
                   <MemberList members={group.members} />
                   {!mine && !locked && !closed && (
                     <div>
@@ -361,6 +331,16 @@ export function ProjectGroupsPage() {
         )}
       </section>
 
+      {editing && mine && (
+        <GroupInfoDialog
+          group={mine}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setCreated(null);
+            void refresh();
+          }}
+        />
+      )}
       <ConfirmDialog
         open={leaving && !!mine && canLeave(mine, userId, locked)}
         onOpenChange={setLeaving}

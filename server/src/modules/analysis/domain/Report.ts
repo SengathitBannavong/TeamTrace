@@ -19,6 +19,8 @@ export type ProjectResults = {
 export type ReportMember = {
   memberId: string;
   name: string;
+  /** A Group Leader does not receive the code of the others. */
+  studentCode?: string | null;
   isLeader: boolean;
   contributionScore: number | null;
   indicators: Partial<Record<IndicatorCode, number>>;

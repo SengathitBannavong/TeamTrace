@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../../../common/persistence/prisma.js';
+import { buildProgress } from '../domain/PeerReview.js';
 import type {
   PeerReviewProgress,
   PeerReviewRound,
@@ -44,6 +45,8 @@ export interface IPeerReviewRepository {
     submittedAt: Date,
   ): Promise<PeerReviewSubmission>;
   getProgress(roundId: string): Promise<PeerReviewProgress>;
+  /** Active Group members who have not submitted in this round. */
+  listPendingReviewers(roundId: string): Promise<{ projectName: string; userIds: string[] }>;
   getClosedRoundRatings(projectId: string): Promise<ClosedRoundRatingSnapshot[]>;
   getReceivedReviews(rateeMemberId: string): Promise<ReceivedPeerReview[]>;
   /** Every membership of the user in the Project's Groups, the left ones included. */
@@ -56,6 +59,7 @@ export type ReceivedPeerReview = {
   roundClosedAt: Date;
   reviewerMemberId: string;
   reviewerName: string;
+  reviewerCode?: string | null;
   score: number;
   comment: string;
 };
@@ -321,21 +325,44 @@ export class PrismaPeerReviewRepository implements IPeerReviewRepository {
         status: 'ACTIVE',
         student_group: { project_id: round.project_id },
       },
-      select: { id: true, app_user: { select: { name: true } } },
+      select: {
+        id: true,
+        app_user: { select: { name: true, student_code: true } },
+        student_group: { select: { id: true, name: true } },
+      },
     });
     const submitted = new Set(
       round.peer_review_submission
         .filter((submission) => submission.status === 'SUBMITTED')
         .map((submission) => submission.reviewer_member_id),
     );
-    return {
+    return buildProgress(
       roundId,
-      totalMembers: members.length,
-      submittedMembers: submitted.size,
-      missingMembers: members
-        .filter((member) => !submitted.has(member.id))
-        .map((member) => ({ memberId: member.id, name: member.app_user.name })),
-    };
+      members.map((m) => ({
+        memberId: m.id,
+        name: m.app_user.name,
+        studentCode: m.app_user.student_code,
+        groupId: m.student_group.id,
+        groupName: m.student_group.name,
+      })),
+      submitted,
+    );
+  }
+
+  async listPendingReviewers(roundId: string): Promise<{ projectName: string; userIds: string[] }> {
+    const { project } = await this.prisma.peer_review_round.findUniqueOrThrow({
+      where: { id: roundId },
+      select: { project: { select: { id: true, name: true } } },
+    });
+    const members = await this.prisma.group_member.findMany({
+      where: {
+        status: 'ACTIVE',
+        student_group: { project_id: project.id },
+        peer_review_submission: { none: { round_id: roundId, status: 'SUBMITTED' } },
+      },
+      select: { user_id: true },
+    });
+    return { projectName: project.name, userIds: members.map((m) => m.user_id) };
   }
 
   async getClosedRoundRatings(projectId: string): Promise<ClosedRoundRatingSnapshot[]> {
@@ -391,7 +418,7 @@ export class PrismaPeerReviewRepository implements IPeerReviewRepository {
             round_id: true,
             reviewer_member_id: true,
             peer_review_round: { select: { closed_at: true } },
-            group_member: { select: { app_user: { select: { name: true } } } },
+            group_member: { select: { app_user: { select: { name: true, student_code: true } } } },
           },
         },
       },
@@ -402,6 +429,7 @@ export class PrismaPeerReviewRepository implements IPeerReviewRepository {
       roundClosedAt: s.peer_review_round.closed_at as Date,
       reviewerMemberId: s.reviewer_member_id,
       reviewerName: s.group_member.app_user.name,
+      reviewerCode: s.group_member.app_user.student_code,
       score,
       comment,
     }));

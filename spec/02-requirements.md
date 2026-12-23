@@ -18,7 +18,7 @@ The system must…
 | FR46 | List a user's Projects by Term, with active Projects first and closed Projects in an archive | S | UC04 |
 | FR06 | Allow several Instructors per Project | S | UC04 |
 | FR07 | Let Students create a Group or request to join one (Group Leader approves); a Student is in at most one Group per Project | M | UC06, UC24, UC25 |
-| FR37 | Let an Instructor lock grouping and add, move or remove Students between Groups at any time | M | UC23 |
+| FR37 | Let an Instructor lock grouping, create Groups, and add, move or remove Students between Groups at any time | M | UC23 |
 | FR38 | Keep the history of Students who left a Group; exclude them from Fair Share and from flags | S | UC23, UC16 |
 | FR08 | Ensure every Group always has exactly one Group Leader and allow handing the position over | M | UC06 |
 | FR09 | Let a Student prove ownership of a GitHub account through GitHub OAuth | M | UC07 |

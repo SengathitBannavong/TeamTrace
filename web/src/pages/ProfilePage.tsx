@@ -35,27 +35,34 @@ function NoticeLine({ notice }: { notice: Notice }) {
   );
 }
 
-function NameForm() {
-  const { user, updateName } = useAuth();
+function ProfileForm() {
+  const { user, updateProfile } = useAuth();
+  const isStudent = user?.role === 'STUDENT';
   const [name, setName] = useState(user?.name ?? '');
+  const [studentCode, setStudentCode] = useState(user?.studentCode ?? '');
   const [notice, setNotice] = useState<Notice>(null);
   const [saving, setSaving] = useState(false);
+  const unchanged =
+    name.trim() === user?.name && studentCode.trim().toUpperCase() === (user?.studentCode ?? '');
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
     setNotice(null);
     try {
-      const updated = await updateName(name);
+      const updated = await updateProfile(name, isStudent ? studentCode : undefined);
       setName(updated.name);
-      setNotice({ kind: 'ok', text: 'Đã cập nhật tên hiển thị.' });
+      setStudentCode(updated.studentCode ?? '');
+      setNotice({ kind: 'ok', text: 'Đã cập nhật hồ sơ.' });
     } catch (err) {
       setNotice({
         kind: 'error',
         text:
-          err instanceof ApiError && err.code === 'VALIDATION_ERROR'
+          err instanceof ApiError && failedField(err) === 'name'
             ? 'Tên hiển thị phải có từ 1 đến 100 ký tự.'
-            : 'Không thể lưu tên. Vui lòng thử lại.',
+            : err instanceof ApiError
+              ? err.message
+              : 'Không thể lưu hồ sơ. Vui lòng thử lại.',
       });
     } finally {
       setSaving(false);
@@ -64,18 +71,34 @@ function NameForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-3 rounded-lg border bg-card p-6">
-      <h2 className="font-semibold">Tên hiển thị</h2>
-      <input
-        aria-label="Tên hiển thị"
-        required
-        maxLength={100}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        className={inputClass}
-      />
+      <h2 className="font-semibold">Thông tin cá nhân</h2>
+      <label className="block space-y-1 text-sm">
+        <span>Tên hiển thị</span>
+        <input
+          required
+          maxLength={100}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      {isStudent && (
+        <label className="block space-y-1 text-sm">
+          <span>MSSV</span>
+          <input
+            maxLength={20}
+            value={studentCode}
+            onChange={(e) => setStudentCode(e.target.value)}
+            className={inputClass}
+          />
+          <span className="block text-xs text-muted-foreground">
+            Giảng viên dùng MSSV để nhận ra bạn khi có người trùng tên.
+          </span>
+        </label>
+      )}
       <NoticeLine notice={notice} />
-      <Button type="submit" disabled={saving || !name.trim() || name.trim() === user?.name}>
-        {saving ? 'Đang lưu…' : 'Lưu tên'}
+      <Button type="submit" disabled={saving || !name.trim() || unchanged}>
+        {saving ? 'Đang lưu…' : 'Lưu'}
       </Button>
     </form>
   );
@@ -272,7 +295,7 @@ export function ProfilePage() {
           {user.email} · {ROLE_LABEL[user.role]}
         </p>
       </div>
-      <NameForm />
+      <ProfileForm />
       <PasswordForm />
       {user.role === 'STUDENT' && <GithubCard />}
     </div>

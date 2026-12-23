@@ -13,6 +13,27 @@ import {
 
 // The use cases set no Group name limit; 100 is the student_group.name column.
 const groupNameBody = z.strictObject({ name: z.string().trim().min(1).max(100) });
+// An empty string clears the field.
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((text) => text || null)
+    .optional();
+// Limits are the student_group columns.
+const groupEditBody = z
+  .strictObject({
+    name: groupNameBody.shape.name.optional(),
+    topic: optionalText(200),
+    description: optionalText(1000),
+    documentUrl: optionalText(2048).refine(
+      (url) => !url || z.url({ protocol: /^https?$/ }).safeParse(url).success,
+      'Must be an http or https link',
+    ),
+  })
+  .refine((edit) => Object.keys(edit).length > 0, 'Nothing to change');
+const instructorGroupBody = groupNameBody.extend({ leaderId: z.uuid() });
 
 // spec/07-api.md names this GroupController.create; it lives here until US-15's GroupController lands.
 export function groupManagementRouter(
@@ -31,17 +52,30 @@ export function groupManagementRouter(
     res.json(ungrouped ? { groups, ungrouped } : { groups });
   });
 
-  router.post('/projects/:projectId/groups', signedIn, requireRole('STUDENT'), async (req, res) => {
-    const { projectId } = projectIdParam.parse(req.params);
-    const { name } = groupNameBody.parse(req.body);
-    const group = await service.createGroup(sessionUser(res).id, projectId, name);
-    res.status(201).json({ group });
-  });
+  router.post(
+    '/projects/:projectId/groups',
+    signedIn,
+    requireRole('STUDENT', 'INSTRUCTOR'),
+    async (req, res) => {
+      const { projectId } = projectIdParam.parse(req.params);
+      const { id: userId, role } = sessionUser(res);
+      if (role === 'INSTRUCTOR') {
+        const { name, leaderId } = instructorGroupBody.parse(req.body);
+        const group = await service.createGroupFor(userId, projectId, name, leaderId);
+        res.status(201).json({ group });
+        return;
+      }
+      const { name } = groupNameBody.parse(req.body);
+      const group = await service.createGroup(userId, projectId, name);
+      res.status(201).json({ group });
+    },
+  );
 
-  router.patch('/groups/:groupId', signedIn, requireRole('STUDENT'), async (req, res) => {
+  router.patch('/groups/:groupId', signedIn, async (req, res) => {
     const { groupId } = groupIdParam.parse(req.params);
-    const { name } = groupNameBody.parse(req.body);
-    res.json({ group: await service.renameGroup(groupId, sessionUser(res).id, name) });
+    const edit = groupEditBody.parse(req.body);
+    await service.updateGroup(groupId, sessionUser(res).id, edit);
+    res.json({ group: { id: groupId, ...edit } });
   });
 
   router.delete('/groups/:groupId', signedIn, requireRole('STUDENT'), async (req, res) => {

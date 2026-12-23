@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BEHAVIOURS, GROUP_KINDS, IS_FREE_RIDER, type Behaviour } from './domain/Behaviour.js';
+import type { IProjectArchiver, ProjectArchive } from './domain/archiveAnalysis.js';
 import type { Dataset } from './domain/Dataset.js';
 import { generateDataset, SEED_EMAIL_DOMAIN, vnDay } from './domain/generateDataset.js';
 import {
@@ -55,7 +56,7 @@ describe('generateDataset: scenarios (ADR 0002)', () => {
 
   it.each(SEEDS)('makes every Group eligible for flags (seed %i, BR-19)', (seed) => {
     const d = generateDataset({ now: NOW, seed });
-    for (const p of d.projects) {
+    for (const p of d.projects.filter((p) => d.groups.some((g) => g.projectId === p.id))) {
       expect(vnDay(NOW) - vnDay(p.startDate)).toBeGreaterThanOrEqual(14);
     }
     for (const g of d.groups) {
@@ -64,11 +65,21 @@ describe('generateDataset: scenarios (ADR 0002)', () => {
     }
   });
 
+  it('has a new Project with Students but no Group, open for grouping (UC06, UC23)', () => {
+    const open = data.projects.filter((p) => !p.groupingLocked);
+    expect(open).toHaveLength(1);
+    expect(studentsOf(data, open[0]!.id)).toHaveLength(0);
+    expect(data.ungrouped.map((s) => s.projectId)).toEqual(Array(12).fill(open[0]!.id));
+    const grouped = new Set(data.members.map((m) => m.userId));
+    expect(data.ungrouped.some((s) => grouped.has(s.userId))).toBe(false);
+  });
+
   it('uses seed-only accounts, each Student with a Linked GitHub Account', () => {
     expect(data.users.every((u) => u.email.endsWith(`@${SEED_EMAIL_DOMAIN}`))).toBe(true);
     const students = data.users.filter((u) => u.role === 'STUDENT');
     expect(students.every((u) => u.githubLogin && u.githubUserId)).toBe(true);
     expect(new Set(students.map((u) => u.githubLogin)).size).toBe(students.length);
+    expect(new Set(students.map((u) => u.studentCode)).size).toBe(students.length);
   });
 
   it('has exactly one Admin so the admin page can be demoed (#170)', () => {
@@ -81,7 +92,7 @@ describe('generateDataset: rows satisfy db/ddl.sql and the business rules', () =
   it('stores only raw sources, never Indicators, scores or flags (T24 AC3)', () => {
     expect(Object.keys(data).sort()).toEqual(
       [
-        'users', 'projects', 'groups', 'members', 'tasks', 'taskStatusLogs', 'repositories',
+        'users', 'projects', 'groups', 'members', 'ungrouped', 'tasks', 'taskStatusLogs', 'repositories',
         'commits', 'pullRequests', 'prReviews', 'peerReviewRounds', 'peerReviewSubmissions',
         'peerRatings',
       ].sort(), // prettier-ignore
@@ -253,6 +264,12 @@ describe('small vs large topic volume', () => {
 });
 
 describe('SeedService', () => {
+  class FakeArchiver implements IProjectArchiver {
+    archives: ProjectArchive[] = [];
+    async archive(archive: ProjectArchive) {
+      this.archives.push(archive);
+    }
+  }
   class FakeSeedRepository implements ISeedRepository {
     calls: { data: Dataset; passwordHash: string; emailDomain: string }[] = [];
     async replace(data: Dataset, passwordHash: string, emailDomain: string) {
@@ -264,7 +281,9 @@ describe('SeedService', () => {
   it('replaces the seed data and returns the labels and the engine preview', async () => {
     const repo = new FakeSeedRepository();
 
-    const { manifest, preview } = await new SeedService(repo, hasher).run({ now: NOW });
+    const { manifest, preview } = await new SeedService(repo, hasher, new FakeArchiver()).run({
+      now: NOW,
+    });
 
     expect(repo.calls).toHaveLength(1);
     expect(repo.calls[0]).toMatchObject({
@@ -276,12 +295,18 @@ describe('SeedService', () => {
     expect(manifest.projects.map((p) => p.expectedMode)).toEqual([
       'HYBRID',
       'RULES_ONLY_FEW_STUDENTS',
+      'RULES_ONLY_FEW_STUDENTS',
+      'RULES_ONLY_FEW_STUDENTS',
     ]);
     expect(preview).toHaveLength(data.members.length);
   });
 
   it('labels every Student once, with behaviour and the Free-rider ground truth', async () => {
-    const { manifest } = await new SeedService(new FakeSeedRepository(), hasher).run({ now: NOW });
+    const { manifest } = await new SeedService(
+      new FakeSeedRepository(),
+      hasher,
+      new FakeArchiver(),
+    ).run({ now: NOW });
 
     const labelled = manifest.projects.flatMap((p) => p.groups.flatMap((g) => g.members));
     expect(labelled).toHaveLength(data.members.length);
@@ -292,9 +317,30 @@ describe('SeedService', () => {
     }
   });
 
+  it('archives the finished Project with an analysis and both kinds of decision (FR46)', async () => {
+    const archiver = new FakeArchiver();
+    await new SeedService(new FakeSeedRepository(), hasher, archiver).run({ now: NOW });
+
+    const closed = data.projects.filter((p) => p.closedAt);
+    expect(closed.map((p) => p.term)).toEqual(['20252']);
+    // BR-33: past the 30 days of grace.
+    expect(+NOW - +closed[0]!.endDate).toBeGreaterThan(30 * 24 * 3_600_000);
+
+    expect(archiver.archives.map((a) => a.projectId)).toEqual([closed[0]!.id]);
+    const { output, freeRiderIds } = archiver.archives[0]!;
+    const flagged = output.groups
+      .flatMap((g) => g.actions)
+      .flatMap((a) => (a.type === 'CREATE' ? [a.candidate.memberId] : []));
+    expect(flagged.some((id) => freeRiderIds.has(id))).toBe(true);
+    expect(flagged.some((id) => !freeRiderIds.has(id))).toBe(true);
+  });
+
   it('takes the seed from the caller', async () => {
     const repo = new FakeSeedRepository();
-    const { manifest } = await new SeedService(repo, hasher).run({ now: NOW, seed: 42 });
+    const { manifest } = await new SeedService(repo, hasher, new FakeArchiver()).run({
+      now: NOW,
+      seed: 42,
+    });
 
     expect(manifest.seed).toBe(42);
     expect(repo.calls[0].data).toEqual(generateDataset({ now: NOW, seed: 42 }));
