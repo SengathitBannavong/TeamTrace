@@ -10,6 +10,7 @@ export type ReportFlag = { id: string; status: FlagStatus; source: string };
 export type ReportMember = {
   memberId: string;
   name: string;
+  studentCode?: string | null;
   isLeader: boolean;
   contributionScore: number | null;
   indicators: Partial<Record<IndicatorKey, number>>;
@@ -74,6 +75,7 @@ export type ReceivedPeerReview = {
   roundClosedAt: string;
   reviewerMemberId: string;
   reviewerName: string;
+  reviewerCode?: string | null;
   score: number;
   comment: string;
 };
@@ -96,6 +98,7 @@ export type MemberReport = {
     userId: string;
     name: string;
     email: string;
+    studentCode?: string | null;
     groupId: string;
     groupName: string;
     projectId: string;

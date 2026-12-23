@@ -54,7 +54,12 @@ export const peerReviewApi = {
       roundId: string;
       totalMembers: number;
       submittedMembers: number;
-      missingMembers: { memberId: string; name: string }[];
+      groups: {
+        groupId: string;
+        name: string;
+        totalMembers: number;
+        missingMembers: { memberId: string; name: string; studentCode?: string | null }[];
+      }[];
     }>(`/peer-review-rounds/${roundId}/progress`),
   listMyResults: (projectId: string) =>
     api<{ results: MyPeerReviewResult[] }>(`/projects/${projectId}/my-peer-review-results`),

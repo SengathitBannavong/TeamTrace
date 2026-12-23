@@ -10,10 +10,15 @@ import {
   type FlagDetail,
   type FlagIndicatorExplanation,
 } from '@/api/flags';
+import { projectApi } from '@/api/projects';
+import { getGroupReport } from '@/api/report';
 import { AiNotice } from '@/components/AiNotice';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { FlagExplanation } from '@/components/FlagExplanation';
+import { DetailHeader } from '@/components/DetailHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { FlagStatusBadge } from '@/components/FlagStatusBadge';
+import { IndicatorBar } from '@/components/IndicatorBar';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { Textarea } from '@/components/ui/textarea';
@@ -26,14 +31,17 @@ import {
   isConflict,
   REASON_MAX,
   reasonError,
-  SOURCE_LABEL,
   suggestedAssessments,
 } from '@/lib/flagReview';
+import { DEFAULT_K, INDICATORS } from '@/lib/report';
 
 export function InstructorFlagPage() {
   const { projectId = '', flagId = '' } = useParams();
   const [detail, setDetail] = useState<FlagDetail | null>(null);
   const [why, setWhy] = useState<FlagIndicatorExplanation | null>(null);
+  const [k, setK] = useState(DEFAULT_K);
+  const [mode, setMode] = useState<string>();
+  const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [reason, setReason] = useState('');
@@ -49,6 +57,10 @@ export function InstructorFlagPage() {
         setDetail(d);
         setWhy(w);
         setError(null);
+        // Only says why the model is silent; the page works without it.
+        getGroupReport(d.flag.groupId)
+          .then((r) => active && setMode(r.analysisRun?.mode))
+          .catch(() => undefined);
       })
       .catch((err: unknown) => {
         if (active) setError(err instanceof ApiError ? err.message : 'Không thể tải cờ.');
@@ -57,6 +69,22 @@ export function InstructorFlagPage() {
       active = false;
     };
   }, [flagId, reload]);
+
+  // The bars mark the Project's own threshold; the default stays if it cannot be read.
+  useEffect(() => {
+    let active = true;
+    projectApi
+      .get(projectId)
+      .then(({ project }) => {
+        if (!active) return;
+        setK(project.flagThresholdK ?? DEFAULT_K);
+        setClosed(project.status === 'CLOSED');
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [projectId]);
 
   const invalid = reasonError(reason);
 
@@ -79,7 +107,7 @@ export function InstructorFlagPage() {
   }
 
   const flag = detail?.flag;
-  const actions = flag ? availableActions(flag.status) : [];
+  const actions = flag && !closed ? availableActions(flag.status) : [];
 
   return (
     <div className="space-y-4">
@@ -91,7 +119,38 @@ export function InstructorFlagPage() {
         >
           ← Danh sách cờ
         </Link>
-        <h1 className="text-xl font-semibold">Xem xét Contribution Flag</h1>
+        <DetailHeader
+          title={
+            flag ? (
+              <Link
+                to={`/instructor/projects/${flag.projectId}/groups/${flag.groupId}/members/${flag.memberId}`}
+                className="text-primary hover:underline"
+              >
+                {flag.studentName}
+              </Link>
+            ) : (
+              'Contribution Flag'
+            )
+          }
+          facts={
+            flag
+              ? [
+                  {
+                    label: 'MSSV',
+                    value: flag.studentCode && (
+                      <span className="font-mono">{flag.studentCode}</span>
+                    ),
+                  },
+                  { label: 'Group', value: flag.groupName },
+                  { label: 'Trạng thái cờ', value: <FlagStatusBadge status={flag.status} /> },
+                  { label: 'Contribution Score', value: why?.contributionScore?.toFixed(2) },
+                  { label: 'Tạo ngày', value: formatDate(flag.createdAt) },
+                ]
+              : []
+          }
+        >
+          {flag && <p className="text-sm text-secondary-foreground">Xem xét Contribution Flag</p>}
+        </DetailHeader>
       </header>
 
       <AiNotice />
@@ -103,33 +162,28 @@ export function InstructorFlagPage() {
       ) : (
         <>
           <section className="space-y-2 rounded-xl border bg-card p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                <span className="font-semibold">{flag.studentName}</span>
-                <span className="text-sm text-muted-foreground"> · {flag.groupName}</span>
-              </span>
-              <FlagStatusBadge status={flag.status} />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Nguồn: {SOURCE_LABEL[flag.source]} · Tạo ngày {formatDate(flag.createdAt)}
-              {why?.contributionScore != null &&
-                ` · Contribution Score ${why.contributionScore.toFixed(2)}`}
-            </p>
-            <p className="text-sm">
-              <span className="font-medium">Giải thích: </span>
-              {why?.explanation ?? flag.explanation}
-            </p>
+            <FlagExplanation text={why?.explanation ?? flag.explanation} mode={mode} />
             {why && why.indicators.length > 0 && (
-              <p className="font-mono text-xs text-secondary-foreground">
-                {why.indicators.map((i) => `${i.code} ${i.value.toFixed(2)}`).join(' · ')}
-                <span className="font-sans"> (1.00 = Fair Share)</span>
-              </p>
+              <div>
+                {why.indicators.map((i) => (
+                  <IndicatorBar
+                    key={i.code}
+                    label={INDICATORS.find(({ key }) => key === i.code)?.label ?? i.code}
+                    value={i.value}
+                    k={k}
+                  />
+                ))}
+                <p className="text-xs text-muted-foreground">
+                  Vạch liền: 1.00 = trung bình của Group (Fair Share) · Vạch đứt: ngưỡng{' '}
+                  {k.toFixed(2)}
+                </p>
+              </div>
             )}
           </section>
 
           {(flag.status === 'OPEN' || flag.status === 'AWAITING_EXPLANATION') && (
-            <section className="space-y-2 rounded-xl border bg-card p-4">
-              <h2 className="font-semibold">Gợi ý đánh giá thêm trước khi quyết định</h2>
+            <section className="space-y-2 px-4 text-muted-foreground">
+              <h2 className="text-sm font-medium">Gợi ý đánh giá thêm trước khi quyết định</h2>
               <ul className="list-disc space-y-1 pl-5 text-sm">
                 {suggestedAssessments(why?.indicators ?? []).map((text) => (
                   <li key={text}>{text}</li>
@@ -145,7 +199,7 @@ export function InstructorFlagPage() {
                 {detail.explanations.map((e) => (
                   <li key={e.id} className="rounded-xl border bg-card p-3 text-sm">
                     <p className="text-muted-foreground">{formatDate(e.submittedAt)}</p>
-                    <p>{e.content}</p>
+                    <p className="wrap-anywhere">{e.content}</p>
                     {e.evidenceLink && (
                       <a
                         href={e.evidenceLink}
@@ -230,7 +284,7 @@ export function InstructorFlagPage() {
                     <span className="text-muted-foreground">{formatDate(e.occurredAt)}</span>
                   </div>
                   {e.reason && e.reason !== 'DATA_CHANGED' && e.reason !== 'MEMBER_LEFT' && (
-                    <p className="mt-1">{e.reason}</p>
+                    <p className="mt-1 wrap-anywhere">{e.reason}</p>
                   )}
                 </li>
               ))}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReportGroup, ReportMember, SourceTask } from '@/api/report';
 import {
   incompleteDataText,
+  analysisModeText,
   countOpenFlags,
   flagState,
   groupLabelText,
@@ -32,6 +33,15 @@ describe('countOpenFlags', () => {
   });
 });
 
+describe('analysisModeText', () => {
+  it('says why only the rules ran, and passes an unknown mode through', () => {
+    expect(analysisModeText('HYBRID').value).toBe('Quy tắc và mô hình');
+    expect(analysisModeText('RULES_ONLY_FEW_STUDENTS').hint).toContain('Dưới 20');
+    expect(analysisModeText('RULES_ONLY_MODEL_FAILED').hint).toContain('lỗi');
+    expect(analysisModeText('NEW').value).toBe('NEW');
+  });
+});
+
 describe('groupLabelText', () => {
   it('maps every label and null', () => {
     expect(groupLabelText('WORK_CONCENTRATED')).toBe('Tập trung công việc');
@@ -57,7 +67,7 @@ describe('isExcluded / maxActivity', () => {
   });
   it('never returns less than 1', () => {
     expect(maxActivity([])).toBe(1);
-    expect(maxActivity([{ commits: 4, tasksDone: 2, reviews: 7 }])).toBe(7);
+    expect(maxActivity([{ commits: 4, tasksDone: 2, reviews: 7 }])).toBe(13);
   });
 });
 

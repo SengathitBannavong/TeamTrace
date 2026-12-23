@@ -9,9 +9,13 @@ import {
   type ReceivedPeerReview,
 } from '@/api/report';
 import { AiNotice } from '@/components/AiNotice';
+import { DetailHeader } from '@/components/DetailHeader';
+import { FlagExplanation } from '@/components/FlagExplanation';
 import { EmptyState } from '@/components/EmptyState';
 import { FlagBadge } from '@/components/FlagBadge';
 import { IndicatorBar } from '@/components/IndicatorBar';
+import { StudentName } from '@/components/StudentName';
+import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/date';
 import {
   flagState,
@@ -23,12 +27,7 @@ import {
   shortSha,
   tasksForIndicator,
 } from '@/lib/report';
-
-const SOURCE_LABEL: Record<string, string> = {
-  RULE: 'Quy tắc',
-  MODEL: 'Mô hình',
-  RULE_AND_MODEL: 'Quy tắc và mô hình',
-};
+import { useProjectClosed } from '@/lib/useProjectClosed';
 
 const DECISION_LABEL: Record<string, string> = {
   CONFIRMED: 'Xác nhận Free-rider',
@@ -43,6 +42,7 @@ export function InstructorStudentPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState<IndicatorKey | null>(null);
+  const closed = useProjectClosed(projectId);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +63,9 @@ export function InstructorStudentPage() {
   }, [groupId, memberId]);
 
   const student = report?.student;
+  const openFlag = report?.flags.find(
+    (f) => f.status === 'OPEN' || f.status === 'AWAITING_EXPLANATION',
+  );
 
   return (
     <div className="space-y-4">
@@ -73,15 +76,50 @@ export function InstructorStudentPage() {
         >
           ← {student?.groupName ?? 'Group'}
         </Link>
-        <h1 className="text-xl font-semibold">{student?.name ?? 'Student'}</h1>
-        {student && (
-          <p className="text-sm text-muted-foreground">
-            {student.email} · {student.groupName}
-            {student.isLeader && ' · Group Leader'} · Tham gia Group ngày{' '}
-            {formatDate(student.joinedAt)}
-            {student.leftAt && ` · Rời Group ngày ${formatDate(student.leftAt)}`}
-          </p>
-        )}
+        <DetailHeader
+          title={student?.name ?? 'Student'}
+          actions={
+            student?.status === 'ACTIVE' &&
+            !closed && (
+              <Button asChild size="sm">
+                <Link
+                  to={`/instructor/projects/${student.projectId}/feedback?group=${groupId}&student=${student.userId}`}
+                >
+                  Gửi nhận xét riêng
+                </Link>
+              </Button>
+            )
+          }
+          facts={
+            student
+              ? [
+                  {
+                    label: 'MSSV',
+                    value: student.studentCode ? (
+                      <span className="font-mono">{student.studentCode}</span>
+                    ) : (
+                      'Chưa có'
+                    ),
+                  },
+                  { label: 'Email', value: student.email },
+                  { label: 'Group', value: student.groupName },
+                  { label: 'Vai trò', value: student.isLeader ? 'Group Leader' : 'Thành viên' },
+                  {
+                    label: 'Contribution Flag',
+                    value:
+                      report.analysisRun &&
+                      (openFlag ? (
+                        <FlagBadge state={flagState(openFlag.status) ?? 'open'} />
+                      ) : (
+                        'Không có cờ đang mở'
+                      )),
+                  },
+                  { label: 'Tham gia Group', value: formatDate(student.joinedAt) },
+                  { label: 'Rời Group', value: student.leftAt && formatDate(student.leftAt) },
+                ]
+              : []
+          }
+        />
       </header>
 
       <AiNotice />
@@ -158,7 +196,12 @@ export function InstructorStudentPage() {
             ) : (
               <ul className="space-y-3">
                 {report.flags.map((f) => (
-                  <FlagItem key={f.id} flag={f} />
+                  <FlagItem
+                    key={f.id}
+                    flag={f}
+                    projectId={report.student.projectId}
+                    mode={report.analysisRun?.mode}
+                  />
                 ))}
               </ul>
             )}
@@ -180,7 +223,15 @@ export function InstructorStudentPage() {
   );
 }
 
-function FlagItem({ flag }: { flag: MemberFlag }) {
+function FlagItem({
+  flag,
+  projectId,
+  mode,
+}: {
+  flag: MemberFlag;
+  projectId: string;
+  mode?: string;
+}) {
   const state = flagState(flag.status);
   return (
     <li className="space-y-2 rounded-xl border bg-card p-4">
@@ -192,16 +243,17 @@ function FlagItem({ flag }: { flag: MemberFlag }) {
             Hệ thống tự đóng
           </span>
         )}
-        <span className="text-muted-foreground">
-          Nguồn: {SOURCE_LABEL[flag.source] ?? flag.source} · Tạo ngày {formatDate(flag.createdAt)}
-        </span>
+        <span className="text-muted-foreground">Tạo ngày {formatDate(flag.createdAt)}</span>
+        <Link
+          to={`/instructor/projects/${projectId}/flags/${flag.id}`}
+          className="ml-auto text-primary hover:underline"
+        >
+          Xem xét cờ →
+        </Link>
       </div>
-      <p className="text-sm">
-        <span className="font-medium">Giải thích: </span>
-        {flag.explanation}
-      </p>
+      <FlagExplanation text={flag.explanation} mode={mode} />
       {flag.decision && (
-        <p className="text-sm text-secondary-foreground">
+        <p className="text-sm wrap-anywhere text-secondary-foreground">
           {DECISION_LABEL[flag.decision.status] ?? flag.decision.status}
           {flag.decision.actorName && ` bởi ${flag.decision.actorName}`} ngày{' '}
           {formatDate(flag.decision.occurredAt)}
@@ -218,12 +270,14 @@ function PeerReviewList({ reviews }: { reviews: ReceivedPeerReview[] }) {
       {reviews.map((r) => (
         <li key={`${r.roundId}-${r.reviewerMemberId}`} className="rounded-xl border bg-card p-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-medium">{r.reviewerName}</span>
+            <span className="font-medium">
+              <StudentName name={r.reviewerName} code={r.reviewerCode} />
+            </span>
             <span className="text-muted-foreground">
               {r.score}/5 · Vòng đóng ngày {formatDate(r.roundClosedAt)}
             </span>
           </div>
-          <p className="mt-1 text-sm">{r.comment}</p>
+          <p className="mt-1 text-sm wrap-anywhere">{r.comment}</p>
         </li>
       ))}
     </ul>

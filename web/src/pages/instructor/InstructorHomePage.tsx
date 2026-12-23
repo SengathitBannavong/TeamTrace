@@ -1,7 +1,9 @@
 import { useAuth } from '@/auth/AuthContext';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { projectApi, type StudentProject } from '@/api/projects';
+import { getProjectReport, type ProjectReport } from '@/api/report';
+import { ActionMenu } from '@/components/ActionMenu';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Input } from '@/components/ui/input';
@@ -18,9 +20,15 @@ import { ProjectFormDialog } from '@/components/ProjectFormDialog';
 import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { ProjectSectionList } from '@/components/ProjectSectionList';
 import { formatDate } from '@/lib/date';
+import { countOpenFlags } from '@/lib/report';
 
-export function InstructorHomePage() {
+// FR46: the archive is the same list, filtered to closed Projects.
+export function InstructorHomePage({ archive = false }: { archive?: boolean }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  // Same page, new navigation: the menu reloads its Project list.
+  const refreshMenu = () =>
+    void navigate(archive ? '/instructor/archive' : '/instructor', { replace: true });
   const [projects, setProjects] = useState<StudentProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +55,7 @@ export function InstructorHomePage() {
   function saved(project: StudentProject) {
     setProjects((current) => [project, ...current.filter((item) => item.id !== project.id)]);
     setFormFor(null);
+    refreshMenu();
   }
 
   useEffect(() => {
@@ -83,6 +92,7 @@ export function InstructorHomePage() {
     try {
       const { project: closed } = await projectApi.close(project.id);
       setProjects((current) => current.map((item) => (item.id === closed.id ? closed : item)));
+      refreshMenu();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không thể đóng Project.');
     }
@@ -97,6 +107,7 @@ export function InstructorHomePage() {
       setProjects((current) => current.filter((item) => item.id !== deleteProject.id));
       setDeleteProject(null);
       setConfirmationName('');
+      refreshMenu();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không thể xoá Project.');
     }
@@ -106,10 +117,16 @@ export function InstructorHomePage() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="mb-1 text-xl font-semibold">Trang giảng viên</h1>
-          <p className="text-sm text-muted-foreground">Xin chào, {user?.name}.</p>
+          <h1 className="mb-1 text-xl font-semibold">
+            {archive ? 'Project lưu trữ' : 'Trang giảng viên'}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {archive
+              ? 'Project đã đóng: chỉ xem được, dữ liệu và kết quả được giữ nguyên.'
+              : `Xin chào, ${user?.name}.`}
+          </p>
         </div>
-        <Button onClick={() => setFormFor('new')}>Tạo Project</Button>
+        {!archive && <Button onClick={() => setFormFor('new')}>Tạo Project</Button>}
       </header>
       {error && (
         <p role="alert" className="rounded-md bg-danger-bg p-3 text-sm text-danger-fg">
@@ -121,67 +138,71 @@ export function InstructorHomePage() {
       ) : (
         <ProjectSectionList
           projects={projects}
+          only={archive ? 'archived' : 'active'}
           renderItem={(project) => (
-            <li
-              key={project.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
-            >
-              <div>
-                <h2 className="font-semibold">{project.name}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {project.courseCode} · Lớp {project.classCode} · {formatDate(project.startDate)} –{' '}
-                  {formatDate(project.endDate)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {project.status === 'ACTIVE'
-                    ? `Đang hoạt động · tự đóng ngày ${formatDate(project.closesAt)}`
-                    : 'Đã đóng'}
-                </p>
+            <li key={project.id} className="space-y-3 rounded-xl border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="font-semibold">
+                    <Link to={`/instructor/projects/${project.id}`} className="hover:underline">
+                      {project.name}
+                    </Link>
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {project.courseCode} · Lớp {project.classCode} · {formatDate(project.startDate)}{' '}
+                    – {formatDate(project.endDate)}
+                    {project.status === 'ACTIVE' &&
+                      ` · tự đóng ngày ${formatDate(project.closesAt)}`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button size="sm" asChild>
+                    <Link to={`/instructor/projects/${project.id}`}>Xem tổng quan</Link>
+                  </Button>
+                  <ActionMenu
+                    label={`Thao tác khác với ${project.name}`}
+                    actions={[
+                      ...(project.status === 'ACTIVE'
+                        ? [
+                            { label: 'Sửa', onSelect: () => setFormFor(project) },
+                            { label: 'Cài đặt', onSelect: () => setSettingsFor(project) },
+                            {
+                              label: 'Tạo Join Code mới',
+                              onSelect: () => setNewCodeFor(project),
+                            },
+                            { label: 'Đóng Project', onSelect: () => setCloseTarget(project) },
+                          ]
+                        : []),
+                      {
+                        label: 'Xoá Project',
+                        destructive: true,
+                        onSelect: () => {
+                          setConfirmationName('');
+                          setDeleteProject(project);
+                        },
+                      },
+                    ]}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+                <ProjectSummary projectId={project.id} />
                 {project.status === 'ACTIVE' && project.joinCode && (
-                  <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                    Join Code:
+                  <p className="flex items-center gap-2">
+                    <span className="text-muted-foreground">Join Code</span>
                     <code className="rounded bg-muted px-2 py-0.5 font-semibold tracking-wider select-all">
                       {project.joinCode}
                     </code>
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
+                      className="text-primary"
                       onClick={() => void copyJoinCode(project.id, project.joinCode!)}
                     >
                       {copiedId === project.id ? 'Đã sao chép' : 'Sao chép'}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => setNewCodeFor(project)}>
-                      Tạo mã mới
-                    </Button>
                   </p>
                 )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" asChild>
-                  <Link to={`/instructor/projects/${project.id}`}>Xem tổng quan</Link>
-                </Button>
-                {project.status === 'ACTIVE' && (
-                  <>
-                    <Button variant="outline" onClick={() => setFormFor(project)}>
-                      Sửa
-                    </Button>
-                    <Button variant="outline" onClick={() => setSettingsFor(project)}>
-                      Cài đặt
-                    </Button>
-                    <Button variant="outline" onClick={() => setCloseTarget(project)}>
-                      Đóng Project
-                    </Button>
-                  </>
-                )}
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    setConfirmationName('');
-                    setDeleteProject(project);
-                  }}
-                >
-                  Xoá Project
-                </Button>
               </div>
             </li>
           )}
@@ -258,5 +279,40 @@ export function InstructorHomePage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// ponytail: one report call per Project; add counts to GET /projects if an Instructor has dozens.
+function ProjectSummary({ projectId }: { projectId: string }) {
+  const [report, setReport] = useState<ProjectReport | null>(null);
+  useEffect(() => {
+    let active = true;
+    getProjectReport(projectId)
+      .then((r) => active && setReport(r))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [projectId]);
+
+  if (!report) return <span />;
+  const students = report.groups.reduce((n, g) => n + g.members.length, 0);
+  const flags = report.groups.reduce((n, g) => n + countOpenFlags(g), 0);
+  return (
+    <p className="text-secondary-foreground">
+      {report.groups.length} Group · {students} Student ·{' '}
+      {!report.analysisRun ? (
+        'Chưa phân tích'
+      ) : flags > 0 ? (
+        <Link
+          to={`/instructor/projects/${projectId}/flags`}
+          className="font-medium text-warning-fg hover:underline"
+        >
+          {flags} cờ đang mở
+        </Link>
+      ) : (
+        'Không có cờ đang mở'
+      )}
+    </p>
   );
 }

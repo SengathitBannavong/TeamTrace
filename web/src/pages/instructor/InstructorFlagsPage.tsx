@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import { listProjectFlags, type FlagRecord } from '@/api/flags';
 import type { FlagStatus } from '@/api/report';
 import { AiNotice } from '@/components/AiNotice';
 import { EmptyState } from '@/components/EmptyState';
-import { FlagStatusBadge } from '@/components/FlagStatusBadge';
+import { FlagRow } from '@/components/FlagRow';
 import { Button } from '@/components/ui/button';
-import { formatDate } from '@/lib/date';
-import { SOURCE_LABEL, STATUS_LABEL } from '@/lib/flagReview';
+import { STATUS_LABEL } from '@/lib/flagReview';
 
 const FILTERS: (FlagStatus | undefined)[] = [
   undefined,
@@ -45,16 +44,6 @@ export function InstructorFlagsPage() {
 
   return (
     <div className="space-y-4">
-      <header>
-        <Link
-          to={`/instructor/projects/${projectId}`}
-          className="text-sm text-muted-foreground hover:underline"
-        >
-          ← Tổng quan Project
-        </Link>
-        <h1 className="text-xl font-semibold">Contribution Flag</h1>
-      </header>
-
       <AiNotice />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo trạng thái">
@@ -79,21 +68,7 @@ export function InstructorFlagsPage() {
       ) : (
         <ul className="space-y-2">
           {flags.map((f) => (
-            <li key={f.id}>
-              <Link
-                to={`/instructor/projects/${projectId}/flags/${f.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4 hover:bg-muted"
-              >
-                <span>
-                  <span className="font-medium">{f.studentName}</span>
-                  <span className="text-sm text-muted-foreground"> · {f.groupName}</span>
-                </span>
-                <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                  {SOURCE_LABEL[f.source]} · {formatDate(f.createdAt)}
-                  <FlagStatusBadge status={f.status} />
-                </span>
-              </Link>
-            </li>
+            <FlagRow key={f.id} flag={f} />
           ))}
         </ul>
       )}

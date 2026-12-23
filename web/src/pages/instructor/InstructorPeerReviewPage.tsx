@@ -2,15 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
 import { peerReviewApi, type PeerReviewRound } from '@/api/peerReview';
-import { projectApi, type StudentProject } from '@/api/projects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
-import { StatCard } from '@/components/StatCard';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Toaster } from '@/components/ui/sonner';
 import { formatDate } from '@/lib/date';
-import { isRoundOpen, isoToLocalInput, localInputToIso } from '@/lib/peerReview';
+import { nameWithCode } from '@/lib/grouping';
+import { deadlineInDays, isRoundOpen, isoToLocalInput, localInputToIso } from '@/lib/peerReview';
+import { useProject } from './InstructorProjectLayout';
 
 type Progress = Awaited<ReturnType<typeof peerReviewApi.getProgress>>;
 
@@ -18,7 +18,10 @@ function showError(err: unknown, fallback: string) {
   toast.error(err instanceof ApiError ? err.message : fallback);
 }
 
-function RoundCard({ round, onChanged }: { round: PeerReviewRound; onChanged: () => void }) {
+type RoundCardProps = { round: PeerReviewRound; number: number; onChanged: () => void };
+
+function RoundCard({ round, number, onChanged }: RoundCardProps) {
+  const { closed } = useProject();
   const open = isRoundOpen(round);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [closesAt, setClosesAt] = useState(isoToLocalInput(round.closesAt));
@@ -72,40 +75,72 @@ function RoundCard({ round, onChanged }: { round: PeerReviewRound; onChanged: ()
   const status = round.closedAt ? 'Đã đóng' : open ? 'Đang mở' : 'Hết hạn';
 
   return (
-    <li className="space-y-3 rounded-lg border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="font-semibold">Vòng Peer Review, mở {formatDate(round.openedAt)}</div>
-          <div className="text-sm text-muted-foreground">
-            Hạn nộp {formatDate(round.closesAt)} · {status}
-          </div>
-        </div>
+    <li className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="font-semibold">Vòng {number}</h3>
+        <Badge
+          variant="secondary"
+          className={
+            open ? 'bg-info-bg text-info-fg' : round.closedAt ? '' : 'bg-warning-bg text-warning-fg'
+          }
+        >
+          {status}
+        </Badge>
+        <span className="text-sm text-muted-foreground">
+          Mở {formatDate(round.openedAt)} · Hạn nộp {formatDate(round.closesAt)}
+        </span>
       </div>
 
       {progress && (
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-3">
-            <StatCard label="Đã nộp" value={progress.submittedMembers} />
-            <StatCard label="Tổng thành viên" value={progress.totalMembers} />
+        <div className="space-y-2 text-sm">
+          <div className="flex items-center gap-3">
+            <progress
+              className="h-2 flex-1 overflow-hidden rounded-full accent-primary [&::-webkit-progress-bar]:bg-(--chart-track) [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-chart-1 [&::-moz-progress-bar]:bg-chart-1"
+              aria-label={`Tiến độ nộp vòng ${number}`}
+              value={progress.submittedMembers}
+              max={progress.totalMembers || 1}
+            />
+            <span>
+              <strong>
+                {progress.submittedMembers}/{progress.totalMembers}
+              </strong>{' '}
+              đã nộp
+            </span>
           </div>
-          {progress.missingMembers.length > 0 && (
-            <div className="text-sm">
-              <div className="font-medium">Chưa nộp ({progress.missingMembers.length})</div>
-              <ul className="mt-1 flex flex-wrap gap-1 text-xs text-muted-foreground">
-                {progress.missingMembers.map(({ memberId, name }) => (
-                  <li key={memberId} className="rounded bg-muted px-2 py-0.5">
-                    {name}
-                  </li>
-                ))}
+          {progress.submittedMembers < progress.totalMembers && (
+            <details open={!round.closedAt}>
+              <summary className="mb-2 w-fit cursor-pointer text-muted-foreground hover:text-foreground">
+                Chi tiết theo Group ({progress.totalMembers - progress.submittedMembers} chưa nộp)
+              </summary>
+              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {progress.groups.map((group) => {
+                  const missing = group.missingMembers;
+                  const done = missing.length === 0;
+                  return (
+                    <li key={group.groupId} className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium">{group.name}</span>
+                        <span className={done ? 'text-muted-foreground' : 'text-warning-fg'}>
+                          {group.totalMembers - missing.length}/{group.totalMembers} đã nộp
+                        </span>
+                      </div>
+                      <p className="mt-1 text-muted-foreground">
+                        {done
+                          ? 'Cả Group đã nộp.'
+                          : `Chưa nộp: ${missing.map(nameWithCode).join(', ')}`}
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
-            </div>
+            </details>
           )}
         </div>
       )}
 
-      {!round.closedAt && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label className="block flex-1 space-y-1 text-sm">
+      {!closed && !round.closedAt && (
+        <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-end">
+          <label className="block space-y-1 text-sm sm:w-64">
             <span>Hạn nộp mới</span>
             <Input
               type="datetime-local"
@@ -116,7 +151,12 @@ function RoundCard({ round, onChanged }: { round: PeerReviewRound; onChanged: ()
           <Button variant="outline" disabled={busy} onClick={() => void extend()}>
             Gia hạn
           </Button>
-          <Button variant="destructive" disabled={busy} onClick={() => setConfirmClose(true)}>
+          <Button
+            variant="destructive"
+            className="sm:ml-auto"
+            disabled={busy}
+            onClick={() => setConfirmClose(true)}
+          >
             Đóng vòng
           </Button>
         </div>
@@ -136,31 +176,12 @@ function RoundCard({ round, onChanged }: { round: PeerReviewRound; onChanged: ()
 }
 
 export function InstructorPeerReviewPage() {
-  const [projects, setProjects] = useState<StudentProject[]>([]);
-  const [projectId, setProjectId] = useState('');
+  const { project, closed } = useProject();
+  const projectId = project.id;
   const [rounds, setRounds] = useState<PeerReviewRound[]>([]);
   const [loadedFor, setLoadedFor] = useState('');
-  const [loading, setLoading] = useState(true);
   const [closesAt, setClosesAt] = useState('');
   const [opening, setOpening] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void projectApi
-      .listMine()
-      .then(({ projects: listed }) => {
-        if (!active) return;
-        setProjects(listed);
-        setProjectId(listed[0]?.id ?? '');
-      })
-      .catch((err: unknown) => showError(err, 'Không thể tải danh sách Project.'))
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const loadRounds = useCallback(async (id: string) => {
     try {
@@ -174,7 +195,6 @@ export function InstructorPeerReviewPage() {
 
   useEffect(() => {
     let active = true;
-    if (!projectId) return;
     void peerReviewApi
       .listRounds(projectId)
       .then(({ items }) => {
@@ -207,72 +227,64 @@ export function InstructorPeerReviewPage() {
     }
   }
 
-  const currentRounds = loadedFor === projectId ? rounds : [];
+  const roundsLoaded = loadedFor === projectId;
+  const currentRounds = roundsLoaded ? rounds : [];
+  // The server keeps one round open at a time, so the form only shows when it can succeed.
+  const canOpen = !closed && roundsLoaded && currentRounds.every((round) => round.closedAt);
 
   return (
-    <div className="space-y-6">
-      <Toaster />
-      <header>
-        <h1 className="text-xl font-semibold">Peer Review</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Mở, gia hạn, đóng vòng đánh giá chéo và theo dõi tiến độ nộp.
-        </p>
-      </header>
-
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Đang tải Project…</p>
-      ) : projects.length === 0 ? (
-        <EmptyState title="Bạn chưa có Project nào." />
-      ) : (
-        <>
-          <div className="space-y-4 rounded-lg border p-4">
-            <label className="block space-y-1 text-sm">
-              <span>Project</span>
-              <select
-                className="w-full rounded-md border bg-background px-3 py-2"
-                value={projectId}
-                onChange={(event) => setProjectId(event.target.value)}
-              >
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
+    <div className="space-y-4">
+      {canOpen && (
+        <section className="space-y-3 rounded-xl border bg-card p-4">
+          <h2 className="font-semibold">Mở vòng mới</h2>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block w-full space-y-1 text-sm sm:w-64">
+              <span>Hạn nộp</span>
+              <Input
+                type="datetime-local"
+                value={closesAt}
+                onChange={(event) => setClosesAt(event.target.value)}
+              />
             </label>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-              <label className="block flex-1 space-y-1 text-sm">
-                <span>Hạn nộp của vòng mới</span>
-                <Input
-                  type="datetime-local"
-                  value={closesAt}
-                  onChange={(event) => setClosesAt(event.target.value)}
-                />
-              </label>
-              <Button disabled={!closesAt || opening} onClick={() => void openRound()}>
-                {opening ? 'Đang mở…' : 'Mở vòng Peer Review'}
+            {[3, 7, 14].map((days) => (
+              <Button
+                key={days}
+                variant="outline"
+                onClick={() => setClosesAt(deadlineInDays(days))}
+              >
+                {days} ngày
               </Button>
-            </div>
+            ))}
+            <Button
+              className="w-full sm:ml-auto sm:w-auto"
+              disabled={!closesAt || opening}
+              onClick={() => void openRound()}
+            >
+              {opening ? 'Đang mở…' : 'Mở vòng Peer Review'}
+            </Button>
           </div>
-
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold">Các vòng đã mở</h2>
-            {currentRounds.length === 0 ? (
-              <EmptyState title="Project này chưa có vòng Peer Review." />
-            ) : (
-              <ul className="space-y-3">
-                {currentRounds.map((round) => (
-                  <RoundCard
-                    key={round.id}
-                    round={round}
-                    onChanged={() => void loadRounds(projectId)}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+        </section>
       )}
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">Các vòng đã mở</h2>
+        {!roundsLoaded ? (
+          <p className="text-sm text-muted-foreground">Đang tải các vòng…</p>
+        ) : currentRounds.length === 0 ? (
+          <EmptyState title="Project này chưa có vòng Peer Review." />
+        ) : (
+          <ul className="space-y-3">
+            {currentRounds.map((round, index) => (
+              <RoundCard
+                key={round.id}
+                round={round}
+                number={currentRounds.length - index}
+                onChanged={() => void loadRounds(projectId)}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

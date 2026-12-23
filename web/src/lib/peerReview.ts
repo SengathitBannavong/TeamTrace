@@ -57,3 +57,9 @@ export function isoToLocalInput(iso: string): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+// End of the day, `days` from now, as the value of a datetime-local input.
+export function deadlineInDays(days: number, now: Date = new Date()): string {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 23, 59);
+  return isoToLocalInput(end.toISOString());
+}

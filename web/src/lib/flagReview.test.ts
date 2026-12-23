@@ -9,6 +9,8 @@ import {
   isConflict,
   reasonError,
   suggestedAssessments,
+  splitExplanation,
+  modelSilentText,
 } from './flagReview';
 
 const event = (over: Partial<FlagEvent>): FlagEvent => ({
@@ -90,5 +92,27 @@ describe('suggestedAssessments (FR31)', () => {
     expect(only).toHaveLength(2);
     expect(only[0]).toMatch(/Kiểm tra kiến thức/);
     expect(suggestedAssessments([{ code: 'I1', value: 1 }])).toHaveLength(1);
+  });
+});
+
+describe('splitExplanation', () => {
+  it('separates what the rules found from what the model found', () => {
+    expect(
+      splitExplanation(
+        'Contribution Score 0.39, dưới ngưỡng 0.5; I1, I3 dưới 0.5; Mô hình thấy bất thường ở I4 (0.01)',
+      ),
+    ).toEqual({
+      rules: ['Contribution Score 0.39, dưới ngưỡng 0.5', 'I1, I3 dưới 0.5'],
+      model: ['bất thường ở I4 (0.01)'],
+    });
+    expect(splitExplanation('Mô hình thấy bất thường ở I4 (0.06)').rules).toEqual([]);
+  });
+});
+
+describe('modelSilentText', () => {
+  it('tells a model that did not run from one that found nothing', () => {
+    expect(modelSilentText('HYBRID')).toContain('Không thấy bất thường');
+    expect(modelSilentText('RULES_ONLY_FEW_STUDENTS')).toContain('không chạy');
+    expect(modelSilentText()).not.toContain('không chạy');
   });
 });

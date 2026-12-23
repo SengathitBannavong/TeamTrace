@@ -1,15 +1,28 @@
 import { api } from './client';
 
-export type GroupMember = { userId: string; name: string; isLeader: boolean };
+// `studentCode` (MSSV) is filled only for an Instructor of the Project.
+export type GroupMember = {
+  userId: string;
+  name: string;
+  isLeader: boolean;
+  studentCode?: string | null;
+};
 
-export type ProjectGroup = {
+// UC06: what the Group works on. The Group Leader or an Instructor fills it in.
+export type GroupInfo = {
+  topic?: string | null;
+  description?: string | null;
+  documentUrl?: string | null;
+};
+
+export type ProjectGroup = GroupInfo & {
   id: string;
   name: string;
   leaderId: string;
   members: GroupMember[];
 };
 
-export type UngroupedStudent = { userId: string; name: string };
+export type UngroupedStudent = { userId: string; name: string; studentCode?: string | null };
 
 export type CreatedGroup = { id: string; projectId: string; name: string; leaderId: string };
 
@@ -34,15 +47,17 @@ export const groupApi = {
     api<{ groups: ProjectGroup[]; ungrouped?: UngroupedStudent[] }>(
       `/projects/${projectId}/groups`,
     ),
-  create: (projectId: string, name: string) =>
+  // An Instructor names the Leader; a Student becomes the Leader.
+  create: (projectId: string, name: string, leaderId?: string) =>
     api<{ group: CreatedGroup }>(`/projects/${projectId}/groups`, {
       method: 'POST',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, leaderId }),
     }),
-  rename: (groupId: string, name: string) =>
-    api<{ group: { id: string; name: string } }>(`/groups/${groupId}`, {
+  // An empty text clears the field.
+  update: (groupId: string, edit: GroupInfo & { name?: string }) =>
+    api<{ group: GroupInfo & { id: string; name?: string } }>(`/groups/${groupId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(edit),
     }),
   delete: (groupId: string) => api<void>(`/groups/${groupId}`, { method: 'DELETE' }),
   transferLeader: (groupId: string, newLeaderId: string) =>

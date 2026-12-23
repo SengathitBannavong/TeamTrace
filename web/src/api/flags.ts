@@ -7,6 +7,7 @@ export type FlagRecord = {
   memberId: string;
   userId: string;
   studentName: string;
+  studentCode?: string | null;
   groupId: string;
   groupName: string;
   projectId: string;

@@ -12,6 +12,8 @@ import { InstructorFlagPage } from './pages/instructor/InstructorFlagPage';
 import { InstructorFlagsPage } from './pages/instructor/InstructorFlagsPage';
 import { InstructorGroupPage } from './pages/instructor/InstructorGroupPage';
 import { InstructorStudentPage } from './pages/instructor/InstructorStudentPage';
+import { InstructorPendingFlagsPage } from './pages/instructor/InstructorPendingFlagsPage';
+import { InstructorProjectLayout } from './pages/instructor/InstructorProjectLayout';
 import { InstructorProjectPage } from './pages/instructor/InstructorProjectPage';
 import { InstructorGroupingPage } from './pages/instructor/InstructorGroupingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -64,15 +66,18 @@ createRoot(document.getElementById('root')!).render(
               </Route>
               <Route element={<RequireAuth roles={['INSTRUCTOR']} />}>
                 <Route path="instructor" element={<InstructorHomePage />} />
-                <Route path="instructor/feedback" element={<InstructorFeedbackPage />} />
-                <Route path="instructor/projects/:projectId" element={<InstructorProjectPage />} />
+                <Route path="instructor/archive" element={<InstructorHomePage archive />} />
+                <Route path="instructor/flags" element={<InstructorPendingFlagsPage />} />
+                <Route path="instructor/projects/:projectId" element={<InstructorProjectLayout />}>
+                  <Route index element={<InstructorProjectPage />} />
+                  <Route path="flags" element={<InstructorFlagsPage />} />
+                  <Route path="grouping" element={<InstructorGroupingPage />} />
+                  <Route path="peer-review" element={<InstructorPeerReviewPage />} />
+                  <Route path="feedback" element={<InstructorFeedbackPage />} />
+                </Route>
                 <Route
                   path="instructor/projects/:projectId/groups/:groupId"
                   element={<InstructorGroupPage />}
-                />
-                <Route
-                  path="instructor/projects/:projectId/flags"
-                  element={<InstructorFlagsPage />}
                 />
                 <Route
                   path="instructor/projects/:projectId/flags/:flagId"
@@ -82,8 +87,6 @@ createRoot(document.getElementById('root')!).render(
                   path="instructor/projects/:projectId/groups/:groupId/members/:memberId"
                   element={<InstructorStudentPage />}
                 />
-                <Route path="instructor/grouping" element={<InstructorGroupingPage />} />
-                <Route path="instructor/peer-review" element={<InstructorPeerReviewPage />} />
               </Route>
               <Route element={<RequireAuth roles={['ADMIN']} />}>
                 <Route path="admin" element={<AdminHomePage />} />

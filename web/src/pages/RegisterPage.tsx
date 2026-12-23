@@ -11,8 +11,9 @@ import { Label } from '@/components/ui/label';
 function messageFor(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.details.reason === 'EMAIL_TAKEN') return 'Email này đã được dùng. Hãy đăng nhập.';
+    if (err.details.reason === 'STUDENT_CODE_TAKEN') return err.message;
     if (err.code === 'VALIDATION_ERROR')
-      return 'Kiểm tra lại họ tên, email và mật khẩu (8–72 ký tự).';
+      return 'Kiểm tra lại họ tên, MSSV (5–20 chữ hoặc số), email và mật khẩu (8–72 ký tự).';
   }
   return 'Không thể đăng ký. Vui lòng thử lại.';
 }
@@ -22,6 +23,7 @@ export function RegisterPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState('');
+  const [studentCode, setStudentCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +36,7 @@ export function RegisterPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await authApi.register(name, email, password);
+      await authApi.register(name, email, password, studentCode);
     } catch (err) {
       setError(messageFor(err));
       setSubmitting(false);
@@ -66,6 +68,15 @@ export function RegisterPage() {
             maxLength={100}
             value={name}
             onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="studentCode">MSSV (không bắt buộc)</Label>
+          <Input
+            id="studentCode"
+            maxLength={20}
+            value={studentCode}
+            onChange={(e) => setStudentCode(e.target.value)}
           />
         </div>
         <div className="space-y-1">
