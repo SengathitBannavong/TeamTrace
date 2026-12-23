@@ -94,4 +94,4 @@ Analysis runs, reports and flag review have their own page: [Analysis and flags]
 
 ## Seed data
 
-[modules/seed](../../server/src/modules/seed/) generates two running Projects, a new one without Groups and one archived, already analysed Project with Groups, Tasks, Git activity and planted free-riders from a fixed random seed, so IDs are the same after every reseed, plus an Admin, an Instructor and the Students as accounts. How to run it and the sign-in accounts: [Demo and sample data](./demo.md).
+[modules/seed](../../server/src/modules/seed/) generates four running Projects, a new one without Groups and one archived, already analysed Project with Groups, Tasks, Git activity and planted free-riders from a fixed random seed, so IDs are the same after every reseed, plus an Admin, an Instructor and the Students as accounts. How to run it and the sign-in accounts: [Demo and sample data](./demo.md).

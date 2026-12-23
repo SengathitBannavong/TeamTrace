@@ -92,12 +92,16 @@ export class FlagReviewService implements IFlagReviewService {
   }
 
   async getFlag(flagId: string, viewerId: string): Promise<FlagDetail> {
-    const { flag } = await this.load(flagId, viewerId);
+    const { flag, isInstructor } = await this.load(flagId, viewerId);
     const [events, explanations] = await Promise.all([
       this.flags.listEvents(flagId),
       this.flags.listExplanations(flagId),
     ]);
-    return { flag, events, explanations };
+    // Decision reasons are the Instructor's own notes; only the request is written to the Student.
+    const visible = isInstructor
+      ? events
+      : events.map((e) => (e.toStatus === 'AWAITING_EXPLANATION' ? e : { ...e, reason: null }));
+    return { flag, events: visible, explanations };
   }
 
   async getExplanation(flagId: string, viewerId: string): Promise<FlagExplanation> {

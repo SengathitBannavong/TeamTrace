@@ -218,6 +218,22 @@ describe('flag review endpoints', () => {
     expect((await get(t.server, `/flags/${id(99)}`, instructorId)).status).toBe(404);
   });
 
+  it('hides the reason of a decision from the Student, but not the request to them', async () => {
+    const ask = 'Please explain the missing commits';
+    await post(t.server, `/flags/${flagId}/request-explanation`, instructorId, {
+      content: ask,
+      version: 0,
+    });
+    await post(t.server, `/flags/${flagId}/reject`, instructorId, { reason, version: 1 });
+
+    const reasons = async (user: string) =>
+      (await get(t.server, `/flags/${flagId}`, user)).body.events.map(
+        (e: { reason: string | null }) => e.reason,
+      );
+    expect(await reasons(instructorId)).toEqual([ask, reason]);
+    expect(await reasons(aliceUser)).toEqual([ask, null]);
+  });
+
   it('explains the flag from the latest Indicators', async () => {
     const res = await get(t.server, `/flags/${flagId}/explanation`, aliceUser);
     expect(res.body).toEqual({
