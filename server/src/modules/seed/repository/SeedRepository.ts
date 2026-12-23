@@ -247,6 +247,16 @@ export class PrismaSeedRepository implements ISeedRepository, IProjectArchiver {
             comment: r.comment,
           })),
         });
+        await tx.instructor_feedback.createMany({
+          data: data.feedback.map((f) => ({
+            id: f.id,
+            group_id: f.groupId,
+            student_id: f.studentId,
+            instructor_id: f.instructorId,
+            content: f.content,
+            created_at: f.createdAt,
+          })),
+        });
       },
       { timeout: 60_000 },
     );
