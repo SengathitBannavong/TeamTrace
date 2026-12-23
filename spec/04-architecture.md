@@ -2,7 +2,7 @@
 
 ## Style
 
-A **layered monolith**: one Express + TypeScript backend process and one React single-page app, one PostgreSQL database (ADR 0004). Scheduled work (GitHub sync) runs inside the backend with node-cron; the CPU-heavy analysis runs in a `worker_threads` worker so requests are never blocked (ADR 0005). No queue, no Redis, no second service.
+A **layered monolith**: one Express + TypeScript backend process and one React single-page app, one PostgreSQL database (ADR 0004). Scheduled work (GitHub sync) runs inside the backend with node-cron; the analysis runs asynchronously in the same process. Moving its computation to a `worker_threads` worker is future work (ADR 0005). No queue, no Redis, no second service.
 
 ```
 Browser (React SPA)
@@ -11,7 +11,7 @@ Browser (React SPA)
 Express backend ──────────────────────────────────────────────┐
    Route/Controller (JWT, RBAC, validation)                    │
    Service (business rules, transactions, events)              │  node-cron ─► GitSyncService
-   Repository (Prisma) ─► PostgreSQL                           │  worker_threads ─► analysis/engine
+   Repository (Prisma) ─► PostgreSQL                           │  after a sync   ─► analysis/engine
    subsystem/github  ─► GitHub API (GitHub App, read-only)     │
    subsystem/anomaly ─► isolation-forest (npm, in process)     │
    subsystem/llm     ─► LLM provider                           │
@@ -29,7 +29,7 @@ Express backend ─────────────────────�
 | Validation | zod schemas at controllers |
 | GitHub | GitHub App + OAuth via Octokit, read-only |
 | Scheduling | node-cron in process; run history in `sync_run` / `analysis_run` tables |
-| Analysis | Pure TypeScript engine in `worker_threads`; Isolation Forest from npm `isolation-forest` |
+| Analysis | Pure TypeScript engine in the backend process; Isolation Forest from npm `isolation-forest` |
 | Tests | Vitest (unit), Supertest (API) |
 | Quality | ESLint + Prettier, gitleaks |
 
@@ -64,8 +64,7 @@ server/src/
 │   ├── anomaly/      IAnomalyDetector, AnomalyDetectionSubsystem, AnomalyDetectionController, IsolationForestBoundary
 │   └── llm/          ILLMService, LLMSubsystem, LLMSubsystemController, LLMBoundary, FakeLLMService
 └── infrastructure/
-    ├── scheduler/    SyncScheduler, ProjectCloseScheduler (node-cron)
-    └── worker/       AnalysisWorker (worker_threads)
+    └── scheduler/    SyncScheduler, ProjectCloseScheduler (node-cron)
 ```
 
 Every module has the same four sub-packages:

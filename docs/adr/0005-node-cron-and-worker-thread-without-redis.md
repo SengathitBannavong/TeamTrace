@@ -22,3 +22,7 @@ Two jobs run on a schedule: fetching data from GitHub and analysing (Indicators,
 - The computation code is pure functions that do not know about the worker, so unit tests call it directly.
 - If the worker fails or times out, treat it as a model failure: rules only, reported (ADR 0001).
 - Reconsider BullMQ + Redis when the backend needs several instances, a run takes minutes, or GitHub rate limits require backoff retries.
+
+## Note, 2026-12-23
+
+The node-cron part is built. The worker thread is not: the analysis runs in the backend process and has no 60 second timeout. It moves to future work. In a local measurement with random data, the Isolation Forest step alone took about 13 ms for 200 Students and 51 ms for 1,000; database reads and the Indicator computation were not measured. Build the worker when a run noticeably delays other requests.
