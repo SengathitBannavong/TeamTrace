@@ -102,14 +102,14 @@ Each external dependency is wrapped the same way: **Subsystem** (implements the 
 ## 3. Analysis engine
 
 ```
-AnalysisEngine.run(input: AnalysisInput): AnalysisOutput      // pure function, runs in AnalysisWorker
+AnalysisEngine.run(input: AnalysisInput): AnalysisOutput      // pure function, runs in the backend process
   1. per Group: IndicatorCalculator × 6 → drop no-data Indicators, redistribute weights → Contribution Score
   2. Group labels: INSUFFICIENT_DATA (< 3 Indicators), TOO_EARLY (BR-19), WORK_CONCENTRATED (BR-31)
   3. Detectors: RuleBasedDetector always; IsolationForestDetector when ≥ 20 eligible Students and no error
   4. mergeFlags, source = RULE | MODEL | RULE_AND_MODEL, explanation text built from the deviating Indicators
 ```
 
-`ContributionAnalysisService.runAnalysis` blocks a second RUNNING run for the same Project, gathers `AnalysisInput` through the four query interfaces, calls `AnalysisWorker.execute` (60 s timeout; on worker failure re-runs with rules only, mode `RULES_ONLY_MODEL_FAILED`), saves results, updates the flag lifecycle and publishes `FlagRaisedEvent`.
+`ContributionAnalysisService.runAnalysis` blocks a second RUNNING run for the same Project, gathers `AnalysisInput` through the four query interfaces, calls the engine in the backend process (if the model fails, the rules still apply, mode `RULES_ONLY_MODEL_FAILED`; a worker thread with a 60 s timeout is future work, ADR 0005), saves results, updates the flag lifecycle and publishes `FlagRaisedEvent`.
 
 ## 4. State machines
 

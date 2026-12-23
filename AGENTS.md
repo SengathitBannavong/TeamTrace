@@ -33,7 +33,7 @@ If the spec and the code disagree, the spec wins; if the spec is wrong, fix the 
 - One backend (Express + TypeScript), one frontend (React). No microservices (ADR 0004).
 - Each module in `server/src/modules/<name>/` has four layers: `controller` → `service` → `repository` → `domain`. Only `repository` calls Prisma. Controllers hold no business rules.
 - A module calls another module only through the interface its `service` exports (`IProjectTeamService`, `ITaskQuery`, `IGitDataQuery`…). Never import another module's repository or domain classes.
-- `analysis/engine` is pure functions: no database, no HTTP, no event bus. It runs in a worker thread and is unit-tested directly.
+- `analysis/engine` is pure functions: no database, no HTTP, no event bus. It runs in the backend process (a worker thread is future work, ADR 0005) and is unit-tested directly.
 - External systems are reached only through a subsystem (`subsystem/github`, `subsystem/anomaly`, `subsystem/llm`): Subsystem → «control» → «boundary»; only the boundary calls Octokit, the `isolation-forest` package or the LLM API.
 - Notifications are sent by publishing a domain event; the notification module listens. Services do not call the notification module directly.
 

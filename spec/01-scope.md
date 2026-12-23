@@ -81,7 +81,7 @@ Deliberate deviations from the topic (explained in the report): only the Instruc
 | C-02 | Frontend React + Vite + shadcn/ui; backend Express + TypeScript, one layered monolith (ADR 0004) |
 | C-03 | PostgreSQL (Neon) through Prisma; JWT authentication |
 | C-04 | GitHub only, through a read-only GitHub App (Octokit) |
-| C-05 | Scheduled jobs run inside the backend process (node-cron), no queue; analysis runs in worker_threads (ADR 0005) |
+| C-05 | Scheduled jobs run inside the backend process (node-cron), no queue; analysis runs in the same process; a worker thread is future work (ADR 0005) |
 | C-06 | Isolation Forest from the npm package `isolation-forest`, behind `IsolationForestBoundary`; results checked once against scikit-learn (ADR 0004) |
 | C-07 | Tests with Vitest + Supertest |
 | C-08 | Team of five, term 20261, milestones D1–D6 |

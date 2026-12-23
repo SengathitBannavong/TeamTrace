@@ -11,7 +11,7 @@ src/
 ├── modules/         health (reference) · identity · project · task · git · peerreview · analysis
 │   └── <module>/    controller/ · service/ · repository/ · domain/ · <module>.test.ts
 ├── subsystem/       github · anomaly · llm
-├── infrastructure/  scheduler (node-cron) · worker (worker_threads)
+├── infrastructure/  scheduler (node-cron)
 └── generated/       Prisma client (git-ignored, made by npm install)
 ```
 

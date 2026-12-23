@@ -54,7 +54,7 @@ Limits: behaviours, parameters and labels were set by one person, so the numbers
 | Situation | Behaviour |
 |---|---|
 | < 20 eligible Students | Rules only, mode `RULES_ONLY_FEW_STUDENTS` |
-| Model error or worker > 60 s | Rules only, mode `RULES_ONLY_MODEL_FAILED` (NFR-17) |
+| Model error | Rules only, mode `RULES_ONLY_MODEL_FAILED` (NFR-17) |
 | GitHub down / quota | Keep stored data, show last successful sync (NFR-18); access lost → notify Leader |
 | Early Project or thin data | No flags; "too early" / "not enough data" (FR39) |
 | Wrong flag | Instructor rejects with reason; not re-raised for the same reason unless the score drops ≥ 0.2 more (BR-21) |
@@ -80,6 +80,6 @@ Limits: behaviours, parameters and labels were set by one person, so the numbers
 | | Detection | Point suggestion |
 |---|---|---|
 | Cost | None: npm library in the backend, no ML service (ADR 0004) | Per request; provider recorded in ADR 0006 |
-| Latency | Background worker after each sync (every 6 h), 60 s limit; reports read stored results (NFR-01, NFR-02) | ≤ 10 s, only when the Leader asks |
+| Latency | Runs in the background of the backend process after each sync (every 6 h), no time limit yet; reports read stored results (NFR-01, NFR-02) | ≤ 10 s, only when the Leader asks |
 | Quota | GitHub incremental fetch (NFR-03) | 10 requests / minute / user; no cache (every Task differs) |
 | Secrets | GitHub App key and LLM key only in server env vars (NFR-07) | |

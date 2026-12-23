@@ -144,7 +144,7 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC16 | — | (after each sync) | AnalysisTriggerListener.handle | IContributionAnalysisService.runAnalysis(SCHEDULED) | System |
 | UC16, FR44 | POST | `/projects/:projectId/analysis-runs` | ReportController.reanalyze | IContributionAnalysisService.runAnalysis(MANUAL) | Instructor |
 | UC16 | GET | `/analysis-runs/:runId` | ReportController.getRun | ContributionAnalysisService.getRun | Instructor |
-| UC31 | — | (internal, in worker) | IsolationForestDetector.detect | IAnomalyDetector.detect | System |
+| UC31 | — | (internal) | IsolationForestDetector.detect | IAnomalyDetector.detect | System |
 | UC17 | GET | `/projects/:projectId/report` | ReportController.projectReport | IContributionAnalysisService.getReport | Instructor |
 | UC17 | GET | `/groups/:groupId/report` | ReportController.groupReport | ContributionAnalysisService.getGroupReport | Instructor, Leader (objective Indicators only) |
 | UC17 | GET | `/groups/:groupId/members/:memberId/report` | ReportController.memberReport | ContributionAnalysisService.getMemberReport | Instructor, that Student |
