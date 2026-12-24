@@ -31,4 +31,4 @@ Use the `POSTGRES_USER` and `POSTGRES_DB` from your `.env` if they differ.
 - `ghcr.io/sengathitbannavong/teamtrace-api`
 - `ghcr.io/sengathitbannavong/teamtrace-web`
 
-Tags: `sha-<commit>` for a fixed version, `latest` for the newest. The proxy in front must serve both on one domain and send `/api` to the API. Run one API container only, because the sync scheduler runs inside it.
+Tags: `sha-<commit>` for a fixed version, `latest` for the newest. Start the web image with `API_ORIGIN` set to the public URL of the API (for example `https://teamtrace-api.example.com`): it passes `/api` on, so the browser stays on one domain. Run one API container only, because the sync scheduler runs inside it.
