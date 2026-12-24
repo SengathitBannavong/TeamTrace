@@ -31,6 +31,10 @@ class FakeGitHubBoundary implements IGitHubBoundary {
     return this.installed;
   }
 
+  async getAppUrl() {
+    return 'https://github.com/apps/teamtrace';
+  }
+
   permission: string | Error = 'write';
 
   async getPermission() {
@@ -86,6 +90,9 @@ describe('GitHubSubsystemController', () => {
   it('lists the repositories the GitHub App is installed on', async () => {
     const controller = new GitHubSubsystemController(new FakeGitHubBoundary());
 
+    expect(await controller.getInstallUrl()).toBe(
+      'https://github.com/apps/teamtrace/installations/new',
+    );
     expect(await controller.listInstalledRepositories()).toEqual([
       { githubRepoId: 7, fullName: 'owner/repo' },
     ]);

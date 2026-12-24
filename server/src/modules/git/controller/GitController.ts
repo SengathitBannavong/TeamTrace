@@ -23,7 +23,7 @@ export function gitRouter(
 
   router.get(`${path}/candidates`, signedIn, async (req, res) => {
     const { groupId } = groupIdParam.parse(req.params);
-    res.json({ repositories: await service.listCandidates(groupId, sessionUser(res).id) });
+    res.json(await service.listCandidates(groupId, sessionUser(res).id));
   });
 
   router.put(path, signedIn, async (req, res) => {

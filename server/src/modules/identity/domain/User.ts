@@ -5,7 +5,7 @@ export type User = {
   name: string;
   email: string;
   role: Role;
-  /** MSSV; the Student may leave it empty. */
+  /** MSSV; required at sign-up, empty for an Instructor and for older accounts. */
   studentCode?: string | null;
 };
 

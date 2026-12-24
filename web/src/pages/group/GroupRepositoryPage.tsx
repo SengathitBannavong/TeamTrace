@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router';
+import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
 import { ApiError } from '@/api/client';
@@ -33,7 +34,7 @@ function explain(err: unknown): string {
     return 'Không kết nối được máy chủ. Hãy kiểm tra mạng và thử lại.';
   const reason = err.details.reason;
   if (reason === 'APP_NOT_INSTALLED') {
-    return 'GitHub App của hệ thống chưa được cài trên repository này. Hãy cài App rồi tải lại trang.';
+    return 'GitHub App của hệ thống chưa được cài trên repository này. Hãy bấm “Cài GitHub App” để cài rồi thử lại.';
   }
   if (reason === 'NO_REPOSITORY_PERMISSION') return err.message;
   if (reason === 'REPOSITORY_ALREADY_LINKED') {
@@ -67,6 +68,9 @@ export function GroupRepositoryPage() {
   // The API decides who is Leader: the candidates call only succeeds for the Leader.
   const [candidates, setCandidates] = useState<CandidateRepository[] | null>(null);
   // GitHub takes about a second to answer; until then we do not know whether this is the Leader.
+  const [installUrl, setInstallUrl] = useState('');
+  // The Leader went to GitHub to install the App: look for new repositories when they come back.
+  const [installing, setInstalling] = useState(false);
   const [needsGithub, setNeedsGithub] = useState(false);
   const [checking, setChecking] = useState(true);
   const [selected, setSelected] = useState('');
@@ -85,6 +89,7 @@ export function GroupRepositoryPage() {
     setParams({}, { replace: true });
   }, [flag, setParams]);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
+  const [confirmChange, setConfirmChange] = useState(false);
 
   const refresh = useCallback(
     () =>
@@ -109,7 +114,10 @@ export function GroupRepositoryPage() {
     void refresh();
     gitApi
       .listCandidates(groupId)
-      .then((r) => setCandidates(r.repositories))
+      .then((r) => {
+        setCandidates(r.repositories);
+        setInstallUrl(r.installUrl);
+      })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.details.reason === 'NO_GITHUB_ACCOUNT') {
           setCandidates([]);
@@ -126,6 +134,17 @@ export function GroupRepositoryPage() {
       })
       .finally(() => setChecking(false));
   }, [groupId, refresh]);
+
+  useEffect(() => {
+    if (!installing) return;
+    const reload = () =>
+      void gitApi
+        .listCandidates(groupId)
+        .then((r) => setCandidates(r.repositories))
+        .catch(() => toast.error('Không tải lại được danh sách repository. Hãy tải lại trang.'));
+    window.addEventListener('focus', reload);
+    return () => window.removeEventListener('focus', reload);
+  }, [installing, groupId]);
 
   const running = load.state === 'ready' && load.status?.lastRun?.status === 'RUNNING';
   useEffect(() => {
@@ -159,6 +178,22 @@ export function GroupRepositoryPage() {
   }
 
   const status = load.status;
+  const options = candidates?.filter((c) => c.fullName !== status?.fullName) ?? [];
+  const selectedName = options.find((c) => String(c.githubRepoId) === selected)?.fullName;
+  const link = () =>
+    void act(async () => {
+      await gitApi.link(groupId, Number(selected));
+      setSelected('');
+    }, 'Đã liên kết repository. Đang đồng bộ…');
+  const installLink = installUrl && (
+    <Button asChild variant={options.length ? 'outline' : 'primary'}>
+      <a href={installUrl} target="_blank" rel="noreferrer" onClick={() => setInstalling(true)}>
+        Cài GitHub App
+        <ExternalLink aria-hidden />
+        <span className="sr-only">(mở tab mới)</span>
+      </a>
+    </Button>
+  );
   const picker = needsGithub ? (
     <Button onClick={() => window.location.assign(githubAccountApi.startUrl(pathname))}>
       Liên kết GitHub
@@ -167,16 +202,20 @@ export function GroupRepositoryPage() {
     candidates && (
       <div className="space-y-2">
         <div className={cn('flex flex-wrap items-center gap-2', !status && 'justify-center')}>
-          <Select value={selected} onValueChange={setSelected} disabled={candidates.length === 0}>
+          <Select value={selected} onValueChange={setSelected} disabled={options.length === 0}>
             <SelectTrigger className="w-72" aria-label="Chọn repository">
               <SelectValue
                 placeholder={
-                  candidates.length === 0 ? 'Không có repository phù hợp' : 'Chọn repository'
+                  options.length > 0
+                    ? 'Chọn repository'
+                    : status
+                      ? 'Không có repository khác'
+                      : 'Không có repository phù hợp'
                 }
               />
             </SelectTrigger>
             <SelectContent>
-              {candidates.map((c) => (
+              {options.map((c) => (
                 <SelectItem key={c.githubRepoId} value={String(c.githubRepoId)}>
                   {c.fullName}
                 </SelectItem>
@@ -184,21 +223,17 @@ export function GroupRepositoryPage() {
             </SelectContent>
           </Select>
           <Button
-            disabled={busy || !selected}
-            onClick={() =>
-              void act(
-                () => gitApi.link(groupId, Number(selected)),
-                'Đã liên kết repository. Đang đồng bộ…',
-              )
-            }
+            disabled={busy || !selectedName}
+            onClick={() => (status ? setConfirmChange(true) : link())}
           >
             Liên kết
           </Button>
+          {installLink}
         </div>
         <p className="text-xs text-muted-foreground">
           Chỉ hiện repository đã cài GitHub App của hệ thống và tài khoản GitHub của bạn có quyền
-          ghi. Không thấy repository? Nhờ chủ repository cài App hoặc thêm bạn vào, rồi tải lại
-          trang.
+          ghi. Không thấy repository? Bấm “Cài GitHub App” và chọn repository trên GitHub, rồi quay
+          lại đây. Nếu repository của người khác, hãy nhờ chủ repository cài App và thêm bạn vào.
         </p>
       </div>
     )
@@ -292,6 +327,14 @@ export function GroupRepositoryPage() {
         />
       )}
       <UnattributedCommitsCard groupId={groupId} />
+      <ConfirmDialog
+        open={confirmChange}
+        onOpenChange={setConfirmChange}
+        title="Đổi repository của nhóm?"
+        description={`Hệ thống sẽ ngừng đồng bộ ${status?.fullName} và chuyển sang ${selectedName}. Dữ liệu đã đồng bộ từ repository cũ vẫn được giữ và vẫn được tính.`}
+        confirmLabel="Đổi repository"
+        onConfirm={link}
+      />
       <ConfirmDialog
         open={confirmUnlink}
         onOpenChange={setConfirmUnlink}

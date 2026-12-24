@@ -16,7 +16,7 @@ CREATE TABLE app_user (                       -- "user" is an SQL keyword
                 CHECK (role IN ('STUDENT', 'INSTRUCTOR', 'ADMIN')),
   locked        BOOLEAN      NOT NULL DEFAULT FALSE,
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
-  student_code  VARCHAR(20)  UNIQUE CHECK (student_code ~ '^[A-Z0-9]{5,20}$')  -- MSSV, optional
+  student_code  VARCHAR(20)  UNIQUE CHECK (student_code ~ '^[A-Z0-9]{5,20}$')  -- MSSV; required at sign-up, NULL for Instructors and older accounts
 );
 
 CREATE TABLE project (

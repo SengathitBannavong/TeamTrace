@@ -49,7 +49,7 @@
 | Term | `YYYYS`: 4-digit year + term 1–3 (`20261`) |
 | Course Code | 2–20 upper-case letters / digits (`IT4490`) |
 | Class Code | 1–20 letters / digits (`157240`) |
-| Student Code (MSSV) | optional, unique; 5–20 upper-case letters / digits |
+| Student Code (MSSV) | required at sign-up (an Instructor has none), unique; 5–20 upper-case letters / digits |
 | Group topic / description / document link | optional; ≤ 200 / ≤ 1000 / http or https, ≤ 2048 characters |
 | Group size min / max | 1–10, min ≤ max, max ≥ size of the largest existing Group |
 | Flag threshold k | 0.1–0.9 |

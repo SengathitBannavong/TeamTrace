@@ -117,7 +117,10 @@ describe('GET candidates', () => {
   it('lists the repositories the GitHub App can see, for the Leader only', async () => {
     const res = await request(app).get(url('/candidates')).set('Cookie', leader.cookie);
     expect(res.status).toBe(200);
-    expect(res.body.repositories).toEqual(source.installed);
+    expect(res.body).toEqual({
+      repositories: source.installed,
+      installUrl: 'https://github.com/apps/fake-app/installations/new',
+    });
 
     expect((await request(app).get(url('/candidates')).set('Cookie', member.cookie)).status).toBe(
       403,
