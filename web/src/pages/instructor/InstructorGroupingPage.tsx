@@ -47,6 +47,7 @@ export function InstructorGroupingPage() {
   // 'new' creates a Group; a Group adds Students to it.
   const [editing, setEditing] = useState<ProjectGroup | 'new' | null>(null);
   const [describing, setDescribing] = useState<ProjectGroup | null>(null);
+  const smallGroups = groups.filter((g) => g.members.length < project.minGroupSize).length;
   const students = projectStudents(groups, ungrouped);
   const shownStudents = students.filter((s) => matchesStudent(s, query));
 
@@ -430,9 +431,19 @@ export function InstructorGroupingPage() {
         onOpenChange={setConfirmLock}
         title={project.groupingLocked ? 'Mở khoá phân nhóm?' : 'Khoá phân nhóm?'}
         description={
-          project.groupingLocked
-            ? 'Student sẽ có thể tự tạo, vào và rời Group.'
-            : 'Student sẽ không thể tự tạo, vào hoặc rời Group. Instructor vẫn chuyển được Student.'
+          project.groupingLocked ? (
+            'Student sẽ có thể tự tạo, vào và rời Group.'
+          ) : (
+            <>
+              Student sẽ không thể tự tạo, vào hoặc rời Group. Instructor vẫn chuyển được Student.
+              {smallGroups > 0 && (
+                <span className="mt-2 block rounded-md bg-warning-bg px-3 py-2 text-warning-fg">
+                  Còn {smallGroups} Group dưới mức tối thiểu {project.minGroupSize} Student. Bạn vẫn
+                  có thể khoá và điều chỉnh sau.
+                </span>
+              )}
+            </>
+          )
         }
         confirmLabel={project.groupingLocked ? 'Mở khoá' : 'Khoá'}
         onConfirm={() => void toggleLock()}
