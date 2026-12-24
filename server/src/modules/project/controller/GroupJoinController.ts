@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { groupIdParam } from '../../../common/http/params.js';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IGroupJoinService } from '../service/GroupJoinService.js';
 
-const groupParamsSchema = z.object({ groupId: z.string().uuid() });
 const requestParamsSchema = z.object({ requestId: z.string().uuid() });
 
 export function groupJoinRouter(
@@ -16,7 +16,7 @@ export function groupJoinRouter(
   const student = requireRole('STUDENT');
 
   router.post('/groups/:groupId/join-requests', signedIn, student, async (req, res) => {
-    const { groupId } = groupParamsSchema.parse(req.params);
+    const { groupId } = groupIdParam.parse(req.params);
     const joinRequest = await service.requestJoin(groupId, sessionUser(res).id);
     res.status(201).json(joinRequest);
   });
@@ -28,7 +28,7 @@ export function groupJoinRouter(
   });
 
   router.get('/groups/:groupId/join-requests', signedIn, student, async (req, res) => {
-    const { groupId } = groupParamsSchema.parse(req.params);
+    const { groupId } = groupIdParam.parse(req.params);
     const items = await service.listJoinRequests(groupId, sessionUser(res).id);
     res.json({ items });
   });

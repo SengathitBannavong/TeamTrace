@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { groupIdParam } from '../../../common/http/params.js';
 import { authenticate, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IGitClaimService } from '../service/GitClaimService.js';
 
-const groupParam = z.object({ groupId: z.uuid() });
 const claimParam = z.object({ claimId: z.uuid() });
 // Git accepts any text as an author email, so only the length is checked (git_commit.author_email).
 const claimBody = z.strictObject({ email: z.string().min(1).max(255) });
@@ -18,17 +18,17 @@ export function gitClaimRouter(
   const signedIn = authenticate(auth);
 
   router.get('/groups/:groupId/unattributed-commits', signedIn, async (req, res) => {
-    const { groupId } = groupParam.parse(req.params);
+    const { groupId } = groupIdParam.parse(req.params);
     res.json({ emails: await service.listUnattributed(groupId, sessionUser(res).id) });
   });
 
   router.get('/groups/:groupId/email-claims', signedIn, async (req, res) => {
-    const { groupId } = groupParam.parse(req.params);
+    const { groupId } = groupIdParam.parse(req.params);
     res.json({ claims: await service.listClaims(groupId, sessionUser(res).id) });
   });
 
   router.post('/groups/:groupId/email-claims', signedIn, async (req, res) => {
-    const { groupId } = groupParam.parse(req.params);
+    const { groupId } = groupIdParam.parse(req.params);
     const { email } = claimBody.parse(req.body);
     res.status(201).json({ claim: await service.claimEmail(groupId, sessionUser(res).id, email) });
   });

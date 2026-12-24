@@ -1,11 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { groupIdParam, projectIdParam } from '../../../common/http/params.js';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IFeedbackService } from '../service/FeedbackService.js';
 
-const groupIdParam = z.object({ groupId: z.uuid() });
-const projectIdParam = z.object({ projectId: z.uuid() });
 const sendFeedbackBody = z.strictObject({
   content: z.string().trim().min(1).max(2000),
   studentId: z.uuid().optional(),

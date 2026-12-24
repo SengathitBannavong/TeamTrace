@@ -1,11 +1,11 @@
 import { Router } from 'express';
+import { projectIdParam } from '../../../common/http/params.js';
 import { authenticate, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IPeerReviewService } from '../service/PeerReviewService.js';
 import {
   extendRoundBody,
   openRoundBody,
-  projectIdParam,
   roundIdParam,
   saveDraftBody,
 } from './peerReviewSchemas.js';

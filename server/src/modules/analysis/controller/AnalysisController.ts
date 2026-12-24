@@ -1,13 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { groupIdParam, projectIdParam } from '../../../common/http/params.js';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IContributionAnalysisService } from '../service/ContributionAnalysisService.js';
 
-const projectIdParam = z.object({ projectId: z.uuid() });
 const runIdParam = z.object({ runId: z.uuid() });
 const memberParams = z.object({ groupId: z.uuid(), memberId: z.uuid() });
-const groupIdParam = z.object({ groupId: z.uuid() });
 const activityQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() });
 
 // spec/07-api.md names this ReportController.

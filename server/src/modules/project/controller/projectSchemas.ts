@@ -76,7 +76,6 @@ export const updateProjectBody = z
     message: 'Nothing to update',
   });
 
-export const projectIdParam = z.object({ projectId: z.uuid() });
 export const projectStudentParam = z.object({ projectId: z.uuid(), userId: z.uuid() });
 
 // FR40: the Student must accept the data notice; the server records it, so it checks it too.
@@ -88,8 +87,6 @@ export const joinProjectBody = z.strictObject({
 export const deleteProjectBody = z.strictObject({
   confirmationName: z.string().min(1).max(200),
 });
-
-export const groupIdParam = z.object({ groupId: z.uuid() });
 
 export const transferLeaderBody = z.strictObject({ newLeaderId: z.uuid() });
 
