@@ -52,6 +52,10 @@ export class FakeGitSource implements IGitSource {
     return this.installed;
   }
 
+  async getInstallUrl(): Promise<string> {
+    return 'https://github.com/apps/fake-app/installations/new';
+  }
+
   /** `login fullName` pairs refused by canWrite. */
   readonly readOnly = new Set<string>();
 

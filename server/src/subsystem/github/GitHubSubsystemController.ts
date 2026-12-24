@@ -41,6 +41,7 @@ export type GitHubReview = {
 
 export interface IGitHubBoundary {
   listInstalledRepositories(): Promise<InstalledRepository[]>;
+  getAppUrl(): Promise<string>;
   /** GitHub's own words: admin, write, read or none. Everyone has `read` on a public repository. */
   getPermission(fullName: string, githubLogin: string): Promise<string>;
   getRepository(repo: RepoRef): Promise<{ defaultBranch: string }>;
@@ -79,6 +80,10 @@ export class GitHubSubsystemController {
 
   listInstalledRepositories(): Promise<InstalledRepository[]> {
     return this.call(() => this.boundary.listInstalledRepositories());
+  }
+
+  async getInstallUrl(): Promise<string> {
+    return `${await this.call(() => this.boundary.getAppUrl())}/installations/new`;
   }
 
   async canWrite(fullName: string, githubLogin: string): Promise<boolean> {

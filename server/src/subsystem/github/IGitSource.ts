@@ -27,6 +27,8 @@ export interface IGitSource {
   hasAccess(repo: RepoRef): Promise<boolean>;
   // FR10: only repositories where the system's GitHub App is installed can be linked.
   listInstalledRepositories(): Promise<InstalledRepository[]>;
+  /** The GitHub page where a repository owner installs the App on their repositories. */
+  getInstallUrl(): Promise<string>;
   /** Whether this GitHub user may push to the repository; false when the user does not exist. */
   canWrite(fullName: string, githubLogin: string): Promise<boolean>;
 }

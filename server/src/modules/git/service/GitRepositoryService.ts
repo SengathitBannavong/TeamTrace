@@ -7,9 +7,11 @@ import type { IRepositoryLinkRepository } from '../repository/RepositoryLinkRepo
 import type { IGitDataQuery } from './GitDataQuery.js';
 import type { IGitSyncService } from './GitSyncService.js';
 
+export type RepositoryCandidates = { repositories: InstalledRepository[]; installUrl: string };
+
 export interface IGitRepositoryService {
   getRepositoryStatus(groupId: string, userId: string): Promise<RepositoryStatus>;
-  listCandidates(groupId: string, userId: string): Promise<InstalledRepository[]>;
+  listCandidates(groupId: string, userId: string): Promise<RepositoryCandidates>;
   linkRepository(groupId: string, userId: string, githubRepoId: number): Promise<RepositoryLink>;
   unlinkRepository(groupId: string, userId: string): Promise<void>;
   syncNow(groupId: string, userId: string): Promise<{ syncRunId: string; status: 'RUNNING' }>;
@@ -47,16 +49,19 @@ export class GitRepositoryService implements IGitRepositoryService {
     };
   }
 
-  async listCandidates(groupId: string, userId: string): Promise<InstalledRepository[]> {
+  async listCandidates(groupId: string, userId: string): Promise<RepositoryCandidates> {
     await this.access(groupId, userId, LEADER);
     const login = await this.requireGithubLogin(userId);
-    const installed = await this.source.listInstalledRepositories();
+    const [installed, installUrl] = await Promise.all([
+      this.source.listInstalledRepositories(),
+      this.source.getInstallUrl(),
+    ]);
     // ponytail: one GitHub call per installed repository; list the user's own ones with their
     // OAuth token if the App is ever installed on many.
     const writable = await Promise.all(
       installed.map((repo) => this.source.canWrite(repo.fullName, login)),
     );
-    return installed.filter((_, i) => writable[i]);
+    return { repositories: installed.filter((_, i) => writable[i]), installUrl };
   }
 
   async linkRepository(

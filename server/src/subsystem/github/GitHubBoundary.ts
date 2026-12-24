@@ -35,6 +35,12 @@ export class GitHubBoundary implements IGitHubBoundary {
     return repositories;
   }
 
+  async getAppUrl(): Promise<string> {
+    const { data } = await this.app.octokit.request('GET /app');
+    if (!data) throw new Error('GitHub did not return the App');
+    return data.html_url;
+  }
+
   async getPermission(fullName: string, githubLogin: string): Promise<string> {
     const { owner, name } = splitFullName(fullName);
     const client = await this.getClient({ fullName });
