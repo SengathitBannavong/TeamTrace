@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { projectIdParam } from '../../../common/http/params.js';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import { closingDate } from '../domain/ProjectConfig.js';
@@ -9,7 +10,6 @@ import { coInstructorRouter } from './co-instructor.controller.js';
 import {
   createProjectBody,
   joinProjectBody,
-  projectIdParam,
   updateProjectBody,
   groupingLockBody,
   assignStudentBody,

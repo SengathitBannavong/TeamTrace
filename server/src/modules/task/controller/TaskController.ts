@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { groupIdParam } from '../../../common/http/params.js';
 import { authenticate, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { TaskComment } from '../domain/TaskComment.js';
@@ -7,7 +8,6 @@ import { isSafeTaskCommentLink } from '../domain/TaskComment.js';
 import type { IPointSuggestionService } from '../service/PointSuggestionService.js';
 import type { ITaskService, Task, TaskHistoryEntry } from '../service/TaskService.js';
 
-const groupParam = z.object({ groupId: z.uuid() });
 const taskParam = z.object({ taskId: z.uuid() });
 
 // spec/07-api.md → POST /groups/:groupId/tasks; PATCH takes any subset of the same fields.
@@ -73,13 +73,13 @@ export function taskRouter(
   const signedIn = authenticate(auth);
 
   router.get('/groups/:groupId/tasks', signedIn, async (req, res) => {
-    const { groupId } = groupParam.parse(req.params);
+    const { groupId } = groupIdParam.parse(req.params);
     const board = await service.listTasks(groupId, sessionUser(res).id);
     res.json({ ...board, tasks: board.tasks.map(toJson) });
   });
 
   router.post('/groups/:groupId/tasks', signedIn, async (req, res) => {
-    const { groupId } = groupParam.parse(req.params);
+    const { groupId } = groupIdParam.parse(req.params);
     const task = await service.createTask(groupId, sessionUser(res).id, createBody.parse(req.body));
     res.status(201).json({ task: toJson(task) });
   });
@@ -87,7 +87,7 @@ export function taskRouter(
   // Not registered when the LLM is off, so the route answers 404 (spec/07-api.md).
   if (pointSuggestions) {
     router.post('/groups/:groupId/tasks/suggest-points', signedIn, async (req, res) => {
-      const { groupId } = groupParam.parse(req.params);
+      const { groupId } = groupIdParam.parse(req.params);
       const input = suggestBody.parse(req.body);
       res.json(await pointSuggestions.suggest(groupId, sessionUser(res).id, input));
     });

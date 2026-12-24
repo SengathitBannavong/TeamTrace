@@ -1,15 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { groupIdParam, projectIdParam } from '../../../common/http/params.js';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import { AppError } from '../../../common/http/errors.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IGroupService } from '../service/GroupService.js';
-import {
-  groupIdParam,
-  projectIdParam,
-  projectStudentParam,
-  transferLeaderBody,
-} from './projectSchemas.js';
+import { projectStudentParam, transferLeaderBody } from './projectSchemas.js';
 
 // The use cases set no Group name limit; 100 is the student_group.name column.
 const groupNameBody = z.strictObject({ name: z.string().trim().min(1).max(100) });

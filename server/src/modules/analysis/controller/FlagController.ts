@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { projectIdParam } from '../../../common/http/params.js';
 import { authenticate, requireRole, sessionUser } from '../../../common/http/AuthMiddleware.js';
 import type { IAuthService } from '../../identity/service/AuthService.js';
 import type { IFlagReviewService } from '../service/FlagReviewService.js';
 
 const flagIdParam = z.object({ flagId: z.uuid() });
-const projectIdParam = z.object({ projectId: z.uuid() });
 const listQuery = z.object({
   status: z
     .enum(['OPEN', 'AWAITING_EXPLANATION', 'CONFIRMED', 'REJECTED', 'AUTO_CLOSED'])

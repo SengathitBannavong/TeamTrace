@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-export const projectIdParam = z.object({ projectId: z.uuid() });
 export const roundIdParam = z.object({ roundId: z.uuid() });
 
 export const openRoundBody = z.strictObject({
