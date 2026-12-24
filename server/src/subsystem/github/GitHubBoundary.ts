@@ -9,6 +9,7 @@ import type {
   GitHubReview,
   IGitHubBoundary,
 } from './GitHubSubsystemController.js';
+import { getStatus } from './getStatus.js';
 
 export class GitHubBoundary implements IGitHubBoundary {
   private readonly app: App;
@@ -157,19 +158,4 @@ function splitFullName(fullName: string): { owner: string; name: string } {
     throw new Error(`Invalid GitHub repository name: ${fullName}`);
   }
   return { owner, name };
-}
-
-function getStatus(error: unknown): number | undefined {
-  if (typeof error !== 'object' || error === null) return undefined;
-  if ('status' in error && typeof error.status === 'number') return error.status;
-  if (
-    'response' in error &&
-    typeof error.response === 'object' &&
-    error.response !== null &&
-    'status' in error.response &&
-    typeof error.response.status === 'number'
-  ) {
-    return error.response.status;
-  }
-  return undefined;
 }

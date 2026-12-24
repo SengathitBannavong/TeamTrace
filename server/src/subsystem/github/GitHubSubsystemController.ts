@@ -8,6 +8,7 @@ import {
   type SyncWindow,
 } from './IGitSource.js';
 import { filterCommit, type CommitFile, type CommitParent } from './filterCommit.js';
+import { getStatus } from './getStatus.js';
 
 const PER_PAGE = 100;
 
@@ -242,19 +243,4 @@ function getRateLimitRemaining(error: unknown): string | undefined {
 
 function getMessage(error: unknown): string {
   return error instanceof Error ? error.message : '';
-}
-
-function getStatus(error: unknown): number | undefined {
-  if (typeof error !== 'object' || error === null) return undefined;
-  if ('status' in error && typeof error.status === 'number') return error.status;
-  if (
-    'response' in error &&
-    typeof error.response === 'object' &&
-    error.response !== null &&
-    'status' in error.response &&
-    typeof error.response.status === 'number'
-  ) {
-    return error.response.status;
-  }
-  return undefined;
 }
