@@ -10,7 +10,13 @@ import {
 import type { IAuthService } from '../service/AuthService.js';
 import { displayName, email, password, studentCode } from './schemas.js';
 
-const registerBody = z.object({ name: displayName, email, password, studentCode });
+// A Student must give the MSSV; an Instructor, who has none, sends null (UC21).
+const registerBody = z.object({
+  name: displayName,
+  email,
+  password,
+  studentCode: studentCode.nullable(),
+});
 const loginBody = z.object({ email, password });
 
 export function authRouter(service: IAuthService): Router {

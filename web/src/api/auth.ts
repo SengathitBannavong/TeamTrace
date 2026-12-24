@@ -11,7 +11,7 @@ export type User = {
 };
 
 export const authApi = {
-  register: (name: string, email: string, password: string, studentCode: string) =>
+  register: (name: string, email: string, password: string, studentCode: string | null) =>
     api<{ user: User }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password, studentCode }),

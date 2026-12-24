@@ -5,7 +5,7 @@ import type { IAuthService } from '../service/AuthService.js';
 import type { IUserService } from '../service/UserService.js';
 import { displayName, password, studentCode } from './schemas.js';
 
-const profileBody = z.object({ name: displayName, studentCode });
+const profileBody = z.object({ name: displayName, studentCode: studentCode.optional() });
 const passwordBody = z.object({
   currentPassword: z.string().min(1).max(72),
   newPassword: password,

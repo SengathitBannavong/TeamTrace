@@ -189,7 +189,7 @@ Returns `{ groups: [{ id, name, topic, description, documentUrl, leaderId, membe
 → `{ results: [{ roundId, closedAt, average }] }`, newest first: only closed rounds with at least 2 Submitted ratings of the caller. Never who rated, a single score or a comment.
 
 ### Student Code (UC02, UC21)
-`POST /auth/register` and `PATCH /me` accept an optional `studentCode` (MSSV, 5–20 letters or digits, stored in upper case; an empty text clears it); 409 `STUDENT_CODE_TAKEN`. The signed-in `user` carries it. In `GET /projects/:projectId/groups` only an Instructor receives it, on each member and ungrouped Student; likewise on report members, flags, feedback recipients and Peer Review progress. A Group Leader never gets another member's code.
+`POST /auth/register` requires `studentCode` (MSSV, 5–20 letters or digits, stored in upper case); an Instructor, who has none, sends `null`. `PATCH /me` accepts it as optional: leaving it out keeps it, and it cannot be cleared. Both answer 409 `STUDENT_CODE_TAKEN`. The signed-in `user` carries it. In `GET /projects/:projectId/groups` only an Instructor receives it, on each member and ungrouped Student; likewise on report members, flags, feedback recipients and Peer Review progress. A Group Leader never gets another member's code.
 
 ### POST `/auth/login` (UC01)
 Body `{ "email", "password" }` (valid email, password 8–72 chars) → `200 { user: { id, name, email, role } }` + cookie. Errors: 400; 401 for wrong email or password (same message, no account enumeration); 403 `ACCOUNT_LOCKED`.

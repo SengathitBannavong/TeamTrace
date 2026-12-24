@@ -46,7 +46,7 @@ function ProfileForm() {
     setSaving(true);
     setError(null);
     try {
-      const updated = await updateProfile(name, isStudent ? studentCode : undefined);
+      const updated = await updateProfile(name, (isStudent && studentCode.trim()) || undefined);
       setName(updated.name);
       setStudentCode(updated.studentCode ?? '');
       toast.success('Đã cập nhật hồ sơ.');
@@ -80,6 +80,7 @@ function ProfileForm() {
         <label className="block space-y-1 text-sm">
           <span>MSSV</span>
           <input
+            required={!!user?.studentCode}
             maxLength={20}
             value={studentCode}
             onChange={(e) => setStudentCode(e.target.value)}
