@@ -152,7 +152,7 @@ export function ProjectFormDialog({ project, onClose, onSaved }: Props) {
           <div className="grid gap-3 sm:grid-cols-2">
             <Field
               id="minGroupSize"
-              label="Thành viên tối thiểu / Group"
+              label="Số Student tối thiểu mỗi Group"
               error={errors.minGroupSize}
             >
               <Input
@@ -165,7 +165,11 @@ export function ProjectFormDialog({ project, onClose, onSaved }: Props) {
                 onChange={(e) => set('minGroupSize')(Number(e.target.value))}
               />
             </Field>
-            <Field id="maxGroupSize" label="Thành viên tối đa / Group" error={errors.maxGroupSize}>
+            <Field
+              id="maxGroupSize"
+              label="Số Student tối đa mỗi Group"
+              error={errors.maxGroupSize}
+            >
               <Input
                 id="maxGroupSize"
                 type="number"

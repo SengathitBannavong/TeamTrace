@@ -24,6 +24,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [studentCode, setStudentCode] = useState('');
+  const [isInstructor, setIsInstructor] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function RegisterPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await authApi.register(name, email, password, studentCode);
+      await authApi.register(name, email, password, isInstructor ? null : studentCode);
     } catch (err) {
       setError(messageFor(err));
       setSubmitting(false);
@@ -71,13 +72,24 @@ export function RegisterPage() {
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="studentCode">MSSV (không bắt buộc)</Label>
+          <Label htmlFor="studentCode">MSSV</Label>
           <Input
             id="studentCode"
-            maxLength={20}
+            required
+            disabled={isInstructor}
+            pattern="\s*[A-Za-z0-9]{5,20}\s*"
+            title="5–20 chữ hoặc số, ví dụ 20225678"
             value={studentCode}
             onChange={(e) => setStudentCode(e.target.value)}
           />
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={isInstructor}
+              onChange={(e) => setIsInstructor(e.target.checked)}
+            />
+            Tôi là giảng viên, không có MSSV
+          </label>
         </div>
         <div className="space-y-1">
           <Label htmlFor="email">Email</Label>

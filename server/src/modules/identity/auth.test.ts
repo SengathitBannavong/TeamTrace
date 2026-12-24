@@ -16,7 +16,12 @@ import { FakeHasher, InMemoryUserRepository } from './testing/fakes.js';
 
 const SECRET = 'test-secret-that-is-at-least-32-characters';
 const HOUR = 3600_000;
-const valid = { name: 'Nguyen Van A', email: 'a@student.edu.vn', password: 'secret123' };
+const valid = {
+  name: 'Nguyen Van A',
+  email: 'a@student.edu.vn',
+  password: 'secret123',
+  studentCode: '20990001',
+};
 
 let repo: InMemoryUserRepository;
 let hasher: FakeHasher;
@@ -67,7 +72,13 @@ describe('POST /api/v1/auth/register', () => {
 
     expect(res.status).toBe(201);
     expect(res.body).toEqual({
-      user: { id: 'user-1', name: valid.name, email: valid.email, role: 'STUDENT' },
+      user: {
+        id: 'user-1',
+        name: valid.name,
+        email: valid.email,
+        role: 'STUDENT',
+        studentCode: valid.studentCode,
+      },
     });
     expect(JSON.stringify(res.body)).not.toContain(valid.password);
   });
@@ -132,7 +143,12 @@ describe('POST /api/v1/auth/register', () => {
 
   it('accepts the password length bounds 8 and 72', async () => {
     expect((await register({ ...valid, password: 'p'.repeat(8) })).status).toBe(201);
-    const res = await register({ ...valid, email: 'c@x.vn', password: 'p'.repeat(72) });
+    const res = await register({
+      ...valid,
+      email: 'c@x.vn',
+      studentCode: '20990002',
+      password: 'p'.repeat(72),
+    });
     expect(res.status).toBe(201);
   });
 });

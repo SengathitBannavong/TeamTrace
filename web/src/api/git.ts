@@ -32,7 +32,7 @@ const base = (groupId: string) => `/groups/${groupId}/repository`;
 export const gitApi = {
   getRepository: (groupId: string) => api<RepositoryStatus>(base(groupId)),
   listCandidates: (groupId: string) =>
-    api<{ repositories: CandidateRepository[] }>(`${base(groupId)}/candidates`),
+    api<{ repositories: CandidateRepository[]; installUrl: string }>(`${base(groupId)}/candidates`),
   link: (groupId: string, githubRepoId: number) =>
     api<{ repository: { fullName: string } }>(base(groupId), {
       method: 'PUT',

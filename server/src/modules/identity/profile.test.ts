@@ -235,12 +235,23 @@ describe('Student Code (MSSV)', () => {
     cookie = await signIn('a@x.vn', 'student-pass');
   });
 
-  it('is saved in upper case, kept when left out, and cleared by an empty text', async () => {
+  it('is saved in upper case, kept when left out, and cannot be cleared', async () => {
     const saved = await patchMe(cookie, { name: 'An', studentCode: ' b20990001 ' });
     expect(saved.body.user.studentCode).toBe('B20990001');
     expect((await patchMe(cookie, { name: 'An' })).body.user.studentCode).toBe('B20990001');
-    const cleared = await patchMe(cookie, { name: 'An', studentCode: '' });
-    expect(cleared.body.user.studentCode).toBeNull();
+    expect((await patchMe(cookie, { name: 'An', studentCode: '' })).status).toBe(400);
+  });
+
+  it('is required at sign-up, except for an Instructor who sends null', async () => {
+    const register = (body: object) =>
+      request(app)
+        .post('/api/v1/auth/register')
+        .send({ name: 'C', email: 'c@x.vn', password: 'student-pass', ...body });
+    expect((await register({})).status).toBe(400);
+    expect((await register({ studentCode: '' })).status).toBe(400);
+    const instructor = await register({ studentCode: null });
+    expect(instructor.status).toBe(201);
+    expect(instructor.body.user).toMatchObject({ role: 'STUDENT', studentCode: null });
   });
 
   it('is unique, both in the profile and at sign-up', async () => {

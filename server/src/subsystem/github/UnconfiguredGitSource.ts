@@ -12,6 +12,9 @@ export class UnconfiguredGitSource implements IGitSource {
   hasAccess(): never {
     throw unavailable();
   }
+  getInstallUrl(): never {
+    throw unavailable();
+  }
   canWrite(): never {
     throw unavailable();
   }
