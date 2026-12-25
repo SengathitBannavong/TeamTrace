@@ -37,7 +37,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
 
-  # db/ddl.sql applies and passes its constraint check; Prisma schema is in sync with it
+  # db/ddl.sql applies and passes its constraint check; repositories work on it; Prisma schema is in sync with it
   db:
     runs-on: ubuntu-latest
     services:
@@ -59,6 +59,13 @@ jobs:
           cache: npm
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/ddl.sql -f db/ddl-check.sql
       - run: npm ci
+      - name: repositories on real PostgreSQL
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/teamtrace_test
+        run: |
+          psql "$DATABASE_URL" -q -c 'CREATE DATABASE teamtrace_test'
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/ddl.sql
+          npm run test:db -w server
       - run: npm run db:pull -w server
       - name: schema.prisma must match db/ddl.sql
         run: |
