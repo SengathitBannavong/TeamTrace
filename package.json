@@ -16,6 +16,7 @@
     "format": "prettier --write server web scripts *.js *.json",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces",
+    "test:db": "node --env-file-if-exists=.env scripts/test-db.mjs",
     "build": "npm run build --workspaces",
     "seed": "npm run seed -w server --",
     "real": "node --env-file-if-exists=.env scripts/data.mjs real",
