@@ -4,6 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
 import { ApiError } from '@/api/client';
+import { useAuth } from '@/auth/AuthContext';
 import {
   githubAccountApi,
   gitApi,
@@ -63,6 +64,7 @@ type Load =
 
 export function GroupRepositoryPage() {
   const { groupId = '' } = useParams();
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   // The API decides who is Leader: the candidates call only succeeds for the Leader.
@@ -285,29 +287,31 @@ export function GroupRepositoryPage() {
                 Đang tải danh sách repository từ GitHub…
               </p>
             )}
-            {candidates && (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={busy || running}
-                    onClick={() => void act(() => gitApi.syncNow(groupId), 'Đã bắt đầu đồng bộ.')}
-                  >
-                    Đồng bộ ngay
-                  </Button>
+            {(candidates || user?.role === 'INSTRUCTOR') && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  disabled={busy || running}
+                  onClick={() => void act(() => gitApi.syncNow(groupId), 'Đã bắt đầu đồng bộ.')}
+                >
+                  Đồng bộ ngay
+                </Button>
+                {candidates && (
                   <Button variant="outline" disabled={busy} onClick={() => setConfirmUnlink(true)}>
                     Huỷ liên kết
                   </Button>
-                </div>
-                <div className="space-y-2 border-t pt-4">
-                  <p className="text-sm">
-                    {needsGithub
-                      ? 'Muốn đổi sang repository khác? Hãy liên kết tài khoản GitHub của bạn trước.'
-                      : 'Đổi sang repository khác'}
-                  </p>
-                  {picker}
-                </div>
-              </>
+                )}
+              </div>
+            )}
+            {candidates && (
+              <div className="space-y-2 border-t pt-4">
+                <p className="text-sm">
+                  {needsGithub
+                    ? 'Muốn đổi sang repository khác? Hãy liên kết tài khoản GitHub của bạn trước.'
+                    : 'Đổi sang repository khác'}
+                </p>
+                {picker}
+              </div>
             )}
           </CardContent>
         </Card>
