@@ -76,7 +76,6 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC23 | DELETE | `/projects/:projectId/students/:userId/group` | GroupManagementController.removeStudent | GroupService.removeStudent | Instructor |
 | UC06 | GET | `/projects/:projectId/groups` | GroupController.list | IProjectTeamService.listGroups | Instructor, Project member |
 | UC06 | POST | `/projects/:projectId/groups` | GroupController.create | GroupService.createGroup | Student (Project member); Instructor (UC23) |
-| UC06 | GET | `/groups/:groupId` | GroupController.get | GroupService.getGroup | Instructor, Project member |
 | UC06 | PATCH | `/groups/:groupId` | GroupController.update | GroupService.updateGroup | Leader; Instructor |
 | UC06 | PUT | `/groups/:groupId/leader` | GroupController.transferLeader | GroupService.transferLeader | Leader; Instructor (BR-32) |
 | UC06 | DELETE | `/groups/:groupId` | GroupController.delete | GroupService.deleteGroup | Leader (only member left) |
@@ -110,6 +109,7 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 |---|---|---|---|---|---|
 | UC07 | GET | `/github/oauth/start` | GitController.startOAuth | GitAccountService.buildAuthorizeUrl | Student |
 | UC07 | GET | `/github/oauth/callback?code=&state=` | GitController.oauthCallback | GitAccountService.linkAccount | Student |
+| UC07 | GET | `/me/github` | GitController.getAccount | GitAccountService.getAccount | Student |
 | UC07 | DELETE | `/me/github` | GitController.unlinkAccount | GitAccountService.unlinkAccount | Student |
 | UC08 | GET | `/groups/:groupId/repository` | GitController.getRepository | GitSyncService.getRepositoryStatus | Member, Instructor |
 | UC08 | GET | `/groups/:groupId/repository/candidates` | GitController.listCandidates | GitAccountService.listInstalledRepos | Leader |
@@ -142,7 +142,7 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC | Method | Path | Controller.method | Service.method | Access |
 |---|---|---|---|---|---|
 | UC16 | — | (after each sync) | AnalysisTriggerListener.handle | IContributionAnalysisService.runAnalysis(SCHEDULED) | System |
-| UC16, FR44 | POST | `/projects/:projectId/analysis-runs` | ReportController.reanalyze | IContributionAnalysisService.runAnalysis(MANUAL) | Instructor |
+| UC16 | POST | `/projects/:projectId/analysis-runs` | ReportController.reanalyze | IContributionAnalysisService.runAnalysis(MANUAL) | Instructor |
 | UC16 | GET | `/analysis-runs/:runId` | ReportController.getRun | ContributionAnalysisService.getRun | Instructor |
 | UC31 | — | (internal) | IsolationForestDetector.detect | IAnomalyDetector.detect | System |
 | UC17 | GET | `/projects/:projectId/report` | ReportController.projectReport | IContributionAnalysisService.getReport | Instructor |
@@ -163,7 +163,7 @@ GitHub and LLM failures never surface as API errors: a failed sync is recorded i
 | UC32 | POST | `/flags/:flagId/request-explanation` | FlagController.requestExplanation | IFlagReviewService.requestExplanation | Instructor |
 | UC19 | GET | `/me/flags` | FlagController.listMine | FlagReviewService.listForStudent | Student |
 | UC19 | POST | `/flags/:flagId/explanations` | FlagController.submitExplanation | IFlagReviewService.submitExplanation | Flagged Student (flag `AWAITING_EXPLANATION`) |
-Total: 89 HTTP endpoints and 4 internal flows (UC15 schedule, UC16 after sync, UC29, UC31). Every one of the 34 use cases has at least one row.
+Total: 90 HTTP endpoints and 4 internal flows (UC15 schedule, UC16 after sync, UC29, UC31). Every one of the 34 use cases has at least one row.
 
 Endpoints a Group Leader can call never return another member's flag, Contribution Score or Peer Review (ADR 0003, BR-29, NFR-11, NFR-12). Filter in the service, never in the frontend.
 
