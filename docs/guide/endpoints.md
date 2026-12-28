@@ -8,7 +8,7 @@ order: 4
 
 Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the routers in `server/src/**/controller/*.ts`. A row with a file is served by the code today; a row without one is specified but not built yet.
 
-**88 of 89 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
+**90 of 90 specified endpoints are implemented.** All paths are under `/api/v1`. Request bodies, status codes and errors are described in [spec/07-api.md](../../spec/07-api.md).
 
 ## M1 · Users and notifications (11/11)
 
@@ -26,7 +26,7 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC20 | `GET` | `/notifications?unread=` | User | [NotificationController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/NotificationController.ts) → `list()` |
 | UC20 | `PATCH` | `/notifications/:id/read` | User (owner) | [NotificationController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/identity/controller/NotificationController.ts) → `markRead()` |
 
-## M2 · Projects and Groups (24/25)
+## M2 · Projects and Groups (24/24)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
@@ -45,7 +45,6 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC23 | `DELETE` | `/projects/:projectId/students/:userId/group` | Instructor | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `removeStudent()` |
 | UC06 | `GET` | `/projects/:projectId/groups` | Instructor, Project member | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `listProjectGroups()` |
 | UC06 | `POST` | `/projects/:projectId/groups` | Student (Project member); Instructor (UC23) | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `createGroupFor()` |
-| UC06 | `GET` | `/groups/:groupId` | Instructor, Project member | ⬜ not built |
 | UC06 | `PATCH` | `/groups/:groupId` | Leader; Instructor | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `updateGroup()` |
 | UC06 | `PUT` | `/groups/:groupId/leader` | Leader; Instructor (BR-32) | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `transferLeader()` |
 | UC06 | `DELETE` | `/groups/:groupId` | Leader (only member left) | [GroupManagementController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/project/controller/GroupManagementController.ts) → `deleteGroup()` |
@@ -73,12 +72,13 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC11 | `GET` | `/tasks/:taskId/comments` | Member, Instructor | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `listComments()` |
 | UC11 | `POST` | `/tasks/:taskId/comments` | Member | [TaskController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/task/controller/TaskController.ts) → `addComment()` |
 
-## M4 · Git integration (13/13)
+## M4 · Git integration (14/14)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
 | UC07 | `GET` | `/github/oauth/start` | Student | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `buildAuthorizeUrl()` |
 | UC07 | `GET` | `/github/oauth/callback?code=&state=` | Student | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `completeCallback()` |
+| UC07 | `GET` | `/me/github` | Student | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `getAccount()` |
 | UC07 | `DELETE` | `/me/github` | Student | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `unlinkAccount()` |
 | UC08 | `GET` | `/groups/:groupId/repository` | Member, Instructor | [GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitController.ts) → `getRepositoryStatus()` |
 | UC08 | `GET` | `/groups/:groupId/repository/candidates` | Leader | [GitController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitController.ts) → `listCandidates()` |
@@ -105,10 +105,11 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC14 | `POST` | `/peer-review-rounds/:roundId/my-submission/submit` | Student (round open) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `submit()` |
 | UC14 | `GET` | `/projects/:projectId/my-peer-review-results` | Student (own average, BR-14) | [PeerReviewController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/peerreview/controller/PeerReviewController.ts) → `listMyResults()` |
 
-## M6 · Analysis and Contribution Flags (19/19)
+## M6 · Analysis and Contribution Flags (20/20)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
+| UC16 | `POST` | `/projects/:projectId/analysis-runs` | Instructor | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `runAnalysis()` |
 | UC16 | `GET` | `/analysis-runs/:runId` | Instructor | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getRun()` |
 | UC17 | `GET` | `/projects/:projectId/report` | Instructor | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getReport()` |
 | UC17 | `GET` | `/groups/:groupId/report` | Instructor, Leader (objective Indicators only) | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `getGroupReport()` |
@@ -129,10 +130,8 @@ Every endpoint in [spec/07-api.md](../../spec/07-api.md), matched against the ro
 | UC19 | `GET` | `/me/flags` | Student | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `listForStudent()` |
 | UC19 | `POST` | `/flags/:flagId/explanations` | Flagged Student (flag `AWAITING_EXPLANATION`) | [FlagController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/FlagController.ts) → `submitExplanation()` |
 
-## Not in spec (3/3)
+## Not in spec (1/1)
 
 | UC | Method | Path | Access | Code |
 |---|---|---|---|---|
-|  | `POST` | `/projects/:projectId/analysis-runs` |  | [AnalysisController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/analysis/controller/AnalysisController.ts) → `runAnalysis()` |
-|  | `GET` | `/me/github` |  | [GitAccountController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/git/controller/GitAccountController.ts) → `getAccount()` |
 |  | `GET` | `/health` |  | [HealthController.ts](https://github.com/SengathitBannavong/TeamTrace/blob/main/server/src/modules/health/controller/HealthController.ts) → `check()` |
